@@ -187,6 +187,7 @@ lower fence     any    -> fence
 # acquire half. The scope is the participants, which is the CTA.
 #                                                       ptx-isa 9.7.13.1
 
+lower bar       any    mod warp -> nop
 lower bar       any    mod sync -> fence @release.group ; bar ; fence @acquire.group
 lower bar       any    mod red mod or   -> bar ; gany  %0, %2
 lower bar       any    mod red mod and  -> bar ; gall  %0, %2

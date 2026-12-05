@@ -128,6 +128,7 @@ typedef struct {
     uint32_t    nop;
     uint32_t    nret;
     uint32_t    vec;
+    uint32_t    vat;
     uint32_t    line;
     const char *cal;
     uint32_t    caln;

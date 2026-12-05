@@ -2211,3 +2211,71 @@ static void ptx93(void)
     PASS();
 }
 TH_REG("ptx", 93, "a wide parameter is a pointer to its bytes, read at the offset asked", ptx93)
+
+static void ptx94(void)
+{
+    lt_plex_t lx;
+    static const char c[] =
+        "st.global.f32 [%rd1], %f1;\n"
+        "bar.warp.sync 0xffffffff;\n"
+        "ld.global.f32 %f2, [%rd1];\n";
+
+    lt_bini(&PB);
+    lt_vini(&PVM);
+    lt_plini(&lx, c, L(c));
+    for (;;) {
+        CHEQI(lt_pel(&lx, &E), LT_OK);
+        if (E.kind == LT_PE_END) break;
+        CHEQI(lt_pemit(&PB, &PVM, NULL, &E), LT_OK);
+    }
+
+    CHEQ(wcnt(&PB, LT_IR_STORE), 1u);
+    CHEQ(wcnt(&PB, LT_IR_LOAD), 1u);
+    CHEQ(wcnt(&PB, LT_IR_BAR), 0u);
+    CHEQ(wcnt(&PB, LT_IR_FENCE), 0u);
+    PASS();
+}
+TH_REG("ptx", 94, "bar.warp.sync is nothing, the way warpsync is from SASS", ptx94)
+
+static const char PKSRC[] =
+    ".version 8.0\n.target sm_89\n.address_size 64\n\n"
+    ".entry pk (\n\t.param .u64 po\n)\n"
+    "{\n\t.reg .u64 %rd<3>;\n\t.reg .b32 %r<4>;\n\t.reg .b16 %h<5>;\n"
+    "$BB0:\n"
+    "\tld.param.u64 %rd1, [po];\n"
+    "\tmov.b16 %h1, 0x1234;\n"
+    "\tmov.b16 %h2, 0xABCD;\n"
+    "\tmov.b32 %r1, {%h1, %h2};\n"
+    "\tst.global.u32 [%rd1], %r1;\n"
+    "\tmov.b32 {%h3, %h4}, %r1;\n"
+    "\tmov.b32 %r2, {%h4, %h3};\n"
+    "\tst.global.u32 [%rd1+4], %r2;\n"
+    "\tmov.b32 {_, %h3}, %r2;\n"
+    "\tmov.b32 %r3, {%h3, %h3};\n"
+    "\tst.global.u32 [%rd1+8], %r3;\n"
+    "\tmov.b64 %rd2, {%h1, %h2, %h2, %h1};\n"
+    "\tst.global.u64 [%rd1+16], %rd2;\n"
+    "\texit;\n}\n";
+
+static void ptx95(void)
+{
+    static uint32_t out[6];
+
+    TH_NEEDX86();
+
+    CHEQI(lt_pmod(&M, PKSRC, L(PKSRC)), LT_OK);
+    CHEQI(lt_pkern(&PB, &PVM, &M, 0u), LT_OK);
+    lt_xini(&XM);
+    CHEQI(lt_xemit(&XM, &PB), LT_OK);
+    memset(&XL, 0, sizeof XL);
+    XL.arg[0] = (uint64_t)(uintptr_t)out;
+    for (uint32_t k = 0; k < 3u; k++) { XL.lsz[k] = 1u; XL.gsz[k] = 1u; }
+    CHEQI(lt_xrun(&XM, &XL), LT_OK);
+    CHEQX(out[0], 0xABCD1234u);
+    CHEQX(out[1], 0x1234ABCDu);
+    CHEQX(out[2], 0x12341234u);
+    CHEQX(out[4], 0xABCD1234u);
+    CHEQX(out[5], 0x1234ABCDu);
+    PASS();
+}
+TH_REG("ptx", 95, "mov packs a vector into a scalar and unpacks it, a sink skipped", ptx95)

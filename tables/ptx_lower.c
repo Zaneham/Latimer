@@ -172,6 +172,7 @@ const lt_lstep_t lt_ptx_lstep[] = {
     { LT_IR_NOP,       { LT_LA_NONE, LT_LA_NONE, LT_LA_NONE, LT_LA_NONE, LT_LA_NONE }, 0u, 0,             LT_IT_NONE },
     { LT_IR_FENCE,     { LT_LA_NONE, LT_LA_NONE, LT_LA_NONE, LT_LA_NONE, LT_LA_NONE }, 0u, 0,             LT_IT_NONE },
     { LT_IR_FENCE,     { LT_LA_NONE, LT_LA_NONE, LT_LA_NONE, LT_LA_NONE, LT_LA_NONE }, 0u, 0,             LT_IT_NONE },
+    { LT_IR_NOP,       { LT_LA_NONE, LT_LA_NONE, LT_LA_NONE, LT_LA_NONE, LT_LA_NONE }, 0u, 0,             LT_IT_NONE },
     { LT_IR_FENCE,     { LT_LA_NONE, LT_LA_NONE, LT_LA_NONE, LT_LA_NONE, LT_LA_NONE }, 0u, LT_MNAMED | (uint16_t)LT_MPACK(LT_MO_RELEASE, LT_MS_GROUP), LT_IT_NONE },
     { LT_IR_BAR,       { LT_LA_NONE, LT_LA_NONE, LT_LA_NONE, LT_LA_NONE, LT_LA_NONE }, 0u, 0,             LT_IT_NONE },
     { LT_IR_FENCE,     { LT_LA_NONE, LT_LA_NONE, LT_LA_NONE, LT_LA_NONE, LT_LA_NONE }, 0u, LT_MNAMED | (uint16_t)LT_MPACK(LT_MO_ACQUIRE, LT_MS_GROUP), LT_IT_NONE },
@@ -311,12 +312,13 @@ const lt_lrule_t lt_ptx_lrule[] = {
     { "nanosleep",             NULL,   LT_LT_ANY,    LT_IT_NONE,  147u, 1u, 0, 0u, 255u, 0,             LT_LW_NONE, 0u, 0u },
     { "membar",                NULL,   LT_LT_ANY,    LT_IT_NONE,  148u, 1u, 0, 0u, 255u, 0,             LT_LW_NONE, 0u, 0u },
     { "fence",                 NULL,   LT_LT_ANY,    LT_IT_NONE,  149u, 1u, 0, 0u, 255u, 0,             LT_LW_NONE, 0u, 0u },
-    { "bar",                   "sync", LT_LT_ANY,    LT_IT_NONE,  150u, 3u, 0, 0u, 255u, 0,             LT_LW_NONE, 0u, 0u },
-    { "bar",                   "red.or", LT_LT_ANY,    LT_IT_NONE,  153u, 2u, 0, 0u, 255u, 0,             LT_LW_NONE, 0u, 0u },
-    { "bar",                   "red.and", LT_LT_ANY,    LT_IT_NONE,  155u, 2u, 0, 0u, 255u, 0,             LT_LW_NONE, 0u, 0u },
-    { "bar",                   "red.popc", LT_LT_ANY,    LT_IT_NONE,  157u, 2u, 0, 0u, 255u, 0,             LT_LW_NONE, 0u, 0u },
-    { "wmma",                  NULL,   LT_LT_ANY,    LT_IT_NONE,  159u, 0u, LT_W_NOMATRIX, 0u, 255u, 0,             LT_LW_NONE, 0u, 0u },
-    { "mma",                   NULL,   LT_LT_ANY,    LT_IT_NONE,  159u, 0u, LT_W_NOMATRIX, 0u, 255u, 0,             LT_LW_NONE, 0u, 0u },
+    { "bar",                   "warp", LT_LT_ANY,    LT_IT_NONE,  150u, 1u, 0, 0u, 255u, 0,             LT_LW_NONE, 0u, 0u },
+    { "bar",                   "sync", LT_LT_ANY,    LT_IT_NONE,  151u, 3u, 0, 0u, 255u, 0,             LT_LW_NONE, 0u, 0u },
+    { "bar",                   "red.or", LT_LT_ANY,    LT_IT_NONE,  154u, 2u, 0, 0u, 255u, 0,             LT_LW_NONE, 0u, 0u },
+    { "bar",                   "red.and", LT_LT_ANY,    LT_IT_NONE,  156u, 2u, 0, 0u, 255u, 0,             LT_LW_NONE, 0u, 0u },
+    { "bar",                   "red.popc", LT_LT_ANY,    LT_IT_NONE,  158u, 2u, 0, 0u, 255u, 0,             LT_LW_NONE, 0u, 0u },
+    { "wmma",                  NULL,   LT_LT_ANY,    LT_IT_NONE,  160u, 0u, LT_W_NOMATRIX, 0u, 255u, 0,             LT_LW_NONE, 0u, 0u },
+    { "mma",                   NULL,   LT_LT_ANY,    LT_IT_NONE,  160u, 0u, LT_W_NOMATRIX, 0u, 255u, 0,             LT_LW_NONE, 0u, 0u },
 };
 
 const uint32_t lt_ptx_lrulen =

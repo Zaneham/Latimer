@@ -947,7 +947,11 @@ static lt_res_t el_insn(lt_plex_t *lx, lt_pel_t *e, lt_ptk_t *t)
         if (t->kind == LT_P_END) return bad(e, t->line);
         if (t->kind == LT_P_PUNCT && t->s[0] == ';') return LT_OK;
         if (t->kind == LT_P_PUNCT && t->s[0] == ',') continue;
-        if (t->kind == LT_P_PUNCT && t->s[0] == '{') { in = 1u; continue; }
+        if (t->kind == LT_P_PUNCT && t->s[0] == '{') {
+            if (e->vec == 0u) e->vat = e->nop;
+            in = 1u;
+            continue;
+        }
         if (t->kind == LT_P_PUNCT && t->s[0] == '}') { in = 0u; continue; }
 
         if (e->nop >= LT_MAX_POPS)
@@ -2579,6 +2583,104 @@ static lt_res_t pshfl(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn,
     return LT_OK;
 }
 
+/* ---- mov, the pack and unpack forms ---- */
+
+static lt_itype_t utyp(uint32_t w)
+{
+    assert(w >= 8u);
+    assert(w <= 64u);
+
+    return (w == 8u) ? LT_IT_U8 : (w == 16u) ? LT_IT_U16
+         : (w == 32u) ? LT_IT_U32 : LT_IT_U64;
+}
+
+static int32_t vcvt(lt_blk_t *b, int32_t x, lt_itype_t to, lt_itype_t fr,
+                    uint32_t line)
+{
+    int32_t a[2];
+
+    assert(b != NULL);
+    assert(to < LT_IT_COUNT && fr < LT_IT_COUNT);
+
+    if (x == LT_V_NONE) return LT_V_NONE;
+    a[0] = lt_bval(b);
+    a[1] = x;
+    if (a[0] == LT_V_NONE) return LT_V_NONE;
+    return (lt_bemit(b, LT_IR_CVT, to, a, 2u, LT_CPACK(LT_RM_RNE, fr),
+                     line) == LT_OK) ? a[0] : LT_V_NONE;
+}
+
+/* per ptx-isa-full 9.7.9.4 */
+static lt_res_t pack(lt_blk_t *b, lt_vmap_t *vm, const lt_pel_t *e,
+                     uint32_t t)
+{
+    uint32_t   w  = t / e->vec;
+    lt_itype_t ut = utyp(t), ue = utyp(w);
+    int32_t    m[2] = { LT_V_NONE, LT_V_NONE }, v;
+
+    assert(b != NULL && vm != NULL);
+    assert(e->vat == 1u && e->nop == e->vec + 1u);
+
+    for (uint32_t k = 0; k < e->vec; k++) {
+        v = vcvt(b, named(b, vm, &e->ops[1u + k], e->line), ut, ue, e->line);
+        if (k != 0u)
+            v = bop(b, LT_IR_BSHL, ut, v,
+                    konst(b, (int64_t)(k * w), ut, e->line), e->line);
+        m[1] = (k == 0u) ? v : bop(b, LT_IR_BOR, ut, m[1], v, e->line);
+        if (m[1] == LT_V_NONE) return LT_EFULL;
+    }
+    m[0] = named(b, vm, &e->ops[0], e->line);
+    if (m[0] == LT_V_NONE) return LT_EFULL;
+    return lt_bemit(b, LT_IR_MOV, ut, m, 2u, 0, e->line);
+}
+
+/* per ptx-isa-full 9.7.9.4 */
+static lt_res_t unpack(lt_blk_t *b, lt_vmap_t *vm, const lt_pel_t *e,
+                       uint32_t t)
+{
+    uint32_t   w  = t / e->vec;
+    lt_itype_t ut = utyp(t), ue = utyp(w);
+    int32_t    m[2], s;
+
+    assert(b != NULL && vm != NULL);
+    assert(e->vat == 0u && e->nop == e->vec + 1u);
+
+    s = named(b, vm, &e->ops[e->vec], e->line);
+    if (s == LT_V_NONE) return LT_EFULL;
+    for (uint32_t k = 0; k < e->vec; k++) {
+        const lt_pop_t *o = &e->ops[k];
+
+        if (o->n == 1u && o->s[0] == '_') continue;
+        m[1] = (k == 0u) ? s
+             : bop(b, LT_IR_BSHR, ut, s,
+                   konst(b, (int64_t)(k * w), ut, e->line), e->line);
+        m[1] = vcvt(b, m[1], ue, ut, e->line);
+        m[0] = named(b, vm, o, e->line);
+        if (m[0] == LT_V_NONE || m[1] == LT_V_NONE
+            || lt_bemit(b, LT_IR_MOV, ue, m, 2u, 0, e->line) != LT_OK)
+            return LT_EFULL;
+    }
+    return LT_OK;
+}
+
+static lt_res_t pkmov(lt_blk_t *b, lt_vmap_t *vm, const lt_pel_t *e,
+                      const lt_pdec_t *d)
+{
+    uint32_t t;
+
+    assert(b != NULL && vm != NULL);
+    assert(e != NULL && d != NULL);
+
+    t = (d->ntype == 1u && d->types[0] >= LT_PT_B16 && d->types[0] <= LT_PT_B64)
+      ? lt_itbits((uint32_t)it_of(d->types[0])) : 0u;
+    if (e->pred != NULL || t == 0u || (e->vec != 2u && e->vec != 4u)
+        || e->nop != e->vec + 1u || t / e->vec < 8u || e->vat > 1u
+        || !wregs(e, 0u, e->nop))
+        return LT_WHY(LT_W_VECOPND, LT_EHOLE, nmof(e->name, e->namen),
+                      e->line, e->vec, e->vat);
+    return (e->vat == 1u) ? pack(b, vm, e, t) : unpack(b, vm, e, t);
+}
+
 /* ---- mma and ldmatrix, the warp forms ---- */
 
 static int is_pfx(const lt_pel_t *e, const char *p)
@@ -2708,6 +2810,8 @@ lt_pemit(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn, const lt_pel_t *e)
         return LT_W1(LT_W_BADSYN, LT_EBAD, nmof(e->name, e->namen));
     if (lt_plow(&d, lt_of(&d), &r) == LT_OK && r.nstep == 0u && r.why != 0u)
         return LT_WA(r.why, LT_EHOLE, r.base, e->line);
+    if (d.basen == 3u && memcmp(d.base, "mov", 3u) == 0)
+        return pkmov(b, vm, e, &d);
 
     if (e->nop != e->vec + 1u || e->vec < 2u)
         return LT_WHY(LT_W_VECOPND, LT_EHOLE, nmof(e->name, e->namen),
