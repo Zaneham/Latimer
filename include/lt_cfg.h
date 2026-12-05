@@ -54,6 +54,23 @@ extern const char *const lt_cfg_src;
 /* ---- src/core ---- */
 
 lt_res_t    lt_cfini(void);
+/*
+ * lt_cfset — parse and apply an LT_OPT specification string in memory.
+ *
+ * @opt: NUL-terminated LT_OPT specification (or NULL / "" to reset to level 0).
+ * Returns LT_OK on success, LT_EFULL if @opt exceeds LT_MAX_COPT, LT_EBAD on
+ * syntax error, or LT_EHOLE if an unknown optimisation switch is named.
+ */
+lt_res_t    lt_cfset(const char *opt);
+/*
+ * lt_cfput — set or clear a runtime configuration knob in memory.
+ *
+ * @v: knob index in [0, LT_CV_COUNT).
+ * @s: NUL-terminated knob value, or NULL to clear the knob.
+ * Returns LT_OK on success, LT_EBAD if @v >= LT_CV_COUNT, or LT_EFULL if @s
+ * exceeds LT_MAX_CVAL - 1 bytes.
+ */
+lt_res_t    lt_cfput(uint32_t v, const char *s);
 uint32_t    lt_copt(void);
 uint32_t    lt_clvl(void);
 const char *lt_cval(uint32_t v);

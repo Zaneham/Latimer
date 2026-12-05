@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark light">
+    <meta name="description" content="Latimer dynamic GPU binary translator workbench — translate PTX, NVIDIA SASS, AMDGCN, and Tenstorrent Tensix through Lingua IR to 8 host backends and run deterministically in WebAssembly.">
+    <title>Latimer — GPU Dynamic Binary Translator Workbench</title>
+    <link rel="stylesheet" href="./styles/tokens.css">
+    <link rel="stylesheet" href="./styles/themes.css">
+    <link rel="stylesheet" href="./styles/highlight.css">
+    <link rel="stylesheet" href="./styles/a11y.css">
+    <link rel="stylesheet" href="./styles/layout.css">
+    <link rel="stylesheet" href="./styles/components.css">
+  </head>
+  <body>
+    <a class="skip-link" href="#workbench-main">Skip to translator workbench</a>
+
+    <div id="live-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div id="live-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
+
+    <div id="app-shell" class="app-shell" data-mobile-tab="guest">
+      <header class="app-header" role="banner">
+        <div class="brand-group">
+          <img class="brand-logo" src="./assets/latimer-logo.png" alt="Latimer emblem" width="28" height="28">
+          <h1 class="brand-title">Latimer</h1>
+          <span id="version-badge" class="version-pill">v0.1.0</span>
+        </div>
+
+        <div class="toolbar-group">
+          <div class="field-pair">
+            <label for="sample-select">Sample</label>
+            <select id="sample-select"></select>
+          </div>
+
+          <div class="field-pair">
+            <label class="file-upload-label" for="file-upload-input">Upload Binary/Source</label>
+            <input id="file-upload-input" class="sr-only" type="file" accept=".ptx,.cubin,.hsaco,.sass,.s,.bin,.fatbin,.dll,.so,.o">
+          </div>
+
+          <button id="btn-translate" class="btn-primary" type="button">Translate</button>
+          <button id="btn-run" type="button">Run Kernel</button>
+          <button id="btn-opt-drawer" type="button" aria-haspopup="dialog" aria-controls="opt-dialog">LT_OPT (O0)</button>
+          <button id="btn-catalogue" type="button" aria-haspopup="dialog" aria-controls="catalogue-dialog">Why Catalogue</button>
+        </div>
+
+        <div class="toolbar-group">
+          <div class="field-pair">
+            <label for="theme-select">Theme</label>
+            <select id="theme-select">
+              <option value="auto">System Auto</option>
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+              <option value="high-contrast">High Contrast (AAA)</option>
+            </select>
+          </div>
+
+          <div class="field-pair">
+            <label for="font-scale-select">Code Size</label>
+            <select id="font-scale-select">
+              <option value="85">85%</option>
+              <option value="100" selected>100%</option>
+              <option value="115">115%</option>
+              <option value="130">130%</option>
+              <option value="150">150%</option>
+            </select>
+          </div>
+
+          <button id="btn-share-url" type="button">Share URL</button>
+          <button id="btn-shortcuts" type="button" aria-haspopup="dialog" aria-controls="shortcuts-dialog">Shortcuts (?)</button>
+        </div>
+      </header>
+
+      <nav class="mobile-pane-nav" aria-label="Mobile workbench panes">
+        <div id="mobile-tablist" role="tablist" aria-label="Active workbench pane">
+          <button id="mob-tab-guest" role="tab" type="button" aria-selected="true" aria-controls="pane-guest" tabindex="0" data-tab="guest">Guest</button>
+          <button id="mob-tab-ir" role="tab" type="button" aria-selected="false" aria-controls="pane-ir" tabindex="-1" data-tab="ir">Lingua IR</button>
+          <button id="mob-tab-host" role="tab" type="button" aria-selected="false" aria-controls="pane-host" tabindex="-1" data-tab="host">Host</button>
+          <button id="mob-tab-run" role="tab" type="button" aria-selected="false" aria-controls="runner-section" tabindex="-1" data-tab="run">Run</button>
+          <button id="mob-tab-why" role="tab" type="button" aria-selected="false" aria-controls="runner-section" tabindex="-1" data-tab="why">Why</button>
+        </div>
+      </nav>
+
+      <main id="workbench-main" class="workbench-grid" data-compare="false">
+        <!-- 1. GUEST INPUT PANE -->
+        <section id="pane-guest" class="pane" aria-labelledby="guest-heading">
+          <div class="pane-header">
+            <h2 id="guest-heading" class="pane-title">Guest Input</h2>
+            <div class="toolbar-group">
+              <span id="guest-format-badge" class="pill-badge">PTX</span>
+              <span id="roundtrip-badge" class="pill-badge" hidden>Round-trip OK</span>
+            </div>
+          </div>
+
+          <div class="pane-toolbar">
+            <div class="toolbar-group">
+              <div class="field-pair">
+                <label for="guest-mode-select">Mode</label>
+                <select id="guest-mode-select">
+                  <option value="auto">Auto-detect</option>
+                  <option value="ptx">PTX Text</option>
+                  <option value="sass-asm">SASS Assembly (ltas)</option>
+                  <option value="gcn-asm">AMDGCN Assembly (lt_gasm)</option>
+                  <option value="ttx-hex">Tensix SFPU Hex</option>
+                </select>
+              </div>
+
+              <div class="field-pair">
+                <label for="kernel-select">Kernel</label>
+                <select id="kernel-select">
+                  <option value="0">0: vector_add</option>
+                </select>
+              </div>
+
+              <div class="field-pair checkbox-pill">
+                <input id="auto-translate-toggle" type="checkbox" checked>
+                <label for="auto-translate-toggle">Auto</label>
+              </div>
+            </div>
+
+            <div id="guest-tablist" role="tablist" aria-label="Guest input views">
+              <button id="guest-tab-source" role="tab" type="button" aria-selected="true" aria-controls="guest-panel-source" tabindex="0" data-tab="source">Source / Disasm</button>
+              <button id="guest-tab-elf" role="tab" type="button" aria-selected="false" aria-controls="guest-panel-elf" tabindex="-1" data-tab="elf">ELF &amp; Params</button>
+              <button id="guest-tab-fatbin" role="tab" type="button" aria-selected="false" aria-controls="guest-panel-fatbin" tabindex="-1" data-tab="fatbin">Fatbin</button>
+            </div>
+          </div>
+
+          <div id="guest-panel-source" class="pane-body tabpanel" role="tabpanel" aria-labelledby="guest-tab-source">
+            <div class="pane-toolbar">
+              <div class="toolbar-group">
+                <label for="guest-editor-textarea">Guest Kernel Source</label>
+                <button id="btn-tab-mode" type="button" aria-describedby="editor-tab-hint">Tab: Moves Focus (Ctrl+M)</button>
+                <span id="editor-tab-hint" class="sr-only">Press Control+M to toggle whether Tab indents code or moves keyboard focus; press Escape to exit indent mode.</span>
+              </div>
+            </div>
+
+            <div id="guest-editor-wrap" class="code-editor-wrap">
+              <div id="guest-gutter" class="code-gutter" aria-hidden="true">1</div>
+              <div id="guest-stage" class="code-stage">
+                <pre id="guest-backdrop-pre" class="code-backdrop" aria-hidden="true"><code id="guest-backdrop-code"></code></pre>
+                <textarea id="guest-editor-textarea" class="code-textarea" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="editor-tab-hint"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div id="guest-panel-elf" class="pane-body tabpanel" role="tabpanel" aria-labelledby="guest-tab-elf" hidden>
+            <div id="elf-inspector-content" class="table-scroll"></div>
+          </div>
+
+          <div id="guest-panel-fatbin" class="pane-body tabpanel" role="tabpanel" aria-labelledby="guest-tab-fatbin" hidden>
+            <div id="fatbin-inspector-content" class="table-scroll"></div>
+          </div>
+        </section>
+
+        <!-- VERTICAL SPLITTER 1 -->
+        <div id="splitter-guest-ir" class="pane-splitter pane-splitter--vertical" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="pane-guest pane-ir" aria-label="Resize Guest and Lingua IR panes" aria-valuemin="15" aria-valuemax="70" aria-valuenow="33"></div>
+
+        <!-- 2. LINGUA IR PANE -->
+        <section id="pane-ir" class="pane" aria-labelledby="ir-heading">
+          <div class="pane-header">
+            <h2 id="ir-heading" class="pane-title">Lingua IR</h2>
+            <div class="toolbar-group">
+              <span id="ir-summary-badge" class="pill-badge">0 ops</span>
+              <span id="ir-diff-badge" class="pill-badge" hidden>O0 baseline</span>
+            </div>
+          </div>
+
+          <div class="pane-toolbar">
+            <div class="toolbar-group">
+              <div class="field-pair">
+                <label for="ir-class-filter">Class</label>
+                <select id="ir-class-filter">
+                  <option value="all">All Classes</option>
+                  <option value="arith">arith</option>
+                  <option value="bit">bit</option>
+                  <option value="move">move</option>
+                  <option value="cvt">cvt</option>
+                  <option value="cmp">cmp</option>
+                  <option value="sel">sel</option>
+                  <option value="mem">mem</option>
+                  <option value="atom">atom</option>
+                  <option value="ctrl">ctrl</option>
+                  <option value="sync">sync</option>
+                  <option value="lane">lane</option>
+                  <option value="exec">exec</option>
+                </select>
+              </div>
+
+              <div class="field-pair">
+                <label for="ir-search-input">Filter</label>
+                <input id="ir-search-input" type="search" size="12" placeholder="v3 or fadd">
+              </div>
+            </div>
+
+            <button id="btn-copy-ir" type="button">Copy IR</button>
+          </div>
+
+          <div class="pane-body">
+            <ul id="ir-op-list" class="ir-row-list" aria-label="Lowered Lingua IR operations"></ul>
+          </div>
+        </section>
+
+        <!-- VERTICAL SPLITTER 2 -->
+        <div id="splitter-ir-host" class="pane-splitter pane-splitter--vertical" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="pane-ir pane-host" aria-label="Resize Lingua IR and Host Output panes" aria-valuemin="15" aria-valuemax="70" aria-valuenow="34"></div>
+
+        <!-- 3. HOST OUTPUT PANE -->
+        <section id="pane-host" class="pane" aria-labelledby="host-heading">
+          <div class="pane-header">
+            <h2 id="host-heading" class="pane-title">Host Output</h2>
+            <div class="toolbar-group">
+              <span id="host-summary-badge" class="pill-badge">x86-64</span>
+            </div>
+          </div>
+
+          <div class="pane-toolbar">
+            <div class="toolbar-group">
+              <div class="field-pair">
+                <label for="host-select">Host</label>
+                <select id="host-select">
+                  <option value="x86-64">x86-64</option>
+                  <option value="aarch64">aarch64</option>
+                  <option value="rv64">RV64</option>
+                  <option value="z">z/Architecture (HLASM)</option>
+                  <option value="spv">SPIR-V (Vulkan)</option>
+                  <option value="amd">AMDGCN (.hsaco)</option>
+                  <option value="nv">NVIDIA SASS (.cubin)</option>
+                  <option value="sfpu">Tensix SFPU</option>
+                </select>
+              </div>
+
+              <div class="field-pair checkbox-pill">
+                <input id="compare-host-toggle" type="checkbox">
+                <label for="compare-host-toggle">Compare</label>
+              </div>
+
+              <div id="compare-host-pair" class="field-pair" hidden>
+                <label for="compare-host-select">2nd Host</label>
+                <select id="compare-host-select">
+                  <option value="amd" selected>AMDGCN (.hsaco)</option>
+                  <option value="x86-64">x86-64</option>
+                  <option value="aarch64">aarch64</option>
+                  <option value="rv64">RV64</option>
+                  <option value="z">z/Architecture (HLASM)</option>
+                  <option value="spv">SPIR-V (Vulkan)</option>
+                  <option value="nv">NVIDIA SASS (.cubin)</option>
+                  <option value="sfpu">Tensix SFPU</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="toolbar-group">
+              <div id="host-tablist" role="tablist" aria-label="Host output views">
+                <button id="host-tab-code" role="tab" type="button" aria-selected="true" aria-controls="host-panel-code" tabindex="0" data-tab="code">Host Code</button>
+                <button id="host-tab-hex" role="tab" type="button" aria-selected="false" aria-controls="host-panel-hex" tabindex="-1" data-tab="hex">Hex</button>
+                <button id="host-tab-stats" role="tab" type="button" aria-selected="false" aria-controls="host-panel-stats" tabindex="-1" data-tab="stats">Stats</button>
+              </div>
+              <button id="btn-copy-host" type="button">Copy</button>
+              <button id="btn-download-host" type="button">Download</button>
+            </div>
+          </div>
+
+          <div id="host-panel-code" class="pane-body tabpanel" role="tabpanel" aria-labelledby="host-tab-code">
+            <div id="host-compare-grid" class="host-compare-grid" data-compare="false">
+              <pre id="host-primary-pre" class="code-listing" tabindex="0" aria-label="Primary host output listing"><code id="host-primary-code"></code></pre>
+              <pre id="host-compare-pre" class="code-listing" tabindex="0" aria-label="Comparison host output listing" hidden><code id="host-compare-code"></code></pre>
+            </div>
+          </div>
+
+          <div id="host-panel-hex" class="pane-body tabpanel" role="tabpanel" aria-labelledby="host-tab-hex" hidden>
+            <pre id="host-hex-pre" class="code-listing" tabindex="0" aria-label="Host artefact hexadecimal dump"><code id="host-hex-code"></code></pre>
+          </div>
+
+          <div id="host-panel-stats" class="pane-body tabpanel" role="tabpanel" aria-labelledby="host-tab-stats" hidden>
+            <div id="host-stats-content" class="table-scroll"></div>
+          </div>
+        </section>
+      </main>
+
+      <!-- HORIZONTAL SPLITTER -->
+      <div id="splitter-runner" class="pane-splitter pane-splitter--horizontal" role="separator" tabindex="0" aria-orientation="horizontal" aria-controls="workbench-main runner-section" aria-label="Resize Runner and Debugger drawer" aria-valuemin="18" aria-valuemax="75" aria-valuenow="34"></div>
+
+      <!-- 4. KERNEL RUNNER, LANE DEBUGGER, TRACE & WHY DIAGNOSTICS -->
+      <section id="runner-section" class="runner-region" aria-labelledby="runner-heading" data-collapsed="false">
+        <div id="refusal-banner" class="refusal-banner" hidden>
+          <div class="toolbar-group">
+            <strong id="refusal-banner-title">! Refusal</strong>
+            <span id="refusal-banner-detail"></span>
+            <button id="btn-jump-refusal" type="button">Jump to Line</button>
+            <button id="btn-view-abend" type="button">View Abend Dump</button>
+          </div>
+        </div>
+
+        <div class="pane-header">
+          <div class="toolbar-group">
+            <h2 id="runner-heading" class="pane-title">Kernel Runner, Lane Debugger &amp; Diagnostics</h2>
+            <span id="digest-badge" class="pill-badge">Digest: —</span>
+            <span id="digest-match-badge" class="pill-badge" hidden></span>
+            <button id="btn-pin-digest" type="button">Pin Digest</button>
+          </div>
+
+          <div class="toolbar-group">
+            <div id="runner-tablist" role="tablist" aria-label="Runner and diagnostic views">
+              <button id="runner-tab-runner" role="tab" type="button" aria-selected="true" aria-controls="runner-panel-runner" tabindex="0" data-tab="runner">Launch &amp; Step</button>
+              <button id="runner-tab-lanes" role="tab" type="button" aria-selected="false" aria-controls="runner-panel-lanes" tabindex="-1" data-tab="lanes">Lane SSA Slots</button>
+              <button id="runner-tab-memory" role="tab" type="button" aria-selected="false" aria-controls="runner-panel-memory" tabindex="-1" data-tab="memory">Scratch Diff</button>
+              <button id="runner-tab-trace" role="tab" type="button" aria-selected="false" aria-controls="runner-panel-trace" tabindex="-1" data-tab="trace">Trace (lt_obs)</button>
+              <button id="runner-tab-why" role="tab" type="button" aria-selected="false" aria-controls="runner-panel-why" tabindex="-1" data-tab="why">Why &amp; Abend</button>
+            </div>
+            <button id="btn-toggle-runner" type="button" aria-expanded="true" aria-controls="runner-body">Collapse</button>
+          </div>
+        </div>
+
+        <div id="runner-body" class="runner-body">
+          <div id="runner-panel-runner" class="tabpanel" role="tabpanel" aria-labelledby="runner-tab-runner">
+            <div class="pane-toolbar">
+              <div class="toolbar-group">
+                <div class="field-pair">
+                  <label for="grid-x-input">Blocks</label>
+                  <input id="grid-x-input" type="number" min="1" max="256" value="1">
+                </div>
+                <div class="field-pair">
+                  <label for="lanes-x-input">Lanes</label>
+                  <input id="lanes-x-input" type="number" min="1" max="1024" value="64">
+                </div>
+                <div class="field-pair">
+                  <label for="seed-mode-select">Seed</label>
+                  <select id="seed-mode-select">
+                    <option value="ltrun" selected>ltrun (i * 7 + 3)</option>
+                    <option value="doctor">doctor float ramp</option>
+                    <option value="zero">zero-filled</option>
+                  </select>
+                </div>
+                <div class="field-pair">
+                  <label for="arg-overrides-input">Args</label>
+                  <input id="arg-overrides-input" type="text" size="16" placeholder="buf, 64, 0x10">
+                </div>
+              </div>
+
+              <div class="toolbar-group">
+                <button id="btn-exec-all" class="btn-primary" type="button">Run Whole Kernel</button>
+                <button id="btn-step-1" type="button">Step +1 Op</button>
+                <button id="btn-step-16" type="button">Step +16 Ops</button>
+                <div class="field-pair">
+                  <label for="breakpoint-op-input">Break @ IR#</label>
+                  <input id="breakpoint-op-input" type="number" min="0" max="65535" placeholder="op">
+                </div>
+                <button id="btn-run-to-bp" type="button">Run to Op</button>
+                <button id="btn-reset-dbg" type="button">Reset</button>
+              </div>
+            </div>
+            <div id="runner-summary-box" class="table-scroll"></div>
+          </div>
+
+          <div id="runner-panel-lanes" class="tabpanel" role="tabpanel" aria-labelledby="runner-tab-lanes" hidden>
+            <div class="pane-toolbar">
+              <div class="toolbar-group">
+                <div class="field-pair">
+                  <label for="inspect-lane-input">Lane</label>
+                  <input id="inspect-lane-input" type="number" min="0" max="1023" value="0">
+                </div>
+                <div class="field-pair">
+                  <label for="slot-format-select">Format</label>
+                  <select id="slot-format-select">
+                    <option value="hex" selected>hex</option>
+                    <option value="u32">u32</option>
+                    <option value="i32">i32</option>
+                    <option value="u64">u64</option>
+                    <option value="f32">f32</option>
+                    <option value="f64">f64</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <h3 class="sr-only">Active Wave Execution Mask</h3>
+            <div id="wave-mask-grid" class="lane-mask-grid" role="group" aria-label="Wave active execution mask"></div>
+            <div id="lane-slots-container" class="table-scroll"></div>
+          </div>
+
+          <div id="runner-panel-memory" class="tabpanel" role="tabpanel" aria-labelledby="runner-tab-memory" hidden>
+            <div id="memory-diff-container" class="table-scroll"></div>
+          </div>
+
+          <div id="runner-panel-trace" class="tabpanel" role="tabpanel" aria-labelledby="runner-tab-trace" hidden>
+            <div class="pane-toolbar">
+              <div class="toolbar-group">
+                <div class="field-pair checkbox-pill">
+                  <input id="obs-mod" type="checkbox" data-obs="1">
+                  <label for="obs-mod">mod</label>
+                </div>
+                <div class="field-pair checkbox-pill">
+                  <input id="obs-mem" type="checkbox" data-obs="2">
+                  <label for="obs-mem">mem</label>
+                </div>
+                <div class="field-pair checkbox-pill">
+                  <input id="obs-run" type="checkbox" data-obs="4" checked>
+                  <label for="obs-run">run</label>
+                </div>
+                <div class="field-pair checkbox-pill">
+                  <input id="obs-lane" type="checkbox" data-obs="8" checked>
+                  <label for="obs-lane">lane</label>
+                </div>
+                <div class="field-pair checkbox-pill">
+                  <input id="obs-why" type="checkbox" data-obs="16" checked>
+                  <label for="obs-why">why</label>
+                </div>
+              </div>
+              <span id="obs-counters-badge" class="pill-badge">0 events</span>
+            </div>
+            <div id="obs-events-container" class="table-scroll"></div>
+          </div>
+
+          <div id="runner-panel-why" class="tabpanel" role="tabpanel" aria-labelledby="runner-tab-why" hidden>
+            <div class="pane-toolbar">
+              <div class="toolbar-group">
+                <button id="btn-copy-abend" type="button">Copy Abend Dump</button>
+                <button id="btn-download-abend" type="button">Download Abend Dump</button>
+              </div>
+            </div>
+            <div id="why-records-container" class="table-scroll"></div>
+            <pre id="abend-dump-pre" class="code-listing" tabindex="0" aria-label="Booth-compatible abend dump"><code id="abend-dump-code"></code></pre>
+          </div>
+        </div>
+      </section>
+
+      <footer class="app-footer" role="contentinfo">
+        <span>Latimer Dynamic GPU Binary Translator — clean-room ISA tables from published specs, Mesa NAK, SASS King &amp; Pythia hardware probes (zero NVIDIA tooling).</span>
+        <span id="footer-status">Initializing WebAssembly worker…</span>
+      </footer>
+    </div>
+
+    <!-- LT_OPT OPTIMISATION CONTROLS MODAL -->
+    <dialog id="opt-dialog" class="workbench-modal" aria-labelledby="opt-dialog-title">
+      <div class="pane-header">
+        <h2 id="opt-dialog-title" class="pane-title">LT_OPT Optimisation Switches (spec/cfg/flags.spec)</h2>
+        <button id="btn-close-opt" type="button">Close</button>
+      </div>
+      <div class="pane-toolbar">
+        <div class="toolbar-group">
+          <div class="field-pair">
+            <label for="opt-level-select">Preset Level</label>
+            <select id="opt-level-select">
+              <option value="0">O0 — Baseline (no optional rewrites)</option>
+              <option value="1">O1 — Safe local cleanup</option>
+              <option value="2">O2 — Standard optimisations</option>
+              <option value="3">O3 — Aggressive optimisations</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div id="opt-flags-list" class="table-scroll"></div>
+    </dialog>
+
+    <!-- REFUSAL & PROVENANCE CATALOGUE MODAL -->
+    <dialog id="catalogue-dialog" class="workbench-modal" aria-labelledby="catalogue-dialog-title">
+      <div class="pane-header">
+        <h2 id="catalogue-dialog-title" class="pane-title">Refusal &amp; Provenance Catalogue (318 codes)</h2>
+        <button id="btn-close-catalogue" type="button">Close</button>
+      </div>
+      <div class="pane-toolbar">
+        <div class="field-pair">
+          <label for="catalogue-search-input">Search</label>
+          <input id="catalogue-search-input" type="search" size="24" placeholder="W_NODECODE or stage">
+        </div>
+      </div>
+      <div id="catalogue-table-wrap" class="table-scroll"></div>
+    </dialog>
+
+    <!-- KEYBOARD SHORTCUTS MODAL -->
+    <dialog id="shortcuts-dialog" class="workbench-modal" aria-labelledby="shortcuts-dialog-title">
+      <div class="pane-header">
+        <h2 id="shortcuts-dialog-title" class="pane-title">Keyboard Navigation &amp; Shortcuts</h2>
+        <button id="btn-close-shortcuts" type="button">Close</button>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr><th>Key</th><th>Action</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Ctrl+Enter / Cmd+Enter</td><td>Translate current guest input</td></tr>
+            <tr><td>Ctrl+M</td><td>Toggle code editor Tab mode (Move Focus vs Insert Indent)</td></tr>
+            <tr><td>Escape</td><td>Exit editor indent mode or close open modal dialog</td></tr>
+            <tr><td>ArrowLeft / ArrowRight / Home / End</td><td>Navigate tabs within any tablist or resize focused splitter</td></tr>
+            <tr><td>Shift + Arrow (on splitter)</td><td>Resize split pane in 10% increments</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </dialog>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

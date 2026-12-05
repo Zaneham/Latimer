@@ -21,7 +21,7 @@
 
 #ifdef _WIN32
 #include <windows.h>
-#else
+#elif !defined(__wasm__)
 #include <dlfcn.h>
 #ifndef RTLD_DEEPBIND
 #define RTLD_DEEPBIND 0
@@ -59,10 +59,10 @@ static char     NAME[64];
 
 static void *drv(void)
 {
-    assert(sizeof(void *) == 8u);
+    assert(sizeof(void *) >= 4u);
     assert(AD_ALIGN != 0u);
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__wasm__)
     return NULL;
 #else
     void *h = dlopen("/opt/rocm/lib/libamdhip64.so",
@@ -83,6 +83,12 @@ static lt_adany_t sym(void *lib, const char *n)
     union { FARPROC p; lt_adany_t f; } u;
 
     u.p = GetProcAddress((HMODULE)lib, n);
+#elif defined(__wasm__)
+    union { void *p; lt_adany_t f; } u;
+
+    (void)lib;
+    (void)n;
+    u.p = NULL;
 #else
     union { void *p; lt_adany_t f; } u;
 

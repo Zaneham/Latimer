@@ -8,7 +8,11 @@
  */
 
 #if defined(__aarch64__)
+#if defined(__APPLE__)
+#define _DARWIN_C_SOURCE
+#else
 #define _POSIX_C_SOURCE 200809L
+#endif
 #endif
 
 #include "lt_sve.h"
@@ -21,11 +25,18 @@
 #if defined(__aarch64__)
 #include <sys/mman.h>
 #include <unistd.h>
+#if defined(__APPLE__)
+#include <pthread.h>
+#include <libkern/OSCacheControl.h>
+#endif
 #endif
 
 #define LT_PAGE  65536u
 
 static uint32_t pool[LT_MAX_SCODE + LT_PAGE / 4u];
+#if defined(__aarch64__) && defined(__APPLE__)
+static uint32_t *jptr;
+#endif
 static uint32_t held;
 static const lt_smod_t *warm;
 static uint64_t slab[LT_MAX_SSLAB / 8u];
@@ -33,48 +44,101 @@ static uint64_t accf[LT_MAX_XACC / 8u];
 static lt_otrc_t tbuf[LT_MAX_OTRC];
 static uint32_t wgen;
 
-static size_t pgsz(void)
+/*
+ * pgsz — return host page byte size clamped to [1, LT_PAGE].
+ */
+static size_t
+pgsz(void)
 {
     size_t pg = 0u;
 
+    assert(LT_PAGE >= 4096u);
+    assert((LT_PAGE & (LT_PAGE - 1u)) == 0u);
 #if defined(__aarch64__)
-    long r = sysconf(_SC_PAGESIZE);
-
-    if (r > 0) pg = (size_t)r;
+    {
+        long r = sysconf(_SC_PAGESIZE);
+        if (r > 0) pg = (size_t)r;
+    }
 #endif
     if (pg == 0u || pg > LT_PAGE) pg = LT_PAGE;
     return pg;
 }
 
-static uint32_t *base(void)
+/*
+ * base — return page-aligned executable code buffer for aarch64 host runs.
+ */
+static uint32_t *
+base(void)
 {
     uintptr_t p  = (uintptr_t)pool;
     uintptr_t pg = (uintptr_t)pgsz();
 
+    assert(pg != 0u);
+    assert((pg & (pg - 1u)) == 0u);
+#if defined(__aarch64__) && defined(__APPLE__)
+    if (jptr == NULL) {
+        size_t cap = ((size_t)LT_MAX_SCODE * 4u + pg - 1u) & ~(pg - 1u);
+        void  *m   = mmap(NULL, cap, PROT_READ | PROT_WRITE | PROT_EXEC,
+                          MAP_PRIVATE | MAP_ANON | MAP_JIT, -1, 0);
+        if (m != MAP_FAILED) jptr = (uint32_t *)m;
+    }
+    if (jptr != NULL) return jptr;
+#endif
+    (void)pool;
     return (uint32_t *)((p + pg - 1u) & ~(pg - 1u));
 }
 
-static int host(void)
+/*
+ * host — return 1 when compiled for a native aarch64 CPU, 0 otherwise.
+ */
+static int
+host(void)
 {
-#if defined(__aarch64__)
+    assert(LT_MAX_SCODE != 0u);
+    assert(LT_MAX_SSLAB != 0u);
+#if defined(__aarch64__) && !defined(__wasm__)
     return 1;
 #else
     return 0;
 #endif
 }
 
-static size_t span(uint32_t n)
+/*
+ * span — round @n 32-bit instruction words up to whole host pages.
+ *
+ * @n: instruction word count.
+ */
+static size_t
+span(uint32_t n)
 {
     size_t pg = pgsz();
 
+    assert(pg != 0u);
+    assert(n <= LT_MAX_SCODE);
     return ((size_t)n * 4u + pg - 1u) & ~(pg - 1u);
 }
 
-static int arm(uint32_t n)
+/*
+ * arm — flush instruction cache and mark @n emitted words executable.
+ *
+ * @n: instruction word count in base().
+ */
+static int
+arm(uint32_t n)
 {
     size_t len = span(n);
 
-#if defined(__aarch64__)
+    assert(n != 0u);
+    assert(n <= LT_MAX_SCODE);
+#if defined(__aarch64__) && defined(__APPLE__)
+    {
+        uint32_t *b = base();
+        if (jptr == NULL || b != jptr) return 0;
+        pthread_jit_write_protect_np(1);
+        sys_icache_invalidate(b, len);
+        return 1;
+    }
+#elif defined(__aarch64__)
     __builtin___clear_cache((char *)base(), (char *)base() + len);
     return mprotect(base(), len, PROT_READ | PROT_EXEC) == 0;
 #else
@@ -83,11 +147,27 @@ static int arm(uint32_t n)
 #endif
 }
 
-static int disarm(uint32_t n)
+/*
+ * disarm — switch the code buffer back to writable before copying new words.
+ *
+ * @n: instruction word count previously armed (or about to be written).
+ */
+static int
+disarm(uint32_t n)
 {
     size_t len = span(n);
 
-#if defined(__aarch64__)
+    assert(n <= LT_MAX_SCODE);
+    assert(len != 0u || n == 0u);
+#if defined(__aarch64__) && defined(__APPLE__)
+    {
+        uint32_t *b = base();
+        if (jptr == NULL || b != jptr) return 0;
+        (void)len;
+        pthread_jit_write_protect_np(0);
+        return 1;
+    }
+#elif defined(__aarch64__)
     return mprotect(base(), len, PROT_READ | PROT_WRITE) == 0;
 #else
     (void)len;
@@ -95,13 +175,23 @@ static int disarm(uint32_t n)
 #endif
 }
 
-static void call(const lt_lnch_t *l)
+/*
+ * call — invoke the armed aarch64 function in base() with launch @l.
+ *
+ * @l: launch descriptor pointer passed in x0.
+ */
+static void
+call(const lt_lnch_t *l)
 {
-#if defined(__aarch64__)
-    union { uint32_t *p; lt_skfn_t f; } u;
+    assert(l != NULL);
+    assert(LT_MAX_SCODE != 0u);
+#if defined(__aarch64__) && !defined(__wasm__)
+    {
+        union { uint32_t *p; lt_skfn_t f; } u;
 
-    u.p = base();
-    u.f(l);
+        u.p = base();
+        u.f(l);
+    }
 #else
     (void)l;
 #endif
@@ -137,7 +227,7 @@ lt_srun(const lt_smod_t *s, lt_lnch_t *l)
     }
 
     if (warm != s || wgen != s->gen) {
-        if (held != 0u && !disarm(held)) return LT_EBAD;
+        if (!disarm(held != 0u ? held : s->clen)) return LT_EBAD;
         held = 0u;
         warm = NULL;
 

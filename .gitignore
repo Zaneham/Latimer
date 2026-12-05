@@ -60,3 +60,6 @@ __pycache__/
 # What tools/package.sh leaves in the root
 /latimer-*.tar.gz
 /latimer-*.zip
+
+# Generated web workbench output
+web/dist/

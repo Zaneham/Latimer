@@ -1,0 +1,274 @@
+/*
+ * themes.css — WCAG 2.2 AA & AAA compliant palettes for Dark, Light, System Auto,
+ * High-Contrast AAA (>= 7:1 across all prose & syntax tokens), and Forced Colors.
+ */
+
+/* Default Dark Palette (>= 4.5:1 prose/tokens, >= 3:1 UI chrome/borders) */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-canvas: #0b0f17;
+  --bg-surface: #111827;
+  --bg-elevated: #172033;
+  --bg-code: #0d1320;
+  --bg-active: #1e293b;
+  --bg-refusal: #3b1219;
+  --bg-step: #172e1f;
+  --bg-prov: #1e2b45;
+
+  --fg-primary: #f1f5f9;
+  --fg-secondary: #cbd5e1;
+  --fg-muted: #94a3b8;
+
+  --border-subtle: #64748b;
+  --border-strong: #94a3b8;
+  --focus-ring: #60a5fa;
+  --focus-offset: #0b0f17;
+
+  --accent-primary: #38bdf8;
+  --accent-strong: #0284c7;
+  --accent-fg: #08101d;
+  --status-ok: #4ade80;
+  --status-warn: #fbbf24;
+  --status-err: #fda4af;
+
+  /* Syntax tokens on #0d1320 / #0b0f17 (all >= 5.5:1 contrast) */
+  --syn-keyword: #c084fc;
+  --syn-directive: #f472b6;
+  --syn-opcode: #60a5fa;
+  --syn-modifier: #7dd3fc;
+  --syn-type: #2dd4bf;
+  --syn-register: #fbbf24;
+  --syn-uregister: #fb923c;
+  --syn-predicate: #f87171;
+  --syn-sysreg: #a78bfa;
+  --syn-label: #4ade80;
+  --syn-immediate: #f9a8d4;
+  --syn-memory: #93c5fd;
+  --syn-operator: #cbd5e1;
+  --syn-punctuation: #94a3b8;
+  --syn-comment: #94a3b8;
+  --syn-string: #86efac;
+  --syn-refusal: #fda4af;
+  --syn-citation: #fde047;
+  --syn-hex: #67e8f9;
+}
+
+/* Crisp Light Palette (>= 4.5:1 prose/tokens, >= 3:1 UI chrome/borders) */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-canvas: #ffffff;
+  --bg-surface: #f8fafc;
+  --bg-elevated: #f1f5f9;
+  --bg-code: #ffffff;
+  --bg-active: #e2e8f0;
+  --bg-refusal: #ffe4e6;
+  --bg-step: #dcfce7;
+  --bg-prov: #dbeafe;
+
+  --fg-primary: #0f172a;
+  --fg-secondary: #334155;
+  --fg-muted: #475569;
+
+  --border-subtle: #64748b;
+  --border-strong: #334155;
+  --focus-ring: #1d4ed8;
+  --focus-offset: #ffffff;
+
+  --accent-primary: #0369a1;
+  --accent-strong: #075985;
+  --accent-fg: #ffffff;
+  --status-ok: #15803d;
+  --status-warn: #92400e;
+  --status-err: #b91c1c;
+
+  /* Syntax tokens on #ffffff / #f8fafc (all >= 4.8:1 contrast) */
+  --syn-keyword: #6b21a8;
+  --syn-directive: #9d174d;
+  --syn-opcode: #1d4ed8;
+  --syn-modifier: #0369a1;
+  --syn-type: #0f766e;
+  --syn-register: #92400e;
+  --syn-uregister: #9a3412;
+  --syn-predicate: #b91c1c;
+  --syn-sysreg: #5b21b6;
+  --syn-label: #15803d;
+  --syn-immediate: #86198f;
+  --syn-memory: #1e40af;
+  --syn-operator: #334155;
+  --syn-punctuation: #475569;
+  --syn-comment: #475569;
+  --syn-string: #166534;
+  --syn-refusal: #991b1b;
+  --syn-citation: #854d0e;
+  --syn-hex: #155e75;
+}
+
+/* System Auto Mode: follows OS light preference when data-theme="auto" */
+@media (prefers-color-scheme: light) {
+  :root[data-theme="auto"] {
+    color-scheme: light;
+
+    --bg-canvas: #ffffff;
+    --bg-surface: #f8fafc;
+    --bg-elevated: #f1f5f9;
+    --bg-code: #ffffff;
+    --bg-active: #e2e8f0;
+    --bg-refusal: #ffe4e6;
+    --bg-step: #dcfce7;
+    --bg-prov: #dbeafe;
+
+    --fg-primary: #0f172a;
+    --fg-secondary: #334155;
+    --fg-muted: #475569;
+
+    --border-subtle: #64748b;
+    --border-strong: #334155;
+    --focus-ring: #1d4ed8;
+    --focus-offset: #ffffff;
+
+    --accent-primary: #0369a1;
+    --accent-strong: #075985;
+    --accent-fg: #ffffff;
+    --status-ok: #15803d;
+    --status-warn: #92400e;
+    --status-err: #b91c1c;
+
+    --syn-keyword: #6b21a8;
+    --syn-directive: #9d174d;
+    --syn-opcode: #1d4ed8;
+    --syn-modifier: #0369a1;
+    --syn-type: #0f766e;
+    --syn-register: #92400e;
+    --syn-uregister: #9a3412;
+    --syn-predicate: #b91c1c;
+    --syn-sysreg: #5b21b6;
+    --syn-label: #15803d;
+    --syn-immediate: #86198f;
+    --syn-memory: #1e40af;
+    --syn-operator: #334155;
+    --syn-punctuation: #475569;
+    --syn-comment: #475569;
+    --syn-string: #166534;
+    --syn-refusal: #991b1b;
+    --syn-citation: #854d0e;
+    --syn-hex: #155e75;
+  }
+}
+
+/* High-Contrast AAA Mode (>= 7:1 contrast across ALL prose & syntax tokens, 2px borders) */
+:root[data-theme="high-contrast"] {
+  color-scheme: dark;
+  --border-width: 2px;
+
+  --bg-canvas: #000000;
+  --bg-surface: #000000;
+  --bg-elevated: #0a0a0a;
+  --bg-code: #000000;
+  --bg-active: #1f2937;
+  --bg-refusal: #2e070d;
+  --bg-step: #062814;
+  --bg-prov: #102347;
+
+  --fg-primary: #ffffff;
+  --fg-secondary: #f1f5f9;
+  --fg-muted: #e2e8f0;
+
+  --border-subtle: #ffffff;
+  --border-strong: #ffffff;
+  --focus-ring: #ffff00;
+  --focus-offset: #000000;
+
+  --accent-primary: #7dd3fc;
+  --accent-strong: #38bdf8;
+  --accent-fg: #000000;
+  --status-ok: #86efac;
+  --status-warn: #fde047;
+  --status-err: #fecdd3;
+
+  /* Every syntax token on #000000 is >= 8.5:1 (exceeding WCAG AAA 7:1) */
+  --syn-keyword: #e9d5ff;
+  --syn-directive: #fbcfe8;
+  --syn-opcode: #93c5fd;
+  --syn-modifier: #bae6fd;
+  --syn-type: #99f6e4;
+  --syn-register: #fde047;
+  --syn-uregister: #fed7aa;
+  --syn-predicate: #fecaca;
+  --syn-sysreg: #ddd6fe;
+  --syn-label: #86efac;
+  --syn-immediate: #f5d0fe;
+  --syn-memory: #bfdbfe;
+  --syn-operator: #ffffff;
+  --syn-punctuation: #e2e8f0;
+  --syn-comment: #cbd5e1;
+  --syn-string: #bbf7d0;
+  --syn-refusal: #fecdd3;
+  --syn-citation: #fef08a;
+  --syn-hex: #a5f3fc;
+}
+
+@media (prefers-contrast: more) {
+  :root[data-theme="auto"] {
+    --border-width: 2px;
+    --bg-canvas: #000000;
+    --bg-surface: #000000;
+    --bg-elevated: #0a0a0a;
+    --bg-code: #000000;
+    --fg-primary: #ffffff;
+    --fg-secondary: #f1f5f9;
+    --fg-muted: #e2e8f0;
+    --border-subtle: #ffffff;
+    --border-strong: #ffffff;
+    --focus-ring: #ffff00;
+  }
+}
+
+:root[data-theme="high-contrast"] button,
+:root[data-theme="high-contrast"] [role="tab"] {
+  text-decoration: underline;
+}
+
+/* Windows High Contrast / Forced Colors Mode */
+@media (forced-colors: active) {
+  :root {
+    --bg-canvas: Canvas;
+    --bg-surface: Canvas;
+    --bg-elevated: Canvas;
+    --bg-code: Canvas;
+    --fg-primary: CanvasText;
+    --fg-secondary: CanvasText;
+    --fg-muted: GrayText;
+    --border-subtle: ButtonText;
+    --border-strong: Highlight;
+    --focus-ring: Highlight;
+    --focus-offset: Canvas;
+  }
+
+  .pane,
+  button,
+  select,
+  input,
+  textarea,
+  dialog,
+  [role="tab"][aria-selected="true"] {
+    forced-color-adjust: auto;
+    border: 1px solid ButtonText;
+  }
+
+  [role="tab"][aria-selected="true"] {
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  [role="separator"]:focus-visible,
+  button:focus-visible,
+  select:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

@@ -1,0 +1,249 @@
+/*
+ * layout.css — responsive multi-screen workbench grid from 320px mobile / 400% zoom
+ * through 768px tablet, 1280px desktop, and 1600px–2560px+ ultrawide displays,
+ * plus pane-level @container queries.
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 100%;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background: var(--bg-canvas);
+  color: var(--fg-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: 1.45;
+}
+
+.app-shell {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto auto;
+  min-height: 100dvh;
+  max-width: 100vw;
+}
+
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface);
+  border-bottom: var(--border-width) solid var(--border-subtle);
+}
+
+.mobile-pane-nav {
+  display: none;
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  background: var(--bg-surface);
+  border-bottom: var(--border-width) solid var(--border-subtle);
+  padding: var(--space-1) var(--space-2);
+}
+
+/* Desktop >= 1280px: 3-column resizable CSS Grid */
+.workbench-grid {
+  display: grid;
+  grid-template-columns:
+    minmax(14rem, var(--guest-col))
+    0.5rem
+    minmax(14rem, var(--ir-col))
+    0.5rem
+    minmax(14rem, 1fr);
+  min-height: 24rem;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* Ultrawide >= 1600px: optional 4th column when Compare Two Hosts is active */
+@media (min-width: 1600px) {
+  .workbench-grid[data-compare="true"] {
+    grid-template-columns:
+      minmax(14rem, 26%)
+      0.5rem
+      minmax(14rem, 24%)
+      0.5rem
+      minmax(14rem, 1fr);
+  }
+
+  .host-compare-grid[data-compare="true"] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2);
+  }
+}
+
+@media (min-width: 1280px) and (max-width: 1599px) {
+  .host-compare-grid[data-compare="true"] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2);
+  }
+}
+
+.pane {
+  container-type: inline-size;
+  container-name: pane;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-canvas);
+  border-right: var(--border-width) solid var(--border-subtle);
+}
+
+.pane:last-child {
+  border-right: 0;
+}
+
+.pane-splitter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-surface);
+  border-inline: var(--border-width) solid var(--border-subtle);
+  cursor: col-resize;
+  user-select: none;
+}
+
+.pane-splitter--horizontal {
+  height: 0.5rem;
+  width: 100%;
+  border-inline: 0;
+  border-block: var(--border-width) solid var(--border-subtle);
+  cursor: row-resize;
+}
+
+.runner-region {
+  container-type: inline-size;
+  container-name: pane;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bg-surface);
+  border-top: var(--border-width) solid var(--border-subtle);
+}
+
+.runner-region[data-collapsed="true"] .runner-body {
+  display: none;
+}
+
+.app-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface);
+  border-top: var(--border-width) solid var(--border-subtle);
+  font-size: var(--text-xs);
+  color: var(--fg-secondary);
+}
+
+/* Small Laptop & Landscape Tablet (768px – 1279px): 2-column split */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .workbench-grid {
+    grid-template-columns: minmax(16rem, 45%) minmax(16rem, 55%);
+    grid-template-rows: auto auto;
+  }
+
+  .pane-splitter--vertical {
+    display: none;
+  }
+
+  #pane-guest {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    border-right: var(--border-width) solid var(--border-subtle);
+  }
+
+  #pane-ir {
+    grid-column: 2;
+    grid-row: 1;
+    border-bottom: var(--border-width) solid var(--border-subtle);
+  }
+
+  #pane-host {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+
+/* Portrait Tablet, Mobile & 400% Desktop Zoom (320px – 767px): single-column tabbed view */
+@media (max-width: 767px) {
+  .mobile-pane-nav {
+    display: flex;
+    overflow-x: auto;
+    gap: var(--space-1);
+  }
+
+  .workbench-grid {
+    display: block;
+    min-height: 20rem;
+  }
+
+  .pane-splitter {
+    display: none;
+  }
+
+  .pane {
+    border-right: 0;
+  }
+
+  .app-shell[data-mobile-tab="guest"] #pane-ir,
+  .app-shell[data-mobile-tab="guest"] #pane-host,
+  .app-shell[data-mobile-tab="guest"] #runner-section {
+    display: none;
+  }
+
+  .app-shell[data-mobile-tab="ir"] #pane-guest,
+  .app-shell[data-mobile-tab="ir"] #pane-host,
+  .app-shell[data-mobile-tab="ir"] #runner-section {
+    display: none;
+  }
+
+  .app-shell[data-mobile-tab="host"] #pane-guest,
+  .app-shell[data-mobile-tab="host"] #pane-ir,
+  .app-shell[data-mobile-tab="host"] #runner-section {
+    display: none;
+  }
+
+  .app-shell[data-mobile-tab="run"] #pane-guest,
+  .app-shell[data-mobile-tab="run"] #pane-ir,
+  .app-shell[data-mobile-tab="run"] #pane-host,
+  .app-shell[data-mobile-tab="why"] #pane-guest,
+  .app-shell[data-mobile-tab="why"] #pane-ir,
+  .app-shell[data-mobile-tab="why"] #pane-host {
+    display: none;
+  }
+}
+
+/* CSS Container Queries: adapt pane toolbars & grids when an individual pane is narrow */
+@container pane (max-width: 480px) {
+  .pane-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pane-toolbar .toolbar-group {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .slot-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

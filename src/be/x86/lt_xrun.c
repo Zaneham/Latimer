@@ -17,7 +17,7 @@
 
 #ifdef _WIN32
 #include <windows.h>
-#else
+#elif !defined(__wasm__)
 #include <sys/mman.h>
 #endif
 
@@ -47,6 +47,9 @@ static int arm(uint32_t n)
 #ifdef _WIN32
     DWORD old = 0;
     return VirtualProtect(pool, len, PAGE_EXECUTE_READ, &old) != 0;
+#elif defined(__wasm__)
+    (void)len;
+    return 0;
 #else
     return mprotect(pool, len, PROT_READ | PROT_EXEC) == 0;
 #endif
@@ -59,6 +62,9 @@ static int disarm(uint32_t n)
 #ifdef _WIN32
     DWORD old = 0;
     return VirtualProtect(pool, len, PAGE_READWRITE, &old) != 0;
+#elif defined(__wasm__)
+    (void)len;
+    return 0;
 #else
     return mprotect(pool, len, PROT_READ | PROT_WRITE) == 0;
 #endif

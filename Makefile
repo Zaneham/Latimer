@@ -36,7 +36,9 @@ else
   CFLAGS    += -fPIE -fstack-protector-strong
   LDLIBS    += -ldl
   THRLIBS   := -lpthread
-  LDFLAGS   += -pie
+  ifneq ($(shell uname -s),Darwin)
+    LDFLAGS += -pie
+  endif
   LNRPATH   := -Wl,-rpath,'$$ORIGIN'
 endif
 
@@ -110,7 +112,7 @@ endif
 
 POBJ := $(patsubst %,obj/pic/%.o,$(basename $(CSRC)))
 
-.PHONY: optchk benchmark xstat ltmm herd all clean gen regen test gst assay layers sources cites rules litmus fuzz spvdif shim hsashim crtshim cblshim passing rocr rocrun lobj mkcub scan gcover amdrt nvdump agree xdump ltz zrun zexec zbits zwave hwrun sdump nvpack ltrace ltdbg ltrt ltx ltapi nvx nvo corpus gcorpus pcover pcorpus tcover mlrun nvload nvfire nvsift blas ltblas latimer ltdemo ltvmm vmprobe ltcrt crtprb fatprb fatx ltas sprobe gas tscover tcorpus ltrun check doctor run help quick
+.PHONY: optchk benchmark xstat ltmm herd all clean gen regen test gst assay layers sources cites rules litmus fuzz spvdif shim hsashim crtshim cblshim passing rocr rocrun lobj mkcub scan gcover amdrt nvdump agree xdump ltz zrun zexec zbits zwave hwrun sdump nvpack ltrace ltdbg ltrt ltx ltapi nvx nvo corpus gcorpus pcover pcorpus tcover mlrun nvload nvfire nvsift blas ltblas latimer ltdemo ltvmm vmprobe ltcrt crtprb fatprb fatx ltas sprobe gas tscover tcorpus ltrun check doctor run help quick wasm web web-ts web-samples web-check web-test web-serve
 all: $(OBJ) ltrun$(EXE)
 	@echo
 	@echo "  ./ltrun tests/kernels/tri_vadd.hsaco    translate a kernel and run it here"
@@ -529,6 +531,117 @@ herd:
 	./gen/ltherd$(EXE)
 endif
 
+# ---- WebAssembly & zero-framework web workbench ----------------------------
+#
+# Stock LLVM clang targeting wasm32 and wasm-ld build latimer.wasm with no
+# Emscripten. Where WASI_SYSROOT is given, wasm32-wasi is used; otherwise the
+# freestanding shim in tools/wasm_libc.c and tools/wasm_inc/ links with zero
+# host imports. Missing optional web tools never disturb default 'make'.
+
+WASM_CC ?= $(shell for c in /opt/homebrew/opt/llvm/bin/clang /usr/local/opt/llvm/bin/clang clang-22 clang-21 clang-20 clang-19 clang-18 clang; do \
+	command -v "$$c" >/dev/null 2>&1 || continue; \
+	printf 'int f(void);\nint f(void){return 0;}\n' | "$$c" --target=wasm32-unknown-unknown -nostdlib -x c -c -o /dev/null - >/dev/null 2>&1 && { command -v "$$c"; break; }; \
+done)
+
+WASM_LD ?= $(shell for l in wasm-ld /opt/homebrew/opt/llvm/bin/wasm-ld /opt/homebrew/opt/lld/bin/wasm-ld /opt/homebrew/opt/lld@22/bin/wasm-ld /opt/homebrew/opt/lld@20/bin/wasm-ld /usr/local/opt/llvm/bin/wasm-ld /usr/local/opt/lld/bin/wasm-ld wasm-ld-22 wasm-ld-21 wasm-ld-20 wasm-ld-19 wasm-ld-18; do \
+	command -v "$$l" >/dev/null 2>&1 && { command -v "$$l"; break; }; \
+done)
+
+WASI_SYSROOT ?=
+TSC          ?= $(shell command -v tsc 2>/dev/null)
+NODE         ?= $(shell command -v node 2>/dev/null)
+PYTHON3      ?= $(shell command -v python3 2>/dev/null)
+WEB_PORT     ?= 8080
+WASM_DBG     ?=
+
+WASM_WARN := -Wall -Wextra -pedantic -Werror -Wshadow -Wstrict-prototypes \
+             -Wmissing-prototypes -Wformat=2 -Wundef -Wcast-align \
+             -Wnull-dereference -Wconversion -Wold-style-definition \
+             -Wdouble-promotion -Wswitch-enum -Wredundant-decls -Wwrite-strings
+
+ifneq ($(WASI_SYSROOT),)
+  WASM_TARGET  := wasm32-wasi
+  WASM_SYSFLG  := --sysroot=$(WASI_SYSROOT)
+  WASM_LIBCOBJ :=
+else
+  WASM_TARGET  := wasm32-unknown-unknown
+  WASM_SYSFLG  := -nostdlib -ffreestanding -isystem tools/wasm_inc
+  WASM_LIBCOBJ := obj/wasm/tools/wasm_libc.o
+endif
+
+WASM_CSRC := $(shell find src/core src/elf src/fe src/as src/ir src/xlat src/be src/why src/obs src/dbg src/mm tables -name '*.c' 2>/dev/null) \
+             src/dev/api/lt_fat.c src/dev/api/lt_lz4.c src/dev/api/lt_zstd.c src/dev/ioc/lt_kshm.c
+WASM_OBJ  := $(patsubst %,obj/wasm/%.o,$(basename $(WASM_CSRC))) obj/wasm/tools/ltwasm.o $(WASM_LIBCOBJ)
+WASM_DEP  := $(WASM_OBJ:.o=.d)
+DEP       += $(WASM_DEP)
+
+WASM_CFLAGS  := -std=c99 -O2 $(WASM_WARN) --target=$(WASM_TARGET) $(WASM_SYSFLG) -Iinclude -Itables -MMD -MP
+WASM_LDFLAGS := --no-entry --export-dynamic -z stack-size=1048576 \
+                --initial-memory=83886080 --max-memory=134217728 \
+                $(if $(WASM_DBG),,--strip-debug)
+
+obj/wasm/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(WASM_CC) $(WASM_CFLAGS) -c -o $@ $<
+
+ifeq ($(or $(and $(WASM_CC),$(WASM_LD)),),)
+wasm:
+	@echo "wasm: needs clang with wasm32 support (WASM_CC) and wasm-ld (WASM_LD) on PATH." >&2; false
+else
+wasm: web/dist/latimer.wasm
+
+web/dist/latimer.wasm: $(WASM_OBJ)
+	@mkdir -p $(dir $@)
+	$(WASM_LD) $(WASM_LDFLAGS) $(WASM_OBJ) -o $@
+endif
+
+ifeq ($(PYTHON3),)
+web-samples:
+	@echo "web-samples: needs python3 (PYTHON3) on PATH to stage sample kernels." >&2; false
+else
+web-samples:
+	@mkdir -p web/dist/samples
+	$(PYTHON3) tools/mksamp.py web/dist/samples
+endif
+
+ifeq ($(TSC),)
+web-ts:
+	@echo "web-ts: needs TypeScript compiler tsc (TSC) on PATH." >&2; false
+else
+web-ts:
+	@mkdir -p web/dist
+	$(TSC) --project web/tsconfig.json
+	@printf '{\n  "type": "module"\n}\n' > web/dist/package.json
+endif
+
+web: wasm web-samples web-ts
+	@mkdir -p web/dist/styles web/dist/assets
+	cp web/index.html web/dist/index.html
+	cp web/styles/*.css web/dist/styles/
+	cp assets/latimer-logo.png web/dist/assets/latimer-logo.png
+
+ifeq ($(or $(and $(TSC),$(NODE)),),)
+web-check:
+	@echo "web-check: needs tsc (TSC) and node (NODE) on PATH." >&2; false
+web-test:
+	@echo "web-test: needs tsc (TSC) and node (NODE) on PATH." >&2; false
+else
+web-check:
+	$(TSC) --project web/tsconfig.json --noEmit
+	$(NODE) tools/webchk.mjs
+
+web-test: web web-check
+	$(NODE) tools/webtest.mjs
+endif
+
+ifeq ($(NODE),)
+web-serve:
+	@echo "web-serve: needs node (NODE) on PATH to serve web/dist on port $(WEB_PORT)." >&2; false
+else
+web-serve: web
+	$(NODE) tools/webserv.mjs $(WEB_PORT) web/dist
+endif
+
 $(TRUNNER): $(TOBJ) $(LOBJ) $(AOBJ)
 	$(CC) $(CFLAGS) -Itests -Itests/fuzz $(LDFLAGS) -o $@ $^ $(LDLIBS) $(THRLIBS)
 
@@ -684,6 +797,13 @@ help:
 	@echo "  make gen          tables/ from spec/"
 	@echo "  make herd         what the memory model allows"
 	@echo
+	@echo "In the browser, needs clang with wasm32, wasm-ld, tsc and node"
+	@echo "  make wasm         compile the translator and Lingua VM to web/dist/latimer.wasm"
+	@echo "  make web          stage samples, compile TypeScript and assemble web/dist/"
+	@echo "  make web-check    typecheck, zero-any, 100% TSDoc and WCAG contrast audit"
+	@echo "  make web-test     run every Wasm and UI test under 100% coverage"
+	@echo "  make web-serve    serve web/dist/ locally on 127.0.0.1:\$$(WEB_PORT)"
+	@echo
 	@echo "Environment"
 	@echo "  LATIMER_ROOT      the checkout latimer should take the shim from"
 	@echo "  LT_DOCS           where the document shelf is, for make sources"
@@ -695,6 +815,9 @@ help:
 	@echo "  LT_OPT            which optimisations to turn on. ./ltrun --env prints them"
 	@echo "                    and every other switch, from spec/cfg/flags.spec"
 	@echo "  Z390, BOOTH       where z390 and Booth are, for the targets that need them"
+	@echo "  WASM_CC, WASM_LD  the wasm32 clang and wasm-ld, found automatically if around"
+	@echo "  WASI_SYSROOT      an optional WASI sysroot; freestanding libc is used without"
+	@echo "  TSC, WEB_PORT     the TypeScript compiler and the port make web-serve listens on"
 	@echo
 	@echo "tools/ holds the rest, each doing one thing. They are built by the"
 	@echo "target of the same name and none of them is the front door."
@@ -703,6 +826,6 @@ quick: ltrun$(EXE) ltdemo$(EXE) $(TARGET) $(SHIM)
 	@sh tests/quick.sh
 
 clean:
-	rm -rf obj $(TARGET) $(TRUNNER) $(FUZZER) $(SHIM) $(HSASHIM) $(CRTSHIM) $(CBLSHIM) xstat$(EXE) ltcrt$(EXE) crtprb$(EXE) fatprb$(EXE) fatx$(EXE) ltvmm$(EXE) vmprobe$(EXE)
+	rm -rf obj web/dist $(TARGET) $(TRUNNER) $(FUZZER) $(SHIM) $(HSASHIM) $(CRTSHIM) $(CBLSHIM) xstat$(EXE) ltcrt$(EXE) crtprb$(EXE) fatprb$(EXE) fatx$(EXE) ltvmm$(EXE) vmprobe$(EXE)
 
 -include $(DEP)

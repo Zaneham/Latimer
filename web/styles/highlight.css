@@ -1,0 +1,102 @@
+/*
+ * highlight.css — unified token rules shared identically between the primary
+ * CSS Custom Highlight API (`::highlight(lt-*)`) and `.lt-tok--*` fallback spans.
+ */
+
+::highlight(lt-keyword),
+.lt-tok--keyword {
+  color: var(--syn-keyword);
+}
+
+::highlight(lt-directive),
+.lt-tok--directive {
+  color: var(--syn-directive);
+}
+
+::highlight(lt-opcode),
+.lt-tok--opcode {
+  color: var(--syn-opcode);
+}
+
+::highlight(lt-modifier),
+.lt-tok--modifier {
+  color: var(--syn-modifier);
+}
+
+::highlight(lt-type),
+.lt-tok--type {
+  color: var(--syn-type);
+}
+
+::highlight(lt-register),
+.lt-tok--register {
+  color: var(--syn-register);
+}
+
+::highlight(lt-uregister),
+.lt-tok--uregister {
+  color: var(--syn-uregister);
+}
+
+::highlight(lt-predicate),
+.lt-tok--predicate {
+  color: var(--syn-predicate);
+}
+
+::highlight(lt-sysreg),
+.lt-tok--sysreg {
+  color: var(--syn-sysreg);
+}
+
+::highlight(lt-label),
+.lt-tok--label {
+  color: var(--syn-label);
+}
+
+::highlight(lt-immediate),
+.lt-tok--immediate {
+  color: var(--syn-immediate);
+}
+
+::highlight(lt-memory),
+.lt-tok--memory {
+  color: var(--syn-memory);
+}
+
+::highlight(lt-operator),
+.lt-tok--operator {
+  color: var(--syn-operator);
+}
+
+::highlight(lt-punctuation),
+.lt-tok--punctuation {
+  color: var(--syn-punctuation);
+}
+
+::highlight(lt-comment),
+.lt-tok--comment {
+  color: var(--syn-comment);
+}
+
+::highlight(lt-string),
+.lt-tok--string {
+  color: var(--syn-string);
+}
+
+::highlight(lt-refusal),
+.lt-tok--refusal {
+  color: var(--syn-refusal);
+  background-color: var(--bg-refusal);
+  text-decoration: underline wavy var(--syn-refusal);
+}
+
+::highlight(lt-citation),
+.lt-tok--citation {
+  color: var(--syn-citation);
+  text-decoration: underline dotted var(--syn-citation);
+}
+
+::highlight(lt-hex),
+.lt-tok--hex {
+  color: var(--syn-hex);
+}

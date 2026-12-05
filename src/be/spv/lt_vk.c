@@ -18,7 +18,7 @@
 
 #ifdef _WIN32
 #include <windows.h>
-#else
+#elif !defined(__wasm__)
 #include <dlfcn.h>
 #endif
 
@@ -30,6 +30,8 @@ static void *opendl(void)
 {
 #ifdef _WIN32
     return (void *)LoadLibraryA("vulkan-1.dll");
+#elif defined(__wasm__)
+    return NULL;
 #else
     return dlopen("libvulkan.so.1", RTLD_NOW);
 #endif
@@ -47,6 +49,10 @@ static lt_vkvoid_t sym(void *lib, const char *n)
     assert(n != NULL);
 #ifdef _WIN32
     u.p = GetProcAddress((HMODULE)lib, n);
+#elif defined(__wasm__)
+    (void)lib;
+    (void)n;
+    u.p = NULL;
 #else
     u.p = dlsym(lib, n);
 #endif

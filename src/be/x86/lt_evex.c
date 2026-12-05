@@ -147,11 +147,15 @@ static void pfx3(uint8_t *o, const lt_ev_t *e)
     assert(o != NULL && e != NULL);
     assert(e->map <= 7u);
 
-    o[0] = (uint8_t)(((~r & 1u) << 7) | ((~evx(e) & 1u) << 6)
-                     | ((~evb(e) & 1u) << 5) | ((~rp & 1u) << 4) | e->map);
-    o[1] = (uint8_t)((uint32_t)e->w << 7 | ((~v) & 15u) << 3 | 4u | e->pp);
+    o[0] = (uint8_t)(((~((uint32_t)r) & 1u) << 7)
+                     | ((~((uint32_t)evx(e)) & 1u) << 6)
+                     | ((~((uint32_t)evb(e)) & 1u) << 5)
+                     | ((~((uint32_t)rp) & 1u) << 4) | e->map);
+    o[1] = (uint8_t)((uint32_t)e->w << 7 | ((~((uint32_t)v) & 15u) << 3)
+                     | 4u | e->pp);
     o[2] = (uint8_t)((uint32_t)e->z << 7 | (uint32_t)e->ll << 5
-                     | (uint32_t)e->bc << 4 | ((~vp & 1u) << 3) | e->aaa);
+                     | (uint32_t)e->bc << 4 | ((~((uint32_t)vp) & 1u) << 3)
+                     | e->aaa);
     /* per intel-sdm 2.7.1 */
 }
 

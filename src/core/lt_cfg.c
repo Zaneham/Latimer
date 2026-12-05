@@ -143,6 +143,64 @@ lt_cfini(void)
     return parse();
 }
 
+/*
+ * lt_cfset — parse and apply an LT_OPT specification string in memory.
+ *
+ * @opt: NUL-terminated LT_OPT specification (or NULL / "" to reset to level 0).
+ * Returns LT_OK on success, or an error code from parse() / length check.
+ */
+lt_res_t
+lt_cfset(const char *opt)
+{
+    size_t n;
+
+    assert(lt_cfg_optn <= 32u);
+    assert(LT_CFG_NLVL == 4u);
+
+    READY   = 1u;
+    MASK    = 0u;
+    LVL     = 0u;
+    WANT[0] = '\0';
+    if (opt == NULL || opt[0] == '\0') return LT_OK;
+    n = strlen(opt);
+    if (n >= (size_t)LT_MAX_COPT)
+        return LT_WHY(LT_W_OPTLONG, LT_EFULL, "LT_OPT", 0u, (uint32_t)n,
+                      LT_MAX_COPT);
+    memcpy(WANT, opt, n + 1u);
+    memcpy(WORK, opt, n + 1u);
+    return parse();
+}
+
+/*
+ * lt_cfput — set or clear a runtime configuration knob in memory.
+ *
+ * @v: knob index in [0, LT_CV_COUNT).
+ * @s: NUL-terminated knob value, or NULL to clear the knob.
+ * Returns LT_OK on success, LT_EBAD if @v is out of range, or LT_EFULL if @s
+ * is too long.
+ */
+lt_res_t
+lt_cfput(uint32_t v, const char *s)
+{
+    size_t n;
+
+    assert(lt_cfg_knbn == LT_CV_COUNT);
+    assert(LT_MAX_CVAL > 1u);
+
+    if (v >= LT_CV_COUNT) return LT_EBAD;
+    READY     = 1u;
+    HAS[v]    = 0u;
+    VAL[v][0] = '\0';
+    if (s == NULL) return LT_OK;
+    n = strlen(s);
+    if (n >= (size_t)LT_MAX_CVAL)
+        return LT_WHY(LT_W_VARLONG, LT_EFULL, lt_cfg_knb[v].name, v,
+                      (uint32_t)n, LT_MAX_CVAL);
+    memcpy(VAL[v], s, n + 1u);
+    HAS[v] = 1u;
+    return LT_OK;
+}
+
 static void ready(void)
 {
     assert(LT_MAX_COPT > 1u);

@@ -16,7 +16,7 @@
 
 #ifdef _WIN32
 #include <windows.h>
-#else
+#elif !defined(__wasm__)
 #include <dlfcn.h>
 #endif
 
@@ -52,11 +52,13 @@ static char     NAME[64];
 
 static void *drv(void)
 {
-    assert(sizeof(void *) == 8u);
+    assert(sizeof(void *) >= 4u);
     assert(ND_UVA == 41);
 
 #ifdef _WIN32
     return (void *)LoadLibraryA("C:\\Windows\\System32\\nvcuda.dll");
+#elif defined(__wasm__)
+    return NULL;
 #else
     static const char *const at[] = {
         "/usr/lib/x86_64-linux-gnu/libcuda.so.1",
@@ -82,6 +84,12 @@ static lt_ndany_t sym(void *lib, const char *n)
     union { FARPROC p; lt_ndany_t f; } u;
 
     u.p = GetProcAddress((HMODULE)lib, n);
+#elif defined(__wasm__)
+    union { void *p; lt_ndany_t f; } u;
+
+    (void)lib;
+    (void)n;
+    u.p = NULL;
 #else
     union { void *p; lt_ndany_t f; } u;
 
