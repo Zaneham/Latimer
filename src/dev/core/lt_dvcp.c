@@ -110,7 +110,7 @@ static lt_res_t seed(lt_dvst_t *d, const lt_dkr_t *k, const uint8_t *p,
     }
     if (u[LT_GU_DISP] != LT_GU_NONE) {
         if (u[LT_GU_DISP] >= LT_MAX_KARG) return LT_EBAD;
-        if (lt_dveng(d) != LT_LAENE_HOST)
+        if (lt_dveng(d) != LT_LAENE_HOST && lt_dveng(d) != LT_LAENE_EMU)
             return LT_WHY(LT_W_LXDISP, LT_EHOLE, k->name, vmid,
                           (uint32_t)(pa >> 32), (uint32_t)pa);
         LN.arg[u[LT_GU_DISP]] = pa;
@@ -151,6 +151,27 @@ static lt_res_t oncard(lt_dvst_t *d, const lt_dkr_t *k)
     return lt_ndrun(m, LN.arg, LT_MAX_KARG, LN.gsz, LN.lsz, (uint32_t)LN.dsh);
 }
 
+static lt_res_t onemu(lt_dvst_t *d, const lt_dkr_t *k)
+{
+    lt_emu_t *e = NULL;
+    lt_ivm_t *m = NULL;
+    lt_res_t  rc = lt_dveml(d, k, &e, &m);
+
+    assert(d != NULL);
+    assert(k != NULL);
+
+    if (rc != LT_OK) return rc;
+    for (uint32_t z = 0u; z < LN.gsz[2]; z++)
+        for (uint32_t y = 0u; y < LN.gsz[1]; y++)
+            for (uint32_t x = 0u; x < LN.gsz[0]; x++) {
+                LN.gid[0] = x; LN.gid[1] = y; LN.gid[2] = z;
+                e->seed = 1u + x + y * LN.gsz[0] + z * LN.gsz[0] * LN.gsz[1];
+                rc = lt_emrun(e, m, &LN);
+                if (rc != LT_OK) return rc;
+            }
+    return LT_OK;
+}
+
 static lt_res_t engine(lt_dvst_t *d, const lt_dkr_t *k)
 {
     assert(d != NULL);
@@ -159,6 +180,7 @@ static lt_res_t engine(lt_dvst_t *d, const lt_dkr_t *k)
     switch (lt_dveng(d)) {
     case LT_LAENE_HOST: return onhost(d, k);
     case LT_LAENE_CARD: return oncard(d, k);
+    case LT_LAENE_EMU:  return onemu(d, k);
     }
     return LT_WHY(LT_W_LNOENG, LT_EHOLE, k->name, 0u,
                   (uint32_t)lt_dveng(d), 0u);

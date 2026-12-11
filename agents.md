@@ -41,7 +41,7 @@ Don't fold them into each other, and don't describe them as directories.
 - **Pythia**, in `pythia/`, is the probes. Its Nvidia mega guzzler 3000 is the NVIDIA
   Extractor 3000, the Sifter 4000 and the NVIDIA Annihilator 5000. The names are not
   typos, so please don't tidy them.
-- **why**, in `src/why`, gives every refusal one of 318 numbered reasons from
+- **why**, in `src/why`, gives every refusal one of 329 numbered reasons from
   `spec/why/codes.spec` and writes the abend dump. `src/obs` records what did
   happen, `src/dbg` stops a kernel partway through, and `src/mm` is the memory
   model and its litmus tests.
@@ -162,6 +162,8 @@ is lovely once you know them and a cipher until then. So here's the key.
                 lt_nv      the cubin a kernel goes out in
                 lt_ndrun   running it on the NVIDIA card
     src/be/sfpu lt_sfpu    Lingua to the Tensix SFPU
+
+    src/emu     lt_emu     the emulator
 
     src/dev/api lt_dev     the CUDA driver API
                 lt_crt     the CUDA runtime API

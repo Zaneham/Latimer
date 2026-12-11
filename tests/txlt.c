@@ -550,7 +550,7 @@ static void xlt19(void)
 
     CHEQI(lt_pmod(&PM, SRC, L(SRC)), LT_OK);
     memset(&q, 0, sizeof q);
-    q.isa = LT_ISA_TTX;
+    q.isa = LT_ISA_UNK;
     q.mod = &PM;
     lt_wclr();
     CHEQI(lt_xfrsh(&B1, &q), LT_EHOLE);

@@ -36,6 +36,7 @@ typedef struct {
     uint32_t   code[LT_MAX_UINS];
     uint32_t   n;
     lt_tarch_t tgt;
+    uint8_t    late;
     int32_t    reg[LT_U_LREG];
     int8_t     home[LT_MAX_BVAL];
     uint32_t   last[LT_MAX_BVAL];

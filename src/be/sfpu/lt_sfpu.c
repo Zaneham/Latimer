@@ -49,35 +49,37 @@ typedef struct {
     const char *mn;
     uint8_t     op;
     uint8_t     bh;
+    uint8_t     two;
 } ui_t;
 
+/* per tt-isa TensixCoprocessor/VectorUnit.md */
 static const ui_t ins[I_COUNT] = {
-    [I_NOP]   = { "SFPNOP",    0x8Fu, 0u },
-    [I_MOV]   = { "SFPMOV",    0x7Cu, 0u },
-    [I_ABS]   = { "SFPABS",    0x7Du, 0u },
-    [I_NOT]   = { "SFPNOT",    0x80u, 0u },
-    [I_AND]   = { "SFPAND",    0x7Eu, 0u },
-    [I_OR]    = { "SFPOR",     0x7Fu, 0u },
-    [I_XOR]   = { "SFPXOR",    0x8Du, 0u },
-    [I_LZ]    = { "SFPLZ",     0x81u, 0u },
-    [I_IADD]  = { "SFPIADD",   0x79u, 0u },
-    [I_MAD]   = { "SFPMAD",    0x84u, 0u },
-    [I_FADD]  = { "SFPADD",    0x85u, 0u },
-    [I_FMUL]  = { "SFPMUL",    0x86u, 0u },
-    [I_SETCC] = { "SFPSETCC",  0x7Bu, 0u },
-    [I_PUSHC] = { "SFPPUSHC",  0x87u, 0u },
-    [I_POPC]  = { "SFPPOPC",   0x88u, 0u },
-    [I_COMPC] = { "SFPCOMPC",  0x8Bu, 0u },
-    [I_ENCC]  = { "SFPENCC",   0x8Au, 0u },
-    [I_LOADI] = { "SFPLOADI",  0x71u, 0u },
-    [I_RECIP] = { "SFPARECIP", 0x99u, 1u },
-    [I_SHFT]  = { "SFPSHFT",   0x7Au, 0u },
-    [I_CAST]  = { "SFPCAST",   0x90u, 1u },
-    [I_ADDI]  = { "SFPADDI",   0x75u, 0u },
-    [I_EXEXP] = { "SFPEXEXP",  0x77u, 0u },
-    [I_EXMAN] = { "SFPEXMAN",  0x78u, 0u },
-    [I_LD]    = { "SFPLOAD",   0x70u, 0u },
-    [I_ST]    = { "SFPSTORE",  0x72u, 0u }
+    [I_NOP]   = { "SFPNOP",    0x8Fu, 0u, 0u },
+    [I_MOV]   = { "SFPMOV",    0x7Cu, 0u, 0u },
+    [I_ABS]   = { "SFPABS",    0x7Du, 0u, 0u },
+    [I_NOT]   = { "SFPNOT",    0x80u, 0u, 0u },
+    [I_AND]   = { "SFPAND",    0x7Eu, 0u, 0u },
+    [I_OR]    = { "SFPOR",     0x7Fu, 0u, 0u },
+    [I_XOR]   = { "SFPXOR",    0x8Du, 0u, 0u },
+    [I_LZ]    = { "SFPLZ",     0x81u, 0u, 0u },
+    [I_IADD]  = { "SFPIADD",   0x79u, 0u, 0u },
+    [I_MAD]   = { "SFPMAD",    0x84u, 0u, 1u },
+    [I_FADD]  = { "SFPADD",    0x85u, 0u, 1u },
+    [I_FMUL]  = { "SFPMUL",    0x86u, 0u, 1u },
+    [I_SETCC] = { "SFPSETCC",  0x7Bu, 0u, 0u },
+    [I_PUSHC] = { "SFPPUSHC",  0x87u, 0u, 0u },
+    [I_POPC]  = { "SFPPOPC",   0x88u, 0u, 0u },
+    [I_COMPC] = { "SFPCOMPC",  0x8Bu, 0u, 0u },
+    [I_ENCC]  = { "SFPENCC",   0x8Au, 0u, 0u },
+    [I_LOADI] = { "SFPLOADI",  0x71u, 0u, 0u },
+    [I_RECIP] = { "SFPARECIP", 0x99u, 1u, 0u },
+    [I_SHFT]  = { "SFPSHFT",   0x7Au, 0u, 0u },
+    [I_CAST]  = { "SFPCAST",   0x90u, 1u, 0u },
+    [I_ADDI]  = { "SFPADDI",   0x75u, 0u, 1u },
+    [I_EXEXP] = { "SFPEXEXP",  0x77u, 0u, 0u },
+    [I_EXMAN] = { "SFPEXMAN",  0x78u, 0u, 0u },
+    [I_LD]    = { "SFPLOAD",   0x70u, 0u, 0u },
+    [I_ST]    = { "SFPSTORE",  0x72u, 0u, 0u }
 };
 
 /* ---- Words ---- */
@@ -128,9 +130,48 @@ static void nope(lt_umod_t *u, uint16_t c, lt_res_t r, const char *w,
     u->nerr++;
 }
 
+static int blind(uint32_t k, uint32_t w, uint32_t r)
+{
+    assert(k < (uint32_t)I_COUNT);
+    assert(r < 16u);
+
+    /* per tt-isa BlackholeA0/TensixCoprocessor/SFPMAD.md */
+    if (k == (uint32_t)I_IADD) return ((w >> 4) & 0xFu) == r;
+    if (k == (uint32_t)I_AND || k == (uint32_t)I_OR)
+        return (w & 1u) != 0u && ((w >> 12) & 0xFu) == r;
+    return 0;
+}
+
+static int reads(const lt_umod_t *u, uint32_t k, uint32_t w, uint32_t r)
+{
+    assert(u != NULL);
+    assert(k < (uint32_t)I_COUNT);
+
+    if (u->tgt == LT_T_BLACKHOLE) return blind(k, w, r);
+    switch ((ins_t)k) {
+    case I_NOP: case I_LOADI: case I_LD:
+        return 0;
+    case I_ST:
+        return ((w >> 20) & 0xFu) == r;
+    case I_MAD: case I_FADD: case I_FMUL:
+        return ((w >> 16) & 0xFFu) == r || ((w >> 12) & 0xFu) == r
+            || ((w >> 8) & 0xFu) == r;
+    case I_ADDI:
+        return ((w >> 4) & 0xFu) == r;
+    case I_MOV: case I_ABS: case I_NOT: case I_AND: case I_OR: case I_XOR:
+    case I_LZ: case I_IADD: case I_SETCC: case I_PUSHC: case I_POPC:
+    case I_COMPC: case I_ENCC: case I_RECIP: case I_SHFT: case I_CAST:
+    case I_EXEXP: case I_EXMAN: case I_COUNT:
+    default:
+        return ((w >> 8) & 0xFu) == r || ((w >> 4) & 0xFu) == r;
+    }
+}
+
 static void put(lt_umod_t *u, uint32_t k, uint32_t w, uint32_t at)
 {
-    if (u->n >= LT_MAX_UINS) {
+    int gap = (u->late != R_NONE && reads(u, k, w, u->late));
+
+    if (u->n + (gap ? 1u : 0u) >= LT_MAX_UINS) {
         nope(u, LT_W_CODEFULL, LT_EFULL, ins[k].mn, at, LT_MAX_UINS);
         return;
     }
@@ -138,7 +179,9 @@ static void put(lt_umod_t *u, uint32_t k, uint32_t w, uint32_t at)
         nope(u, LT_W_NOOP, LT_EISA, ins[k].mn, at, 0u);
         return;
     }
+    if (gap) u->code[u->n++] = w4(I_NOP, 0u, 0u, 0u, 0u);
     u->code[u->n++] = w;
+    u->late = (ins[k].two != 0u) ? (uint8_t)((w >> 4) & 0xFu) : (uint8_t)R_NONE;
 }
 
 /* ---- Types ---- */
@@ -886,7 +929,8 @@ void lt_uini(lt_umod_t *u, lt_tarch_t t)
     assert((uint32_t)t < (uint32_t)LT_T_COUNT);
 
     memset(u, 0, sizeof *u);
-    u->tgt = t;
+    u->tgt  = t;
+    u->late = (uint8_t)R_NONE;
 }
 
 lt_res_t lt_uspil(lt_umod_t *u, const lt_uwin_t *w)

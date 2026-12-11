@@ -32,6 +32,7 @@
 #define HNAME "x86"
 #endif
 #include "lt_dbg.h"
+#include "lt_ivm.h"
 #include <string.h>
 #include <stdio.h>
 #include <assert.h>
@@ -56,6 +57,15 @@ static const uint32_t GSZ[3] = { 3u, 2u, 1u };
 static const uint32_t GID[3] = { 1u, 0u, 0u };
 
 static char WHAT[128];
+static lt_ivm_t  IV;
+static lt_lnch_t IL;
+static int       IVON;
+static int       IVST;
+
+static const char *hnm(void)
+{
+    return IVON ? "ivm" : HNAME;
+}
 
 static uint8_t *hbase(void)
 {
@@ -114,12 +124,48 @@ static int onhost(const lt_blk_t *b)
     }
 }
 
+/* ---- The Lingua VM ---- */
+
+static int onivm(const lt_blk_t *b)
+{
+    lt_res_t r;
+
+    assert(b != NULL);
+    assert(b->nins > 0u);
+
+    if (b->nval > FZ_MAXV || lt_ivini(&IV, b) != LT_OK) return 0;
+    memset(HB, FZ_MARK, sizeof HB);
+    memcpy(hbase(), SEED, FZ_ADDR);
+    memset(&IL, 0, sizeof IL);
+    IL.arg[0] = (uint64_t)(uintptr_t)hbase();
+    IL.arg[1] = (uint64_t)(uintptr_t)(hbase() + FZ_MEM);
+    for (uint32_t i = 0; i < 3u; i++) {
+        IL.lsz[i] = LSZ[i];
+        IL.gsz[i] = GSZ[i];
+        IL.gid[i] = GID[i];
+    }
+    if (!IVST) r = lt_ivrun(&IV, &IL);
+    else {
+        int more = 1;
+
+        r = lt_ivbeg(&IV, &IL);
+        for (uint32_t k = 0u; r == LT_OK && more && k < FZ_STEP; k++)
+            r = lt_ivstp(&IV, &IL, &more);
+    }
+    return r == LT_OK || (r == LT_EBAD && IL.trap >= 0);
+}
+
+static int run1(const lt_blk_t *b)
+{
+    return IVON ? onivm(b) : onhost(b);
+}
+
 static int fence(void)
 {
     for (uint32_t i = 0; i < FZ_GUARD; i++)
         if (HB[i] != FZ_MARK || HB[FZ_GUARD + FZ_ADDR + i] != FZ_MARK) {
             (void)snprintf(WHAT, sizeof WHAT,
-                           HNAME " wrote outside the argument buffers");
+                           "%s wrote outside the argument buffers", hnm());
             return 1;
         }
     return 0;
@@ -128,8 +174,9 @@ static int fence(void)
 static uint64_t slotof(uint32_t l, int32_t v)
 {
     uint64_t r = 0u;
-
     uint32_t w = (X.wlan != 0u) ? X.wlan : 1u;
+
+    if (IVON) return lt_ivval(&IV, &IL, l, v);
 
     memcpy(&r, (const uint8_t *)SLAB + (l / w) * w * X.stride
                                      + (l % w) * X.lstp
@@ -143,22 +190,28 @@ static int diff(const lt_blk_t *b)
 {
     uint32_t ln = FZ_LANE;
     const uint8_t *sh = (const uint8_t *)SLAB + tiled(ln) * X.stride;
+    uint32_t ns = X.smem;
+
+    if (IVON) {
+        sh = (const uint8_t *)(uintptr_t)IL.slab + ln * IV.stride;
+        ns = IV.smsz;
+    }
 
     if (fence()) return 1;
 
     for (uint32_t i = 0; i < FZ_ADDR; i++)
         if (hbase()[i] != M.mem[i]) {
             (void)snprintf(WHAT, sizeof WHAT,
-                           "%s byte %u: " HNAME " %02X, interp %02X",
-                           (i < FZ_MEM) ? "arg0" : "arg1", i,
+                           "%s byte %u: %s %02X, interp %02X",
+                           (i < FZ_MEM) ? "arg0" : "arg1", i, hnm(),
                            hbase()[i], M.mem[i]);
             return 1;
         }
-    for (uint32_t i = 0; i < X.smem && i < FZ_SHM; i++)
+    for (uint32_t i = 0; i < ns && i < FZ_SHM; i++)
         if (sh[i] != M.shm[i]) {
             (void)snprintf(WHAT, sizeof WHAT,
-                           "shared byte %u: " HNAME " %02X, interp %02X", i,
-                           sh[i], M.shm[i]);
+                           "shared byte %u: %s %02X, interp %02X", i,
+                           hnm(), sh[i], M.shm[i]);
             return 1;
         }
     for (uint32_t l = 0; l < ln; l++)
@@ -168,8 +221,8 @@ static int diff(const lt_blk_t *b)
 
             if (a == c) continue;
             (void)snprintf(WHAT, sizeof WHAT,
-                           "lane %u value %u: " HNAME " %016llX, interp %016llX",
-                           l, v, (unsigned long long)a,
+                           "lane %u value %u: %s %016llX, interp %016llX",
+                           l, v, hnm(), (unsigned long long)a,
                            (unsigned long long)c);
             return 1;
         }
@@ -182,7 +235,7 @@ static int hung(const lt_blk_t *b)
 
     lt_dbarm(1);
     lt_dbbud((int64_t)(8u * M.step + 200000u));
-    r = onhost(b) ? lt_dbhit() : 0;
+    r = run1(b) ? lt_dbhit() : 0;
     lt_dbarm(0);
     return r;
 }
@@ -205,11 +258,11 @@ static int cmp1(const lt_blk_t *b, fz_cov_t *c)
     }
     if (hung(b)) {
         (void)snprintf(WHAT, sizeof WHAT,
-                       HNAME " never finished; the interpreter took %llu steps",
-                       (unsigned long long)M.step);
+                       "%s never finished; the interpreter took %llu steps",
+                       hnm(), (unsigned long long)M.step);
         return 1;
     }
-    if (!onhost(b)) return 0;
+    if (!run1(b)) return 0;
     if (c != NULL) { c->emit++; c->ran++; }
     return diff(b);
 }
@@ -303,6 +356,13 @@ fz_two(const lt_blk_t *b, uint64_t sd)
 
     fill(sd);
     return cmp1(b, NULL);
+}
+
+void
+fz_ivm(int on)
+{
+    IVON = (on != 0);
+    IVST = (on > 1);
 }
 
 const char *

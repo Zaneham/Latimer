@@ -27,6 +27,8 @@ static uint64_t ACCF[LT_MAX_XACC / 8u];
  *
  * @pc:   next instruction index for each lane.
  * @done: 1 when the lane has retired, 0 while still active in the group.
+ * @rel:  1 when the lane was released past the sync point it is parked at.
+ * @sl:   the line each lane started the current step on.
  * @edep: current structured exec-mask stack depth for each lane.
  * @estk: saved parent exec-mask values per lane and depth.
  * @cdep: current intra-block call return-stack depth for each lane.
@@ -42,6 +44,8 @@ static uint64_t ACCF[LT_MAX_XACC / 8u];
 typedef struct {
     uint32_t pc[LT_MAX_ILAN];
     uint8_t  done[LT_MAX_ILAN];
+    uint8_t  rel[LT_MAX_ILAN];
+    uint32_t sl[LT_MAX_ILAN];
     uint8_t  edep[LT_MAX_ILAN];
     uint8_t  estk[LT_MAX_ILAN][LT_MAX_IDEP];
     uint8_t  cdep[LT_MAX_ILAN];
@@ -56,6 +60,25 @@ typedef struct {
 } ivst_t;
 
 static ivst_t ST;
+
+static lt_ivjr_t JR[LT_MAX_IVJ];
+static uint32_t  JN;
+static int       JON;
+
+static void
+jrec(uint32_t lane, uint64_t ad, uint32_t nb, uint32_t wr, uint32_t shr)
+{
+    assert(nb <= 8u);
+    assert(wr <= 2u);
+
+    if (!JON || JN >= LT_MAX_IVJ) return;
+    JR[JN].ad   = ad;
+    JR[JN].lane = lane;
+    JR[JN].nb   = (uint8_t)nb;
+    JR[JN].wr   = (uint8_t)wr;
+    JR[JN].shr  = (uint8_t)shr;
+    JN++;
+}
 
 /* ---- Width and bit-pattern helpers ---- */
 
@@ -610,6 +633,29 @@ fbit(uint32_t op, uint32_t ty, uint64_t a)
     }
 }
 
+static double
+tsum(double a, double b, double r)
+{
+    double t = r - a;
+
+    return (a - (r - t)) + (b - t);
+}
+
+static double
+fma32(double x, double y, double z)
+{
+    double   p = x * y, s = p + z, e = tsum(p, z, s);
+    uint64_t u = f642u(s);
+
+    assert(sizeof u == sizeof s);
+
+    if (e == 0.0 || (u & 0x1FFFFFFFull) != 0x10000000ull
+        || ((u >> 52) & 0x7FFull) == 0x7FFull)
+        return (double)(float)s;
+    u = ((e > 0.0) == ((u >> 63) == 0u)) ? u + 1u : u - 1u;
+    return (double)(float)u2f64(u);
+}
+
 /*
  * falu — evaluate IEEE-754 arithmetic and elementary math operations.
  *
@@ -635,7 +681,7 @@ falu(uint32_t op, uint32_t ty, uint64_t a, uint64_t b, uint64_t c)
     case LT_IR_FSUB:   r = (ty == (uint32_t)LT_IT_F32) ? (double)((float)x - (float)y) : (x - y); break;
     case LT_IR_FMUL:   r = (ty == (uint32_t)LT_IT_F32) ? (double)((float)x * (float)y) : (x * y); break;
     case LT_IR_FDIV:   r = (ty == (uint32_t)LT_IT_F32) ? (double)((float)x / (float)y) : (x / y); break;
-    case LT_IR_FMA:    r = (ty == (uint32_t)LT_IT_F32) ? (double)fmaf((float)x, (float)y, (float)as_f64(c, ty)) : fma(x, y, as_f64(c, ty)); break;
+    case LT_IR_FMA:    r = (ty == (uint32_t)LT_IT_F32) ? fma32(x, y, as_f64(c, ty)) : fma(x, y, as_f64(c, ty)); break;
     case LT_IR_FMIN:   r = (x != x || y != y) ? u2f64(0x7FF8000000000000ull) : (x < y ? x : y); break;
     case LT_IR_FMAX:   r = (x != x || y != y) ? u2f64(0x7FF8000000000000ull) : (x > y ? x : y); break;
     case LT_IR_FSQRT:  r = (ty == (uint32_t)LT_IT_F32) ? (double)sqrtf((float)x) : sqrt(x); break;
@@ -651,6 +697,220 @@ falu(uint32_t op, uint32_t ty, uint64_t a, uint64_t b, uint64_t c)
     default:           r = trunc(x); break;
     }
     return pk_flt(r, ty);
+}
+
+static uint64_t
+fstep(uint64_t q, uint32_t w, int up)
+{
+    uint64_t sb = 1ull << (w - 1u);
+
+    assert(w == 32u || w == 64u);
+    assert((q >> w) == 0u || w == 64u);
+
+    if ((q & (sb - 1u)) == 0u) return up ? 1u : (sb | 1u);
+    if ((q & sb) == 0u) return up ? q + 1u : q - 1u;
+    return up ? q - 1u : q + 1u;
+}
+
+static double
+fmaerr(double x, double y, double z, double r)
+{
+    double p = x * y, pe = fma(x, y, -p);
+    double t = p + z, te = tsum(p, z, t);
+    double s1 = te + pe, f1 = tsum(te, pe, s1);
+    double d = t - r, s2 = d + s1, f2 = tsum(d, s1, s2);
+
+    return s2 + (f2 + f1);
+}
+
+static int
+nzfin(double x, double y)
+{
+    return x != 0.0 && y != 0.0 && (x - x) == 0.0 && (y - y) == 0.0;
+}
+
+static double
+mant(double x, int *e)
+{
+    uint64_t u = f642u(x);
+    int      be = (int)((u >> 52) & 0x7FFu), k = 0;
+
+    assert(e != NULL);
+    assert(x != 0.0 && (x - x) == 0.0);
+
+    if (be == 0) {
+        u  = f642u(x * 18014398509481984.0);
+        be = (int)((u >> 52) & 0x7FFu);
+        k  = 54;
+    }
+    *e = be - 1022 - k;
+    return u2f64((u & ~(0x7FFull << 52)) | (1022ull << 52));
+}
+
+static double
+tmul(double x, double y, double r)
+{
+    int    ex = 0, ey = 0;
+    double mx = mant(x, &ex), my = mant(y, &ey);
+    double p = mx * my, pe = fma(mx, my, -p);
+    double rs = ldexp(r, -(ex + ey)), d = p - rs, de = tsum(p, -rs, d);
+
+    assert(r == r);
+    assert(mx != 0.0 && my != 0.0);
+
+    return d + (de + pe);
+}
+
+static double
+tdiv(double x, double y, double r)
+{
+    int    ex = 0, ey = 0;
+    double mx = mant(x, &ex), my = mant(y, &ey);
+    double rs = ldexp(r, -(ex - ey)), t = fma(-rs, my, mx);
+
+    assert(r == r);
+    assert(my != 0.0);
+
+    return (my < 0.0) ? -t : t;
+}
+
+static double
+dres(const lt_bin_t *n, double x, double y, double z, double *r)
+{
+    int w = (n->ty == (uint8_t)LT_IT_F64);
+
+    assert(n != NULL && r != NULL);
+    assert(n->ty == (uint8_t)LT_IT_F32 || w);
+
+    switch (n->op) {
+    case LT_IR_FADD:  *r = x + y; return tsum(x, y, *r);
+    case LT_IR_FSUB:  *r = x - y; return tsum(x, -y, *r);
+    case LT_IR_FMUL:
+        *r = x * y;
+        return (w && nzfin(x, y)) ? tmul(x, y, *r) : fma(x, y, -*r);
+    case LT_IR_FDIV:
+        *r = x / y;
+        if (w && nzfin(x, y)) return tdiv(x, y, *r);
+        return (y < 0.0) ? -fma(-*r, y, x) : fma(-*r, y, x);
+    case LT_IR_FSQRT:
+        *r = sqrt(x);
+        if (w && x > 0.0 && x < ldexp(1.0, -900))
+            return fma(-ldexp(*r, 500), ldexp(*r, 500), ldexp(x, 1000));
+        return fma(-*r, *r, x);
+    default:
+        if (!w) { double p = x * y; *r = p + z; return tsum(p, z, *r); }
+        *r = fma(x, y, z);
+        return fmaerr(x, y, z, *r);
+    }
+}
+
+static uint64_t
+dfix(double r, double e, uint32_t ty, uint32_t rm)
+{
+    uint32_t w  = lt_itbits(ty);
+    uint64_t q  = pk_flt(r, ty);
+    double   qd = as_f64(q, ty);
+    int      s  = (r > qd) ? 1 : (r < qd) ? -1 : (e > 0.0) ? 1 : (e < 0.0) ? -1 : 0;
+
+    assert(w == 32u || w == 64u);
+    assert(rm < (uint32_t)LT_RM_COUNT);
+
+    if (rm == (uint32_t)LT_RM_RNE) {
+        if (e == 0.0 || w != 32u || (r - r) != 0.0) return q;
+        return pk_flt(u2f64(((e > 0.0) == (r > 0.0)) ? f642u(r) + 1u
+                                                       : f642u(r) - 1u), ty);
+    }
+    if (s == 0) return q;
+    if (rm == (uint32_t)LT_RM_RTP) return (s > 0) ? fstep(q, w, 1) : q;
+    if (rm == (uint32_t)LT_RM_RTN) return (s < 0) ? fstep(q, w, 0) : q;
+    if (s > 0 && (f642u(qd) >> 63) != 0u) return fstep(q, w, 1);
+    if (s < 0 && (f642u(qd) >> 63) == 0u) return fstep(q, w, 0);
+    return q;
+}
+
+static double
+ierr(uint64_t x, int sg, double r)
+{
+    assert(r == r);
+    assert(sg == 0 || sg == 1);
+
+    if (sg) {
+        if (r >= 9223372036854775808.0) return -1.0;
+        if ((int64_t)r == (int64_t)x) return 0.0;
+        return ((int64_t)x > (int64_t)r) ? 1.0 : -1.0;
+    }
+    if (r >= 18446744073709551616.0) return -1.0;
+    if ((uint64_t)r == x) return 0.0;
+    return (x > (uint64_t)r) ? 1.0 : -1.0;
+}
+
+static uint64_t
+cvtd(const lt_bin_t *n, uint64_t v)
+{
+    uint32_t st = LT_CSTY(n->imm), dt = n->ty, rm = LT_CRND(n->imm);
+    int      sg = (lt_itcls(st) == LT_TC_SINT);
+    uint64_t x;
+    double   r;
+
+    assert(n != NULL);
+    assert(dt == (uint32_t)LT_IT_F32 || dt == (uint32_t)LT_IT_F64);
+
+    if (lt_itcls(st) == LT_TC_FLOAT) {
+        r = as_f64(v, st);
+        return (r != r) ? pk_flt(r, dt) : dfix(r, 0.0, dt, rm);
+    }
+    x = normv(v, st);
+    r = sg ? (double)(int64_t)x : (double)x;
+    return dfix(r, ierr(x, sg, r), dt, rm);
+}
+
+static int
+znegz(const lt_bin_t *n, double x, double y, double z)
+{
+    double u = (n->op == (uint8_t)LT_IR_FMA) ? x * y : x;
+    double v = (n->op == (uint8_t)LT_IR_FSUB) ? -y
+             : (n->op == (uint8_t)LT_IR_FMA) ? z : y;
+
+    assert(n != NULL);
+    assert(n->op < (uint8_t)LT_IR_COUNT);
+
+    if (n->op != (uint8_t)LT_IR_FADD && n->op != (uint8_t)LT_IR_FSUB
+        && n->op != (uint8_t)LT_IR_FMA) return 0;
+    return !(u == 0.0 && v == 0.0 && (f642u(u) >> 63) == 0u
+             && (f642u(v) >> 63) == 0u);
+}
+
+static uint64_t
+frnd(const lt_bin_t *n, uint64_t a, uint64_t b, uint64_t c)
+{
+    uint32_t ty = n->ty, w = lt_itbits(ty), rm = LT_CRND(n->imm);
+    double   x = as_f64(a, ty), y = as_f64(b, ty), z = as_f64(c, ty);
+    double   r = 0.0, e = dres(n, x, y, z, &r);
+    uint64_t q;
+
+    assert(rm < (uint32_t)LT_RM_COUNT);
+    assert(w == 32u || w == 64u);
+
+    if (r != r) return pk_flt(r, ty);
+    if ((r - r) != 0.0 && (x - x) == 0.0 && (y - y) == 0.0 && (z - z) == 0.0
+        && !(n->op == (uint8_t)LT_IR_FDIV && y == 0.0))
+        e = (r > 0.0) ? -1.0 : 1.0;
+    q = pk_flt(r, ty);
+    if (as_f64(q, ty) == 0.0 && r == 0.0 && e == 0.0
+        && rm == (uint32_t)LT_RM_RTN && znegz(n, x, y, z))
+        return (w == 64u) ? 0x8000000000000000ull : 0x80000000ull;
+    return dfix(r, e, ty, rm);
+}
+
+static int
+dirop(const lt_bin_t *n)
+{
+    assert(n != NULL);
+    assert(n->op < (uint8_t)LT_IR_COUNT);
+
+    if ((lt_ir_ops[n->op].flags & LT_IF_RND) == 0u) return 0;
+    if (LT_CRND(n->imm) == (uint32_t)LT_RM_RNE) return 0;
+    return n->ty == (uint8_t)LT_IT_F32 || n->ty == (uint8_t)LT_IT_F64;
 }
 
 /*
@@ -802,6 +1062,9 @@ cvt1(const lt_bin_t *n, uint64_t v)
         if (dt == (uint32_t)LT_IT_PRED) return (x != 0u) ? 1u : 0u;
         return normv(x, dt);
     }
+    if (dfl && (dt == (uint32_t)LT_IT_F32 || dt == (uint32_t)LT_IT_F64)
+        && st != (uint32_t)LT_IT_PRED)
+        return cvtd(n, v);
     if (sfl && dfl) return pk_flt(as_f64(v, st), dt);
     if (dfl) {
         uint64_t x = normv(v, st);
@@ -882,6 +1145,8 @@ mload(const lt_ivm_t *m, const lt_lnch_t *l, uint32_t lane, uint32_t pc,
     if (n->op == (uint8_t)LT_IR_SLOAD) ad += ST.smem;
     if (n->op == (uint8_t)LT_IR_LLOAD) ad += lbase(m, l, lane) + m->lmo;
     if (!fncok(l, lane, pc, ad, nb)) return;
+    if (n->op != (uint8_t)LT_IR_LLOAD)
+        jrec(lane, ad, nb, 0u, n->op == (uint8_t)LT_IR_SLOAD);
     memcpy(&v, (const void *)(uintptr_t)ad, nb);
     wrv(m, l, lane, n->a[0], n->ty, v);
 }
@@ -910,6 +1175,8 @@ mstor(const lt_ivm_t *m, const lt_lnch_t *l, uint32_t lane, uint32_t pc,
     if (n->op == (uint8_t)LT_IR_SSTORE) ad += ST.smem;
     if (n->op == (uint8_t)LT_IR_LSTORE) ad += lbase(m, l, lane) + m->lmo;
     if (!fncok(l, lane, pc, ad, nb)) return;
+    if (n->op != (uint8_t)LT_IR_LSTORE)
+        jrec(lane, ad, nb, 1u, n->op == (uint8_t)LT_IR_SSTORE);
     v = rdv(m, l, lane, n->a[2]);
     memcpy((void *)(uintptr_t)ad, &v, nb);
 }
@@ -937,6 +1204,7 @@ matom(const lt_ivm_t *m, const lt_lnch_t *l, uint32_t lane, uint32_t pc,
     if (rdsl(m, l, lane, m->xexo) == 0u) return;
     ad = rdv(m, l, lane, n->a[1]) + rdv(m, l, lane, n->a[2]);
     if (!fncok(l, lane, pc, ad, nb)) return;
+    jrec(lane, ad, nb, 2u, ad >= ST.smem && ad < ST.smem + m->smsz);
     memcpy(&old, (const void *)(uintptr_t)ad, nb);
     old &= tmsk(w);
     arg  = rdv(m, l, lane, n->a[3]) & tmsk(w);
@@ -1087,7 +1355,8 @@ oneop(const lt_ivm_t *m, lt_lnch_t *l, uint32_t lane, uint32_t pc)
         wrv(m, l, lane, n->a[0], n->ty, ialu(n->op, n->ty, a1, a2)); return;
     case LT_IR_BPERM: case LT_IR_FSAT: case LT_IR_FLDEXP: case LT_IR_FFREXPM:
     case LT_IR_FFREXPE: case LT_IR_FMINNUM: case LT_IR_FMAXNUM: case LT_IR_FCLASS:
-        wrv(m, l, lane, n->a[0], n->ty, soft1(n, a1, a2, a3)); return;
+        wrv(m, l, lane, n->a[0], lt_idty(n->op, n->ty), soft1(n, a1, a2, a3));
+        return;
     case LT_IR_FNEG: case LT_IR_FABS: case LT_IR_FFTZ:
         wrv(m, l, lane, n->a[0], n->ty, fbit(n->op, n->ty, a1)); return;
     case LT_IR_LOAD: case LT_IR_SLOAD: case LT_IR_LLOAD: case LT_IR_GLOAD:
@@ -1099,6 +1368,8 @@ oneop(const lt_ivm_t *m, lt_lnch_t *l, uint32_t lane, uint32_t pc)
             wrv(m, l, lane, n->a[0], n->ty, balu(n->op, n->ty, a1, a2));
         else if (lt_ir_ops[n->op].cls == LT_IC_ATOM)
             matom(m, l, lane, pc, n);
+        else if (dirop(n))
+            wrv(m, l, lane, n->a[0], n->ty, frnd(n, a1, a2, a3));
         else
             wrv(m, l, lane, n->a[0], n->ty, falu(n->op, n->ty, a1, a2, a3));
         return;
@@ -1201,12 +1472,13 @@ tick1(const lt_ivm_t *m, lt_lnch_t *l, uint32_t lane, uint32_t pc)
  * Returns 1 for bar, sload, sstore, or cross-lane LT_IC_LANE ops; 0 otherwise.
  */
 static int
-isync(uint32_t op)
+isync(const lt_ivm_t *m, uint32_t op)
 {
     assert(op < (uint32_t)LT_IR_COUNT);
     assert(lt_ir_opn == (uint32_t)LT_IR_COUNT);
 
     if (op == (uint32_t)LT_IR_BAR) return 1;
+    if (op == (uint32_t)LT_IR_BRCU && m->rzv != 0u) return 1;
     if (op == (uint32_t)LT_IR_SLOAD || op == (uint32_t)LT_IR_SSTORE) return 1;
     return lt_ir_ops[op].cls == LT_IC_LANE;
 }
@@ -1218,6 +1490,36 @@ isync(uint32_t op)
  * @l:   active launch descriptor.
  * @mpc: minimum instruction index among non-retired lanes.
  */
+static void
+ubr(const lt_ivm_t *m, lt_lnch_t *l, uint32_t mpc)
+{
+    const lt_bin_t *n = &m->blk->ins[mpc];
+    uint32_t        w = (m->wave != 0u) ? m->wave : ST.nlan;
+
+    assert(m != NULL && l != NULL);
+    assert(w != 0u);
+
+    for (uint32_t b = 0u; b < ST.nlan; b += w) {
+        uint32_t e = (b + w < ST.nlan) ? b + w : ST.nlan;
+        int      got = 0, hot = 0;
+        uint64_t c = 0u;
+
+        for (uint32_t k = b; k < e; k++) {
+            if (ST.done[k] != 0u || ST.pc[k] != mpc) continue;
+            if (!got) { c = rdv(m, l, k, n->a[0]); got = 1; }
+            if (!hot && rdsl(m, l, k, m->xexo) != 0u) {
+                c = rdv(m, l, k, n->a[0]);
+                hot = 1;
+            }
+        }
+        for (uint32_t k = b; k < e; k++) {
+            if (ST.done[k] != 0u || ST.pc[k] != mpc) continue;
+            if (!tick1(m, l, k, mpc)) return;
+            ST.pc[k] = (c != 0u) ? m->lat[(uint32_t)n->a[1]] : mpc + 1u;
+        }
+    }
+}
+
 static void
 sync1(const lt_ivm_t *m, lt_lnch_t *l, uint32_t mpc)
 {
@@ -1234,13 +1536,9 @@ sync1(const lt_ivm_t *m, lt_lnch_t *l, uint32_t mpc)
         wlane(m, l, mpc);
         return;
     }
-    for (uint32_t k = 0u; k < ST.nlan; k++) {
-        if (ST.done[k] != 0u || ST.pc[k] != mpc) continue;
-        if (!tick1(m, l, k, mpc)) return;
-        if (op == (uint32_t)LT_IR_BAR) ST.pc[k] = mpc + 1u;
-        else                           oneop(m, l, k, mpc);
-        if (ST.stop) return;
-    }
+    if (op == (uint32_t)LT_IR_BRCU) { ubr(m, l, mpc); return; }
+    for (uint32_t k = 0u; k < ST.nlan; k++)
+        if (ST.done[k] == 0u && ST.pc[k] == mpc) ST.rel[k] = 1u;
 }
 
 /* ---- Block validation and public entry points ---- */
@@ -1302,6 +1600,7 @@ lt_ivini(lt_ivm_t *m, const lt_blk_t *b)
     m->blk  = b;
     m->nval = b->nval;
     m->wave = b->wave;
+    m->rzv  = (uint32_t)lt_blsk(b);
     m->lmsz = (b->lmem + 15u) & ~15u;
     m->smsz = (b->smem + 15u) & ~15u;
     off     = b->nval * 8u;
@@ -1383,6 +1682,64 @@ prep(const lt_ivm_t *m, lt_lnch_t *l)
     return LT_OK;
 }
 
+static int
+spin(const lt_ivm_t *m, lt_lnch_t *l, int hold)
+{
+    assert(m != NULL && l != NULL);
+    assert(hold == 0 || hold == 1);
+
+    for (;;) {
+        uint32_t live = 0u, held = 0u, mpc = m->blk->nins;
+        int      prog = 0;
+
+        for (uint32_t k = 0u; k < ST.nlan && !ST.stop; k++) {
+            while (ST.done[k] == 0u && !ST.stop) {
+                uint32_t pc = ST.pc[k];
+
+                if (pc >= m->blk->nins) { ST.done[k] = 1u; break; }
+                /* Where we stop instructions */
+                if (hold && m->blk->ins[pc].line != ST.sl[k]) { held++; break; }
+                if (ST.rel[k] == 0u && isync(m, m->blk->ins[pc].op)) {
+                    live++;
+                    if (pc < mpc) mpc = pc;
+                    break;
+                }
+                ST.rel[k] = 0u;
+                if (!tick1(m, l, k, pc)) break;
+                if (m->blk->ins[pc].op == (uint8_t)LT_IR_BAR) ST.pc[k] = pc + 1u;
+                else                                         oneop(m, l, k, pc);
+                prog = 1;
+            }
+        }
+        if (ST.stop) return 0;
+        if (live == 0u) return held != 0u;
+        if (!prog) {
+            if (held != 0u) return 1;
+            sync1(m, l, mpc);
+        }
+    }
+}
+
+static lt_res_t
+fin(lt_lnch_t *l)
+{
+    assert(l != NULL);
+    assert(ST.nlan <= LT_MAX_ILAN);
+
+    if (lt_dbon()) {
+        if (ST.wild) lt_dbfen(ST.bud, ST.sln, ST.spc);
+        else {
+            lt_dbdon(ST.bud, ST.sln);
+            if (lt_dbhit()) lt_dbins(ST.spc);
+        }
+    }
+    if (ST.wild) return LT_EBAD;
+    if (l->trap >= 0)
+        return LT_WHY(LT_W_TRAPPED, LT_EBAD, NULL, (uint32_t)l->trap,
+                      (uint32_t)l->olane, 0u);
+    return LT_OK;
+}
+
 /*
  * lt_ivrun — deterministically execute one work-group of a prepared block.
  *
@@ -1401,41 +1758,81 @@ lt_ivrun(const lt_ivm_t *m, lt_lnch_t *l)
 
     rc = prep(m, l);
     if (rc != LT_OK) return rc;
+    (void)spin(m, l, 0);
+    return fin(l);
+}
 
-    for (;;) {
-        uint32_t live = 0u, mpc = m->blk->nins;
-        int      prog = 0;
+lt_res_t
+lt_ivbeg(const lt_ivm_t *m, lt_lnch_t *l)
+{
+    assert(m != NULL && l != NULL);
+    assert(m->blk != NULL);
 
-        for (uint32_t k = 0u; k < ST.nlan && !ST.stop; k++) {
-            while (ST.done[k] == 0u && !ST.stop) {
-                uint32_t pc = ST.pc[k];
+    return prep(m, l);
+}
 
-                if (pc >= m->blk->nins) { ST.done[k] = 1u; break; }
-                if (isync(m->blk->ins[pc].op)) {
-                    live++;
-                    if (pc < mpc) mpc = pc;
-                    break;
-                }
-                if (!tick1(m, l, k, pc)) break;
-                oneop(m, l, k, pc);
-                prog = 1;
-            }
-        }
-        if (ST.stop || live == 0u) break;
-        if (!prog) sync1(m, l, mpc);
-    }
-    if (lt_dbon()) {
-        if (ST.wild) lt_dbfen(ST.bud, ST.sln, ST.spc);
-        else {
-            lt_dbdon(ST.bud, ST.sln);
-            if (lt_dbhit()) lt_dbins(ST.spc);
-        }
-    }
-    if (ST.wild) return LT_EBAD;
-    if (l->trap >= 0)
-        return LT_WHY(LT_W_TRAPPED, LT_EBAD, NULL, (uint32_t)l->trap,
-                      (uint32_t)l->olane, 0u);
-    return LT_OK;
+lt_res_t
+lt_ivstp(const lt_ivm_t *m, lt_lnch_t *l, int *more)
+{
+    assert(m != NULL && l != NULL);
+    assert(more != NULL);
+
+    for (uint32_t k = 0u; k < ST.nlan; k++)
+        ST.sl[k] = (ST.pc[k] < m->blk->nins) ? m->blk->ins[ST.pc[k]].line : 0u;
+    JN = 0u;
+    *more = spin(m, l, 1);
+    if (*more) return ST.wild ? LT_EBAD : LT_OK;
+    return fin(l);
+}
+
+void
+lt_ivjon(int on)
+{
+    assert(on == 0 || on == 1);
+    assert(JN <= LT_MAX_IVJ);
+
+    JON = on;
+    JN  = 0u;
+}
+
+uint32_t
+lt_ivjn(void)
+{
+    assert(JN <= LT_MAX_IVJ);
+    assert(JON == 0 || JON == 1);
+
+    return JN;
+}
+
+const lt_ivjr_t *
+lt_ivjr(uint32_t k)
+{
+    assert(JN <= LT_MAX_IVJ);
+    assert(JON == 0 || JON == 1);
+
+    return (k < JN) ? &JR[k] : NULL;
+}
+
+uint32_t
+lt_ivat(const lt_ivm_t *m, uint32_t lane)
+{
+    assert(m != NULL);
+    assert(m->blk != NULL);
+
+    if (lane >= ST.nlan || ST.done[lane] != 0u) return UINT32_MAX;
+    return ST.pc[lane];
+}
+
+void
+lt_ivput(const lt_ivm_t *m, lt_lnch_t *l, uint32_t lane, int32_t v,
+         uint64_t x)
+{
+    assert(m != NULL && l != NULL);
+    assert(m->stride != 0u);
+
+    if (l->slab == 0u || lane >= ST.nlan) return;
+    if (v < 0 || (uint32_t)v >= m->nval) return;
+    wrsl(m, l, lane, (uint32_t)v * 8u, x);
 }
 
 /*

@@ -322,6 +322,17 @@ const lt_wmsg_t lt_why_msg[] = {
     { 401u, "cfault",   "the card reported an illegal memory access, and the host replay stopped the lane before the operation" },
     { 402u, "cclean",   "the card reported an illegal memory access, and the same launch ran clean on the host" },
     { 403u, "astop",    "a wave stopped at a trap, and the line it stopped on is the value" },
+    { 404u, "emread",   "a wave read a register a memory instruction had not yet returned, and no wait covered it" },
+    { 405u, "emwaw",    "a wave wrote a register a memory instruction had not yet returned into" },
+    { 406u, "emooo",    "a wait asked an out-of-order counter for anything but nought while it was counting" },
+    { 407u, "emfull",   "more memory instructions are in flight than the emulator holds" },
+    { 408u, "emnorow",  "the instruction moves memory and the wait spec has no counter for it on this target" },
+    { 409u, "emstale",  "a wave read memory another wave had stored, and no wait had covered that store" },
+    { 410u, "emwar",    "a wave wrote a register a memory instruction was still reading, before the wait for its read barrier" },
+    { 411u, "emfn",     "the emulator follows one function, and this kernel calls others" },
+    { 412u, "emlate",   "a vector unit instruction read a result on the cycle after the two-cycle instruction that writes it, and nothing stalled it" },
+    { 413u, "emrace",   "a thread read memory another thread wrote, with no barrier between them" },
+    { 414u, "emwwr",    "two threads wrote the same memory with no barrier between them" },
 };
 
 const uint32_t lt_why_msgn =

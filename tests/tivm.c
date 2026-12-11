@@ -31,6 +31,24 @@ static uint8_t   GSEG[LT_MAX_GDAT];
 static lt_img_t  EM;
 static lt_pmod_t PM;
 static lt_kprm_t PR;
+static int       STEPV;
+static uint32_t  NSTP;
+
+static lt_res_t
+drive(void)
+{
+    lt_res_t rc;
+    int      more = 1;
+
+    NSTP = 0u;
+    if (!STEPV) return lt_ivrun(&VM, &LN);
+    rc = lt_ivbeg(&VM, &LN);
+    while (rc == LT_OK && more && NSTP < 100000u) {
+        rc = lt_ivstp(&VM, &LN, &more);
+        NSTP++;
+    }
+    return rc;
+}
 
 /*
  * em0 — emit a 0-operand Lingua instruction into B.
@@ -706,7 +724,7 @@ run_tri(const char *path, lt_isa_t isa)
             return 0u;
         LN.arg[0] = (uint64_t)(uintptr_t)PBLK;
     }
-    if (lt_ivrun(&VM, &LN) != LT_OK) return 0u;
+    if (drive() != LT_OK) return 0u;
     return fnv64(SCR, IV_SCR);
 }
 
@@ -1180,3 +1198,21 @@ ivm11(void)
     PASS();
 }
 TH_REG("ivm", 11, "ceiling checks, sync1 debugger stops, and fence boundaries", ivm11)
+
+static void
+ivm12(void)
+{
+    uint64_t whole, step;
+
+    whole = run_tri("tests/kernels/tri_vadd.hsaco", LT_ISA_GCN);
+    STEPV = 1;
+    step  = run_tri("tests/kernels/tri_vadd.hsaco", LT_ISA_GCN);
+    STEPV = 0;
+
+    CHNE(whole, 0u);
+    CHEQ(step, whole);
+    CHECK(NSTP > 1u);
+    printf("  %u steps\n", NSTP);
+    PASS();
+}
+TH_REG("ivm", 12, "stepping one guest instruction at a time ends where a whole run ends", ivm12)

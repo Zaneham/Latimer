@@ -39,6 +39,7 @@ static const tfam_t fam_order[] = {
     { "ttx", "tttx.c",     "Tensix decode"   },
     { "ir",  "tir.c",      "Lingua"         },
     { "ivm", "tivm.c",     "the Lingua virtual machine" },
+    { "emu", "temu.c",     "the emulator" },
     { "x86", "tx86.c",     "x86-64 back end" },
     { "vex", "tvex.c",     "the exec mask in k1 to k4" },
     { "evx", "tevx.c",     "the EVEX prefix, and what it computes" },

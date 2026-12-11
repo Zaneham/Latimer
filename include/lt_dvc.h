@@ -43,7 +43,8 @@
 
 typedef enum {
     LT_LAENE_HOST = 0,
-    LT_LAENE_CARD = 1
+    LT_LAENE_CARD = 1,
+    LT_LAENE_EMU  = 2
 } lt_laene_eng_t;
 
 /* ---- Region flags, as the runtime asked for them ---- */

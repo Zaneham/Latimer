@@ -322,5 +322,16 @@
 #define LT_W_CFAULT    401u
 #define LT_W_CCLEAN    402u
 #define LT_W_ASTOP     403u
+#define LT_W_EMREAD    404u
+#define LT_W_EMWAW     405u
+#define LT_W_EMOOO     406u
+#define LT_W_EMFULL    407u
+#define LT_W_EMNOROW   408u
+#define LT_W_EMSTALE   409u
+#define LT_W_EMWAR     410u
+#define LT_W_EMFN      411u
+#define LT_W_EMLATE    412u
+#define LT_W_EMRACE    413u
+#define LT_W_EMWWR     414u
 
 #endif

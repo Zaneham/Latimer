@@ -737,6 +737,7 @@ static int usage(FILE *f)
 "       latimer WORD [args...]\n"
 "\n"
 "  run K           one kernel on the best host here\n"
+"  emu K           one kernel on an emulated GPU, the one it was built for\n"
 "  doctor          what this machine can use, and one kernel on each host\n"
 "  check           the same as doctor\n"
 "  list K          the kernels in a file\n"
@@ -745,6 +746,9 @@ static int usage(FILE *f)
 "  debug K NAME    walk a kernel one operation at a time\n"
 "  scan K...       lower a pile of kernels and tally what refused\n"
 "  asm ...         the SASS assembler\n"
+"\n"
+"A Tensix kernel is raw words, so name its chip after it:\n"
+"  latimer emu kernel.ttx wormhole\n"
 "\n"
 "A program whose name is one of those words is ./run, ./check and so on.\n"
 "\n"
@@ -883,6 +887,7 @@ typedef struct {
 
 static const verb_t VERB[] = {
     { "run",    "ltrun",  NULL      },
+    { "emu",    "ltrun",  "--emu"   },
     { "doctor", "ltrun",  "--check" },
     { "check",  "ltrun",  "--check" },
     { "list",   "ltrun",  "-l"      },

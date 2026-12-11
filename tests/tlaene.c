@@ -392,3 +392,22 @@ static void lae05(void)
 }
 TH_REG("lae", 5, "half the sgemm on each device answers what either answers whole",
        lae05)
+
+static void lae06(void)
+{
+    lae_t x, y;
+
+    TH_NEEDHOST();
+    NEEDIMG(pair(&x, &y, LT_LAENE_HOST, LT_LAENE_EMU));
+    seed();
+
+    CHECK(whole(&x, REF0));
+    CHECK(held(REF0));
+    CHECK(whole(&y, REF1));
+    CHEQ(differ(REF0, REF1), 0u);
+    printf("  whole on %s and on the %s, no element differs\n",
+           lt_dvenm(lt_dveng(x.d)), lt_dvenm(lt_dveng(y.d)));
+    PASS();
+}
+TH_REG("lae", 6, "a device backed by the emulator answers the sgemm as the host does",
+       lae06)

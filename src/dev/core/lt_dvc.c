@@ -115,6 +115,7 @@ lt_dvadb(uint32_t gpu, uint32_t tgt, lt_laene_eng_t eng, lt_dvst_t **out)
 
     switch (eng) {
     case LT_LAENE_HOST:
+    case LT_LAENE_EMU:
         break;
     case LT_LAENE_CARD:
         rc = lt_ndbup();
@@ -173,6 +174,7 @@ static lt_res_t addone(uint32_t gpu, uint32_t i, const char *p, uint32_t n)
         uint32_t    en = n - nm - 1u;
 
         if (en == 4u && strncmp(e, "card", 4u) == 0)      eng = LT_LAENE_CARD;
+        else if (en == 3u && strncmp(e, "emu", 3u) == 0)  eng = LT_LAENE_EMU;
         else if (en != 4u || strncmp(e, "host", 4u) != 0)
             return LT_WHY(LT_W_LNOENG, LT_EHOLE, "device set", i, en, 0u);
     }
@@ -293,7 +295,7 @@ lt_laene_eng_t
 lt_dveng(const lt_dvst_t *d)
 {
     assert(d != NULL);
-    assert(d->eng <= (uint32_t)LT_LAENE_CARD);
+    assert(d->eng <= (uint32_t)LT_LAENE_EMU);
     return (lt_laene_eng_t)d->eng;
 }
 
@@ -301,11 +303,12 @@ const char *
 lt_dvenm(lt_laene_eng_t eng)
 {
     assert(LT_MAX_DEV > 0u);
-    assert(eng == LT_LAENE_HOST || eng == LT_LAENE_CARD);
+    assert(eng <= LT_LAENE_EMU);
 
     switch (eng) {
     case LT_LAENE_HOST: return lt_dvhnm();
     case LT_LAENE_CARD: return lt_ndup() ? lt_ndnm() : lt_adnm();
+    case LT_LAENE_EMU:  return "emulator";
     }
     return "none";
 }

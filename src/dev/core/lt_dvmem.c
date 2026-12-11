@@ -203,6 +203,7 @@ static uint8_t *carve(lt_dvst_t *d, uint64_t rnd)
     case LT_LAENE_CARD:
         return (uint8_t *)lt_ndarn(rnd, LT_DV_PAGE);
     case LT_LAENE_HOST:
+    case LT_LAENE_EMU:
         at = (d->nextv + LT_DV_PAGE - 1u) & ~(LT_DV_PAGE - 1u);
         if (at + rnd > lt_dvvsz() || at + rnd < at) return NULL;
         d->nextv = at + rnd;

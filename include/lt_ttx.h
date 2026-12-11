@@ -72,6 +72,36 @@ extern const char *const  lt_ttx_stnm[];
 extern const char *const  lt_ttx_cvnm[];
 extern const char *const  lt_ttx_stsrc;
 
+/* ---- What is not ready on the next cycle ---- */
+
+typedef struct {
+    const char *mnem;
+    uint16_t    mods;
+    uint8_t     lo;
+    uint8_t     hi;
+} lt_tlate_t;
+
+typedef struct {
+    uint8_t lo;
+    uint8_t hi;
+} lt_tspan_t;
+
+typedef struct {
+    const char *mnem;
+    uint8_t     bhi;
+    uint8_t     blo;
+    uint8_t     mask;
+    uint8_t     lo;
+    uint8_t     hi;
+} lt_tblind_t;
+
+extern const lt_tlate_t  lt_ttx_late[];
+extern const uint32_t    lt_ttx_laten;
+extern const lt_tspan_t  lt_ttx_stall[];
+extern const uint32_t    lt_ttx_stalln;
+extern const lt_tblind_t lt_ttx_blind[];
+extern const uint32_t    lt_ttx_blindn;
+
 /* ---- Decoded instruction ---- */
 
 typedef struct {
