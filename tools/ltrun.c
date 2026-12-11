@@ -1231,9 +1231,11 @@ static uint32_t finds(uint32_t g)
     for (uint32_t k = 0u; k < EM.nfnd; k++) {
         const lt_efnd_t *f = &EM.fnd[k];
 
-        printf("ltrun: block %u, 0x%04X%s%s, in flight from 0x%04X: %s\n", g,
-               f->at, f->reg != NULL ? " " : "", f->reg != NULL ? f->reg : "",
-               f->src, lt_wtext(f->why));
+        printf("ltrun: ");
+        if (BLOCKS > 1u) printf("block %u, ", g);
+        printf("0x%04X%s%s: %s (from 0x%04X)\n", f->at,
+               f->reg != NULL ? " " : "", f->reg != NULL ? f->reg : "",
+               lt_wtext(f->why), f->src);
     }
     if (EM.lost != 0u) printf("ltrun: block %u, %u more not kept\n", g, EM.lost);
     return EM.nfnd + EM.lost;
