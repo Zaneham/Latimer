@@ -55,14 +55,15 @@ fi
 (
     cd "$OUT/$DIR"
     unset LATIMER_ROOT
-    a=$(./ltrun$X --host cpu tests/kernels/tri_vadd.cubin | tail -1)
-    b=$(./ltrun$X --host cpu tests/kernels/tri_vadd.hsaco | tail -1)
-    c=$(./ltrun$X --host cpu tests/kernels/tri_vadd.ptx   | tail -1)
+    PATH="$PWD:$PATH"
+    a=$(latimer$X run --host cpu tests/kernels/tri_vadd.cubin | tail -1)
+    b=$(latimer$X run --host cpu tests/kernels/tri_vadd.hsaco | tail -1)
+    c=$(latimer$X run --host cpu tests/kernels/tri_vadd.ptx   | tail -1)
     echo "package: cubin $a"
     echo "package: hsaco $b"
     echo "package: ptx   $c"
     [ "$a" = "$b" ] && [ "$b" = "$c" ] || { echo "package: the three digests differ"; exit 1; }
-    LT_HOST=cpu ./latimer$X ./ltdemo$X tests/kernels/tri_vadd.cubin 2>&1 | tee run.log
+    LT_HOST=cpu latimer$X ./ltdemo$X tests/kernels/tri_vadd.cubin 2>&1 | tee run.log
     grep -q "installed in" run.log || { echo "package: the launcher did not run as installed"; exit 1; }
     grep -q "all agree" run.log    || { echo "package: the demo did not agree"; exit 1; }
     rm -f run.log

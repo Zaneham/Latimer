@@ -112,15 +112,13 @@ endif
 
 POBJ := $(patsubst %,obj/pic/%.o,$(basename $(CSRC)))
 
-.PHONY: optchk benchmark xstat ltmm herd all clean gen regen test gst assay layers sources cites rules litmus fuzz spvdif shim hsashim crtshim cblshim passing rocr rocrun lobj mkcub scan gcover amdrt nvdump agree xdump ltz zrun zexec zbits zwave hwrun sdump nvpack ltrace ltdbg ltrt ltx ltapi nvx nvo corpus gcorpus pcover pcorpus tcover mlrun nvload nvfire nvsift blas ltblas latimer ltdemo ltvmm vmprobe ltcrt crtprb fatprb fatx ltas sprobe gas tscover tcorpus ltrun check doctor run help quick wasm web web-ts web-samples web-check web-test web-serve
-all: $(OBJ) ltrun$(EXE)
+.PHONY: optchk benchmark xstat ltmm herd all clean gen regen test gst assay layers sources cites rules litmus fuzz spvdif shim hsashim crtshim cblshim passing rocr rocrun lobj mkcub scan gcover amdrt nvdump agree xdump ltz zrun zexec zbits zwave hwrun sdump nvpack ltrace ltdbg ltrt ltx ltapi nvx nvo corpus gcorpus pcover pcorpus tcover mlrun nvload nvfire nvsift blas ltblas latimer ltdemo ltvmm vmprobe ltcrt crtprb fatprb fatx ltas sprobe gas tscover tcorpus ltrun check doctor run help quick install uninstall wasm web web-ts web-samples web-check web-test web-serve
+all: $(OBJ) ltrun$(EXE) $(TARGET) ltrace$(EXE) ltdbg$(EXE) ltas$(EXE) scan$(EXE) \
+     $(SHIM) $(CRTSHIM) $(CBLSHIM) $(HSASHIM)
 	@echo
-	@echo "  ./ltrun tests/kernels/tri_vadd.hsaco    translate a kernel and run it here"
+	@echo "  make install                    put latimer on your PATH, under PREFIX, default /usr/local"
 	@echo "  make test                       every test, each in its own process"
 	@echo "  make help                       every target, grouped by what it is for"
-	@echo
-	@echo "The shim and the launcher are a second compile of the whole tree with"
-	@echo "-fPIC, so plain 'make' does not build them. 'make latimer' does."
 	@echo
 
 obj/%.o: %.c
@@ -462,6 +460,7 @@ ROCMDIR := $(if $(ROCMPATH),$(ROCMPATH),/opt/rocm)
 
 ifneq ($(OS),Windows_NT)
 latimer: $(PASSING)
+all: $(PASSING)
 endif
 
 passing: $(PASSING)
@@ -530,6 +529,33 @@ herd:
 	@rm -f gen/ltherd.cmi gen/ltherd.cmx gen/ltherd.o
 	./gen/ltherd$(EXE)
 endif
+
+# ---- Install ----
+
+PREFIX  ?= /usr/local
+BINDIR   = $(DESTDIR)$(PREFIX)/bin
+LTDIR    = $(DESTDIR)$(PREFIX)/lib/latimer
+INSTOOL := $(addsuffix $(EXE),latimer ltrun ltrace ltdbg ltas scan)
+INSTLIB := $(SHIM) $(CRTSHIM) $(CBLSHIM) $(HSASHIM)
+INSTKRN := $(addprefix tests/kernels/tri_vadd.,cubin hsaco ptx)
+ifneq ($(OS),Windows_NT)
+  INSTLIB += $(PASSING)
+endif
+
+install:
+	install -d $(LTDIR)/tests/kernels
+	install -m 755 $(INSTOOL) $(INSTLIB) $(LTDIR)/
+	install -m 644 $(INSTKRN) $(LTDIR)/tests/kernels/
+ifneq ($(OS),Windows_NT)
+	install -d $(BINDIR)
+	ln -sf ../lib/latimer/latimer $(BINDIR)/latimer
+else
+	@echo "latimer is in $(LTDIR), put that folder on your PATH"
+endif
+
+uninstall:
+	rm -f $(BINDIR)/latimer
+	rm -rf $(LTDIR)
 
 # ---- WebAssembly & zero-framework web workbench ----------------------------
 #
@@ -709,7 +735,9 @@ help:
 	@echo "Latimer builds with a C compiler and NASM. tables/ is checked in, so"
 	@echo "OCaml is needed only when a spec changes."
 	@echo
-	@echo "  make              the library objects and ltrun"
+	@echo "  make              the library objects, latimer, the tools its words call and the shims"
+	@echo "  make install      latimer onto your PATH, under PREFIX, default /usr/local"
+	@echo "  make uninstall    take it off again"
 	@echo "  make ltrun        run one kernel on the detected host, a card if present else here"
 	@echo "  make latimer      the launcher and the shim, for running a whole program"
 	@echo "  make shim         the CUDA driver shim alone, nvcuda.dll or libcuda.so.1"
@@ -805,6 +833,7 @@ help:
 	@echo "  make web-serve    serve web/dist/ locally on 127.0.0.1:\$$(WEB_PORT)"
 	@echo
 	@echo "Environment"
+	@echo "  PREFIX, DESTDIR   where make install puts latimer, default /usr/local"
 	@echo "  LATIMER_ROOT      the checkout latimer should take the shim from"
 	@echo "  LT_DOCS           where the document shelf is, for make sources"
 	@echo "  GEN               which generators make regen runs, default all of them"
@@ -812,7 +841,7 @@ help:
 	@echo "  OPT               which optimisations make optchk runs, default all of them"
 	@echo "  LT_CUDART         the installed cudart64_12.dll, for crtprb and mkent"
 	@echo "  LT_GGML           the installed ggml-cuda.dll, for crtprb and fatx"
-	@echo "  LT_OPT            which optimisations to turn on. ./ltrun --env prints them"
+	@echo "  LT_OPT            which optimisations to turn on. latimer env prints them"
 	@echo "                    and every other switch, from spec/cfg/flags.spec"
 	@echo "  Z390, BOOTH       where z390 and Booth are, for the targets that need them"
 	@echo "  WASM_CC, WASM_LD  the wasm32 clang and wasm-ld, found automatically if around"

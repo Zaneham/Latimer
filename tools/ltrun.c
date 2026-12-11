@@ -12,6 +12,9 @@
  * (c) 2026 Zane Hambly.
  */
 
+#ifndef _WIN32
+#define _GNU_SOURCE
+#endif
 #include "lt_xlat.h"
 #include "lt_gcn.h"
 #include "lt_sass.h"
@@ -1847,18 +1850,53 @@ static int armamd(const char *name)
 
 #define CK_GUEST "tests/kernels/tri_vadd.cubin"
 
+static char CKPATH[1024];
+
+static const char *ckpath(void)
+{
+    FILE  *f = fopen(CK_GUEST, "rb");
+    char  *cut;
+    size_t k;
+
+    if (f != NULL) { (void)fclose(f); return CK_GUEST; }
+#ifdef _WIN32
+    k = (size_t)GetModuleFileNameA(NULL, CKPATH, (DWORD)sizeof CKPATH);
+    if (k == 0u || k >= sizeof CKPATH) return CK_GUEST;
+#else
+    {
+        ssize_t r = readlink("/proc/self/exe", CKPATH, sizeof CKPATH - 1u);
+
+        if (r <= 0) return CK_GUEST;
+        k = (size_t)r;
+    }
+#endif
+    assert(k < sizeof CKPATH);
+    CKPATH[k] = '\0';
+    cut = strrchr(CKPATH, '/');
+#ifdef _WIN32
+    if (strrchr(CKPATH, '\\') > cut) cut = strrchr(CKPATH, '\\');
+#endif
+    if (cut == NULL) return CK_GUEST;
+    k = (size_t)(cut - CKPATH) + 1u;
+    if (k + sizeof CK_GUEST > sizeof CKPATH) return CK_GUEST;
+    memcpy(CKPATH + k, CK_GUEST, sizeof CK_GUEST);
+    assert(CKPATH[k + sizeof CK_GUEST - 1u] == '\0');
+    return CKPATH;
+}
+
 static int doctor(void)
 {
     const char *name;
+    const char *gst = ckpath();
     int         bad = 0;
 
     DOCTOR = 1;
     seed();
-    if (sniff(CK_GUEST) != 0)  return 4;
-    if (target(CK_GUEST) != 0) return 4;
+    if (sniff(gst) != 0)  return 4;
+    if (target(gst) != 0) return 4;
     name = (ISA == LT_ISA_SASS) ? (lt_snkr(&M) != 0u ? lt_sknm(&M, 0u) : NULL)
          : (ISA == LT_ISA_GCN && M.nsym != 0u ? "vector_add" : NULL);
-    if (name == NULL) { fprintf(stderr, "ltrun: no kernel in %s\n", CK_GUEST); return 4; }
+    if (name == NULL) { fprintf(stderr, "ltrun: no kernel in %s\n", gst); return 4; }
 
     detect();
     printf("\n");

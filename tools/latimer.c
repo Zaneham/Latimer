@@ -769,7 +769,7 @@ static int usage(FILE *f)
 "KFD, the render node and the topology beneath ROCm's own runtime.\n"
 "\n"
 "  make shim ltdemo\n"
-"  ./latimer ./ltdemo tests/kernels/tri_vadd.cubin\n"
+"  latimer ./ltdemo tests/kernels/tri_vadd.cubin\n"
 "\n"
 "To translate a kernel with no program around it, use latimer run.\n");
     return LN_EARG;

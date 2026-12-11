@@ -106,7 +106,7 @@ Follow a cubin from disk to an answer and you have seen most of the tree.
     what each host does with an op  tests/mtx.want
     where a hardware fact came from spec/SOURCES.md, and the per-line citation
     what probing hardware found     docs/FINDINGS.md
-    what an optimisation switch is  spec/cfg/flags.spec, or ./ltrun --env
+    what an optimisation switch is  spec/cfg/flags.spec, or latimer env
     how fast it is                  docs/BENCHMARK.md
 
 `tables/` is generated and checked in. Never edit it by hand. Change the spec
@@ -238,11 +238,12 @@ is lovely once you know them and a cipher until then. So here's the key.
 
 **Run something.**
 
-    make && ./ltrun kernel.cubin          one kernel on the best host here
-    ./ltrun --host cpu kernel.hsaco       force a host, or LT_HOST=cpu|nv|amd
-    ./ltrun --check                       the doctor, what this machine can use
-    make latimer ltdemo
-    ./latimer ./ltdemo tests/kernels/tri_vadd.cubin   a whole program, no card needed
+    make && sudo make install             latimer onto your PATH
+    latimer run kernel.cubin              one kernel on the best host here
+    latimer run --host cpu kernel.hsaco   force a host, or LT_HOST=cpu|nv|amd
+    latimer doctor                        what this machine can use
+    make ltdemo
+    latimer ./ltdemo tests/kernels/tri_vadd.cubin   a whole program, no card needed
     make check                            detect the machine, one kernel per host
     make quick                            the README's commands, actually run
 

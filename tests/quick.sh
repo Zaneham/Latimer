@@ -13,6 +13,15 @@ cd "$(dirname "$0")/.."
 bad=0
 T=/tmp/lt_quick.$$
 L=/tmp/lt_quickl.$$
+P=/tmp/lt_quickp.$$
+
+unset LATIMER_ROOT
+export PREFIX="$P"
+case $(uname -s) in
+    MINGW*|MSYS*|CYGWIN*) PATH="$P/lib/latimer:$PATH" ;;
+    *) PATH="$P/bin:$PATH" ;;
+esac
+export PATH
 
 awk '/^## Getting started$/ {on = 1; next}
      /^## / {on = 0}
@@ -27,6 +36,7 @@ fi
 echo "[quick] $(wc -l < "$L" | tr -d ' ') commands, out of README.md"
 : > "$T"
 while read -r cmd; do
+    cmd=${cmd#sudo }
     printf '  %s\n' "$cmd"
     if sh -c "$cmd" >> "$T" 2>&1; then continue; fi
     echo "  that exited $?"
@@ -38,7 +48,7 @@ echo "[quick] the same kernel through three front ends agrees"
 n=$(grep -c '^  scratch  ' "$T")
 u=$(grep '^  scratch  ' "$T" | sort -u | wc -l | tr -d ' ')
 if [ "$n" -lt 3 ]; then
-    echo "  only $n of the three ltrun runs reported a digest"
+    echo "  only $n of the three runs reported a digest"
     bad=1
 elif [ "$u" -ne 1 ]; then
     echo "  $n runs gave $u different digests"
@@ -57,6 +67,7 @@ else
 fi
 
 rm -f "$T" "$L"
+rm -rf "$P"
 if [ "$bad" -ne 0 ]; then
     echo "quick: failed"
     exit 1
