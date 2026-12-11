@@ -633,10 +633,26 @@ fbit(uint32_t op, uint32_t ty, uint64_t a)
     }
 }
 
+static uint64_t
+fstep(uint64_t q, uint32_t w, int up)
+{
+    uint64_t sb = 1ull << (w - 1u);
+
+    assert(w == 32u || w == 64u);
+    assert((q >> w) == 0u || w == 64u);
+
+    if ((q & (sb - 1u)) == 0u) return up ? 1u : (sb | 1u);
+    if ((q & sb) == 0u) return up ? q + 1u : q - 1u;
+    return up ? q - 1u : q + 1u;
+}
+
 static double
 tsum(double a, double b, double r)
 {
     double t = r - a;
+
+    assert(sizeof a == 8u);
+    assert(sizeof t == 8u);
 
     return (a - (r - t)) + (b - t);
 }
@@ -644,16 +660,21 @@ tsum(double a, double b, double r)
 static double
 fma32(double x, double y, double z)
 {
-    double   p = x * y, s = p + z, e = tsum(p, z, s);
-    uint64_t u = f642u(s);
+    double   p = x * y, s = p + z, e = tsum(p, z, s), d, o;
+    float    r = (float)s, n;
+    uint32_t q;
 
-    assert(sizeof u == sizeof s);
+    assert(sizeof q == sizeof r);
+    assert(sizeof s == 8u);
 
-    if (e == 0.0 || (u & 0x1FFFFFFFull) != 0x10000000ull
-        || ((u >> 52) & 0x7FFull) == 0x7FFull)
-        return (double)(float)s;
-    u = ((e > 0.0) == ((u >> 63) == 0u)) ? u + 1u : u - 1u;
-    return (double)(float)u2f64(u);
+    d = (double)r;
+    if (e == 0.0 || d == s || s != s || (s - s) != 0.0) return d;
+    memcpy(&q, &r, sizeof q);
+    q = (uint32_t)fstep(q, 32u, s > d);
+    memcpy(&n, &q, sizeof n);
+    o = (double)n;
+    if (s != (d + o) * 0.5) return d;
+    return ((e > 0.0) == (o > d)) ? o : d;
 }
 
 /*
@@ -699,19 +720,6 @@ falu(uint32_t op, uint32_t ty, uint64_t a, uint64_t b, uint64_t c)
     return pk_flt(r, ty);
 }
 
-static uint64_t
-fstep(uint64_t q, uint32_t w, int up)
-{
-    uint64_t sb = 1ull << (w - 1u);
-
-    assert(w == 32u || w == 64u);
-    assert((q >> w) == 0u || w == 64u);
-
-    if ((q & (sb - 1u)) == 0u) return up ? 1u : (sb | 1u);
-    if ((q & sb) == 0u) return up ? q + 1u : q - 1u;
-    return up ? q - 1u : q + 1u;
-}
-
 static double
 fmaerr(double x, double y, double z, double r)
 {
@@ -720,12 +728,18 @@ fmaerr(double x, double y, double z, double r)
     double s1 = te + pe, f1 = tsum(te, pe, s1);
     double d = t - r, s2 = d + s1, f2 = tsum(d, s1, s2);
 
+    assert(sizeof p == 8u);
+    assert(sizeof r == 8u);
+
     return s2 + (f2 + f1);
 }
 
 static int
 nzfin(double x, double y)
 {
+    assert(sizeof x == 8u);
+    assert(sizeof y == 8u);
+
     return x != 0.0 && y != 0.0 && (x - x) == 0.0 && (y - y) == 0.0;
 }
 
@@ -1689,7 +1703,7 @@ spin(const lt_ivm_t *m, lt_lnch_t *l, int hold)
     assert(hold == 0 || hold == 1);
 
     for (;;) {
-        uint32_t live = 0u, held = 0u, mpc = m->blk->nins;
+        uint32_t live = 0u, held = 0u, mpc = m->blk->nins, nbar = mpc;
         int      prog = 0;
 
         for (uint32_t k = 0u; k < ST.nlan && !ST.stop; k++) {
@@ -1702,6 +1716,8 @@ spin(const lt_ivm_t *m, lt_lnch_t *l, int hold)
                 if (ST.rel[k] == 0u && isync(m, m->blk->ins[pc].op)) {
                     live++;
                     if (pc < mpc) mpc = pc;
+                    if (pc < nbar && m->blk->ins[pc].op != (uint8_t)LT_IR_BAR)
+                        nbar = pc;
                     break;
                 }
                 ST.rel[k] = 0u;
@@ -1714,8 +1730,8 @@ spin(const lt_ivm_t *m, lt_lnch_t *l, int hold)
         if (ST.stop) return 0;
         if (live == 0u) return held != 0u;
         if (!prog) {
-            if (held != 0u) return 1;
-            sync1(m, l, mpc);
+            if (held != 0u && nbar == m->blk->nins) return 1;
+            sync1(m, l, held != 0u ? nbar : mpc);
         }
     }
 }

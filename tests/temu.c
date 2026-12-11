@@ -673,14 +673,17 @@ tzero(lt_tcfg_t *c)
         (void)lt_tcset(c, f, 0u);
 }
 
+static const uint32_t *TQ = TW;
+static uint32_t        TQN = 5u;
+
 static void
 treq(lt_xreq_t *q, const lt_tcfg_t *c)
 {
     memset(q, 0, sizeof *q);
     q->isa  = LT_ISA_TTX;
     q->tgt  = (uint32_t)LT_T_WORMHOLE;
-    q->code = (const uint8_t *)TW;
-    q->n    = (uint32_t)sizeof TW;
+    q->code = (const uint8_t *)TQ;
+    q->n    = TQN * 4u;
     q->name = "ttx_main";
     q->tcfg = c;
 }
@@ -730,3 +733,30 @@ emu15(void)
     PASS();
 }
 TH_REG("emu", 15, "tensix through the translator leaves the dst the emulator does, and its config is part of the key", emu15)
+
+static const uint32_t TO[] = {
+    0x70000000u, 0x84000010u, 0x71103F80u, T_NOP, 0x72100000u
+};
+
+static void
+emu16(void)
+{
+    lt_xreq_t q;
+
+    for (uint32_t i = 0u; i < LT_T_DSIZE; i++) D1[i] = (uint8_t)(i * 7u + 3u);
+    memcpy(D2, D1, sizeof D2);
+    tzero(&TCF);
+    TQ  = TO;
+    TQN = 5u;
+    treq(&q, &TCF);
+    CHEQI(lt_xfrsh(&B, &q), LT_OK);
+    CHEQI(tgo(D1, 0), LT_OK);
+    CHEQI(lt_emttx(&E, &B, TO, 5u, LT_T_WORMHOLE, &TCF), LT_OK);
+    CHEQI(tgo(D2, 1), LT_OK);
+    TQ  = TW;
+    TQN = 5u;
+    CHEQ(E.nfnd, 0u);
+    CHECK(memcmp(D1, D2, sizeof D1) == 0);
+    PASS();
+}
+TH_REG("emu", 16, "a write on the cycle after a two-cycle result to the same register is the one that stays", emu16)

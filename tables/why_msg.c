@@ -325,7 +325,7 @@ const lt_wmsg_t lt_why_msg[] = {
     { 404u, "emread",   "read a register before its load returned" },
     { 405u, "emwaw",    "wrote a register a load had not yet returned into" },
     { 406u, "emooo",    "waited on an out-of-order counter for anything but zero" },
-    { 407u, "emfull",   "more memory instructions in flight than the emulator holds" },
+    { 407u, "emfull",   "the kernel needs more than the emulator holds" },
     { 408u, "emnorow",  "no wait counter for this memory instruction on this target" },
     { 409u, "emstale",  "read memory another wave stored before a wait covered it" },
     { 410u, "emwar",    "wrote a register a store was still reading" },

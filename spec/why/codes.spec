@@ -353,7 +353,7 @@ code 403 astop    a wave stopped at a trap, and the line it stopped on is the va
 code 404 emread   read a register before its load returned
 code 405 emwaw    wrote a register a load had not yet returned into
 code 406 emooo    waited on an out-of-order counter for anything but zero
-code 407 emfull   more memory instructions in flight than the emulator holds
+code 407 emfull   the kernel needs more than the emulator holds
 code 408 emnorow  no wait counter for this memory instruction on this target
 code 409 emstale  read memory another wave stored before a wait covered it
 code 410 emwar    wrote a register a store was still reading

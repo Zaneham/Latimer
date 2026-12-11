@@ -153,9 +153,7 @@ static lt_res_t oncard(lt_dvst_t *d, const lt_dkr_t *k)
 
 static lt_res_t onemu(lt_dvst_t *d, const lt_dkr_t *k)
 {
-    lt_emu_t *e = NULL;
-    lt_ivm_t *m = NULL;
-    lt_res_t  rc = lt_dveml(d, k, &e, &m);
+    lt_res_t rc = lt_dveml(d, k);
 
     assert(d != NULL);
     assert(k != NULL);
@@ -165,8 +163,8 @@ static lt_res_t onemu(lt_dvst_t *d, const lt_dkr_t *k)
         for (uint32_t y = 0u; y < LN.gsz[1]; y++)
             for (uint32_t x = 0u; x < LN.gsz[0]; x++) {
                 LN.gid[0] = x; LN.gid[1] = y; LN.gid[2] = z;
-                e->seed = 1u + x + y * LN.gsz[0] + z * LN.gsz[0] * LN.gsz[1];
-                rc = lt_emrun(e, m, &LN);
+                rc = lt_dvemr(&LN, 1u + x + y * LN.gsz[0]
+                                   + z * LN.gsz[0] * LN.gsz[1]);
                 if (rc != LT_OK) return rc;
             }
     return LT_OK;

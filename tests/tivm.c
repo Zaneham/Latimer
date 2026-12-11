@@ -1216,3 +1216,24 @@ ivm12(void)
     PASS();
 }
 TH_REG("ivm", 12, "stepping one guest instruction at a time ends where a whole run ends", ivm12)
+
+static void
+ivm13(void)
+{
+    int32_t x, y, z, r;
+
+    lt_bini(&B);
+    x = kc(LT_IT_F32, 0x1A000001);
+    y = kc(LT_IT_F32, 0x19FFFFFE);
+    z = kc(LT_IT_F32, 0x00400001);
+    r = lt_bval(&B);
+    em4(LT_IR_FMA, LT_IT_F32, r, x, y, z, LT_RM_RNE);
+    em0(LT_IR_EXIT, LT_IT_NONE, 0);
+
+    CHEQ(lt_ivini(&VM, &B), LT_OK);
+    memset(&LN, 0, sizeof LN);
+    CHEQ(lt_ivrun(&VM, &LN), LT_OK);
+    CHEQ(lt_ivval(&VM, &LN, 0u, r), 0x00400001ull);
+    PASS();
+}
+TH_REG("ivm", 13, "an f32 fma that lands just under a tie between two subnormals rounds once", ivm13)

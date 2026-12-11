@@ -448,6 +448,67 @@ land(lt_emu_t *e, const lt_ivm_t *m, lt_lnch_t *l, int p)
     e->nland++;
 }
 
+static void
+evict(lt_emu_t *e, const lt_ivm_t *m, lt_lnch_t *l, uint32_t w, int skip)
+{
+    int      best = -1;
+    uint32_t bs = UINT32_MAX;
+
+    assert(e != NULL && m != NULL);
+    assert(w < LT_MAX_EWAV);
+
+    for (uint32_t pass = 0u; pass < 2u && best < 0; pass++)
+        for (uint32_t p = 0u; p < LT_MAX_EPND; p++) {
+            if (PND[p].live == 0u || (int)p == skip) continue;
+            if (pass == 0u && PND[p].wave != w) continue;
+            if (PND[p].seq < bs) { bs = PND[p].seq; best = (int)p; }
+        }
+    if (best < 0) return;
+    land(e, m, l, best);
+    PND[best].live = 0u;
+}
+
+static uint32_t
+cap(uint32_t c)
+{
+    uint32_t most = 0u;
+
+    assert(c < LT_MAX_ECTR);
+    assert(lt_gcn_waitn < 256u);
+
+    if (ISA != LT_ISA_GCN) return UINT32_MAX;
+    for (uint32_t k = 0u; k < lt_gcn_waitn; k++) {
+        const lt_gwait_t *r = &lt_gcn_wait[k];
+        uint32_t          bits = (uint32_t)r->ahi - r->alo + 1u;
+
+        if (r->ctr != c || (uint32_t)TGT < r->lo || (uint32_t)TGT > r->hi)
+            continue;
+        if (r->blo != (uint8_t)LT_GW_NONE) bits += (uint32_t)r->bhi - r->blo + 1u;
+        if (bits < 32u && (1u << bits) - 1u > most) most = (1u << bits) - 1u;
+    }
+    return most != 0u ? most : UINT32_MAX;
+}
+
+static void
+satur(lt_emu_t *e, const lt_ivm_t *m, lt_lnch_t *l, uint32_t w,
+      const pend_t *q)
+{
+    assert(e != NULL && q != NULL);
+    assert(q->nc <= 2u);
+
+    for (uint32_t k = 0u; k < q->nc; k++) {
+        uint32_t c = q->ctr[k], most = cap(c);
+
+        for (uint32_t g = 0u; g < LT_MAX_EPND && count(w, c) > most; g++) {
+            int p = pick(e, w, c, 0u, 0u);
+
+            if (p < 0) break;
+            land(e, m, l, p);
+            PND[p].live = 0u;
+        }
+    }
+}
+
 /* ---- Stores ---- */
 
 static int
@@ -485,7 +546,7 @@ stale(lt_emu_t *e)
 }
 
 static void
-stores(lt_emu_t *e, uint32_t w, int p)
+stores(lt_emu_t *e, const lt_ivm_t *m, lt_lnch_t *l, uint32_t w, int p)
 {
     uint32_t n = lt_ivjn(), r = 0u;
 
@@ -496,11 +557,13 @@ stores(lt_emu_t *e, uint32_t w, int p)
         const lt_ivjr_t *j = lt_ivjr(k);
 
         if (j == NULL || j->wr != 1u || j->lane / WID != w) continue;
-        while (r < LT_MAX_ESTR && sheld(&STR[r])) r++;
-        if (r >= LT_MAX_ESTR) {
-            note(e, LT_W_EMFULL, WS[w].at, w, -1, LT_MAX_ESTR);
-            return;
+        for (uint32_t g = 0u; g < LT_MAX_EPND; g++) {
+            while (r < LT_MAX_ESTR && sheld(&STR[r])) r++;
+            if (r < LT_MAX_ESTR) break;
+            evict(e, m, l, w, p);
+            r = 0u;
         }
+        if (r >= LT_MAX_ESTR) return;
         STR[r].live = 1u;
         STR[r].wave = (uint8_t)w;
         STR[r].nb   = j->nb;
@@ -859,6 +922,29 @@ retire(lt_emu_t *e, const lt_ivm_t *m, lt_lnch_t *l, uint32_t w, uint32_t lim)
 }
 
 static void
+newer(const lt_ivm_t *m, lt_lnch_t *l, uint32_t w)
+{
+    const wstep_t *s = &WS[w];
+    uint32_t       base = w * WID;
+
+    assert(m != NULL && l != NULL);
+    assert(w < LT_MAX_EWAV);
+
+    if (s->on == 0u) return;
+    for (uint32_t p = 0u; p < LT_MAX_EPND; p++) {
+        pend_t *q = &PND[p];
+
+        if (q->live == 0u || q->wave != w || q->rd != 0u || q->seq >= STEP0)
+            continue;
+        for (uint32_t j = 0u; j < q->nr; j++) {
+            if (!wrote(m->blk, s->pc, s->end, q->slot[j])) continue;
+            for (uint32_t li = 0u; li < WID && base + li < NLAN; li++)
+                q->val[li][j] = lt_ivval(m, l, base + li, q->slot[j]);
+        }
+    }
+}
+
+static void
 tpre(lt_emu_t *e, const lt_ivm_t *m, lt_lnch_t *l, uint32_t w)
 {
     wstep_t   *s = &WS[w];
@@ -1013,7 +1099,8 @@ freep(void)
 }
 
 static pend_t *
-mkent(lt_emu_t *e, uint32_t w, uint32_t rd, int *pp)
+mkent(lt_emu_t *e, const lt_ivm_t *m, lt_lnch_t *l, uint32_t w, uint32_t rd,
+      int *pp)
 {
     const wstep_t *s = &WS[w];
     pend_t        *q;
@@ -1022,8 +1109,9 @@ mkent(lt_emu_t *e, uint32_t w, uint32_t rd, int *pp)
     assert(e != NULL && pp != NULL);
     assert(rd <= 1u);
 
+    if (p < 0) { evict(e, m, l, w, -1); p = freep(); }
     *pp = p;
-    if (p < 0) { note(e, LT_W_EMFULL, s->at, w, -1, LT_MAX_EPND); return NULL; }
+    if (p < 0) return NULL;
     q = &PND[p];
     memset(q, 0, sizeof *q);
     q->live = 1u;
@@ -1058,18 +1146,19 @@ post(lt_emu_t *e, const lt_ivm_t *m, lt_lnch_t *l, uint32_t w)
     assert(e != NULL && m != NULL);
     assert(w < LT_MAX_EWAV);
 
-    if (ISA == LT_ISA_TTX) retire(e, m, l, w, STEP0);
+    if (ISA == LT_ISA_TTX) { newer(m, l, w); retire(e, m, l, w, STEP0); }
     if (s->on == 0u) return;
-    if (s->rc != NO_CTR) (void)mkent(e, w, 1u, &p);
+    if (s->rc != NO_CTR) (void)mkent(e, m, l, w, 1u, &p);
     if (s->nc == 0u) return;
-    q = mkent(e, w, 0u, &p);
+    q = mkent(e, m, l, w, 0u, &p);
     if (q == NULL) return;
     for (uint32_t li = 0u; li < WID && base + li < NLAN; li++)
         for (uint32_t j = 0u; j < s->nd; j++) {
             q->val[li][j] = lt_ivval(m, l, base + li, s->dst[j]);
             lt_ivput(m, l, base + li, s->dst[j], OLD[w][li][j]);
         }
-    stores(e, w, p);
+    stores(e, m, l, w, p);
+    satur(e, m, l, w, q);
 }
 
 static void
@@ -1139,5 +1228,8 @@ lt_emrun(lt_emu_t *e, const lt_ivm_t *m, lt_lnch_t *l)
     }
     lt_ivjon(0);
     if (rc != LT_OK) return rc;
+    if (more)
+        return LT_WHY(LT_W_EMFULL, LT_EFULL, "steps", 0u, e->nstep,
+                      LT_MAX_ESTP);
     return (e->nfnd != 0u) ? LT_EBAD : LT_OK;
 }

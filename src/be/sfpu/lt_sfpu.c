@@ -152,17 +152,21 @@ static int reads(const lt_umod_t *u, uint32_t k, uint32_t w, uint32_t r)
     case I_NOP: case I_LOADI: case I_LD:
         return 0;
     case I_ST:
+        /* per tt-llk tt_llk_wormhole_b0/common/inc/ckernel_ops.h */
         return ((w >> 20) & 0xFu) == r;
     case I_MAD: case I_FADD: case I_FMUL:
+        /* per tt-llk tt_llk_wormhole_b0/common/inc/ckernel_ops.h */
         return ((w >> 16) & 0xFFu) == r || ((w >> 12) & 0xFu) == r
             || ((w >> 8) & 0xFu) == r;
     case I_ADDI:
+        /* per tt-llk tt_llk_wormhole_b0/common/inc/ckernel_ops.h */
         return ((w >> 4) & 0xFu) == r;
     case I_MOV: case I_ABS: case I_NOT: case I_AND: case I_OR: case I_XOR:
     case I_LZ: case I_IADD: case I_SETCC: case I_PUSHC: case I_POPC:
     case I_COMPC: case I_ENCC: case I_RECIP: case I_SHFT: case I_CAST:
     case I_EXEXP: case I_EXMAN: case I_COUNT:
     default:
+        /* per tt-llk tt_llk_wormhole_b0/common/inc/ckernel_ops.h */
         return ((w >> 8) & 0xFu) == r || ((w >> 4) & 0xFu) == r;
     }
 }

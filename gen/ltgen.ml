@@ -3487,6 +3487,11 @@ let tlmods path mn ws =
   | "mod" :: r -> go 0 r
   | r -> (0, r)
 
+let tlnum path mn what top x =
+  match int_of_string_opt x with
+  | Some v when v >= 0 && v <= top -> v
+  | _ -> die path (Printf.sprintf "%s: %s is not a %s from 0 to %d" mn x what top)
+
 let read_ttxlate path =
   let rs = ref [] in
   List.iter (fun w ->
@@ -3500,10 +3505,10 @@ let read_ttxlate path =
       rs := { lk = "stall"; lmn = ""; lmod = 0; lhi = 0; llo = 0;
               lsp = span_of path rest } :: !rs
     | "blind" :: mn :: h :: l :: rest ->
-      let (hi, lo) = (int_of_string h, int_of_string l) in
-      if hi < lo || hi > 31 then die path (mn ^ " has its bits the wrong way round");
+      let (hi, lo) = (tlnum path mn "bit" 31 h, tlnum path mn "bit" 31 l) in
+      if hi < lo then die path (mn ^ " has its bits the wrong way round");
       let (m, r) = match rest with
-        | "mod" :: v :: r -> (int_of_string v, r)
+        | "mod" :: v :: r -> (tlnum path mn "modifier mask" 15 v, r)
         | r -> (0, r) in
       rs := { lk = "blind"; lmn = mn; lmod = m; lhi = hi; llo = lo;
               lsp = span_of path r } :: !rs

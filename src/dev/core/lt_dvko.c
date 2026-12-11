@@ -313,13 +313,13 @@ static lt_res_t admit(lt_dvst_t *d, const lt_dkr_t *k)
 }
 
 lt_res_t
-lt_dveml(lt_dvst_t *d, const lt_dkr_t *k, lt_emu_t **e, lt_ivm_t **m)
+lt_dveml(lt_dvst_t *d, const lt_dkr_t *k)
 {
     lt_xreq_t q;
     lt_res_t  rc;
 
     assert(k != NULL);
-    assert(e != NULL && m != NULL);
+    assert(d != NULL);
 
     rc = xlate(d, k, &q);
     if (rc != LT_OK) return rc;
@@ -327,11 +327,17 @@ lt_dveml(lt_dvst_t *d, const lt_dkr_t *k, lt_emu_t **e, lt_ivm_t **m)
     if (rc != LT_OK) return rc;
     rc = lt_emkd(&EMU, &BLK, q.code, q.n, q.gkd, (lt_gtgt_t)q.tgt);
     if (rc != LT_OK) return rc;
-    rc = lt_ivini(&IVM, &BLK);
-    if (rc != LT_OK) return rc;
-    *e = &EMU;
-    *m = &IVM;
-    return LT_OK;
+    return lt_ivini(&IVM, &BLK);
+}
+
+lt_res_t
+lt_dvemr(lt_lnch_t *l, uint64_t seed)
+{
+    assert(l != NULL);
+    assert(seed != 0u);
+
+    EMU.seed = seed;
+    return lt_emrun(&EMU, &IVM, l);
 }
 
 lt_res_t
