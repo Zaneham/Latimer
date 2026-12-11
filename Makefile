@@ -112,7 +112,7 @@ endif
 
 POBJ := $(patsubst %,obj/pic/%.o,$(basename $(CSRC)))
 
-.PHONY: optchk benchmark xstat ltmm herd all clean gen regen test gst assay layers sources cites rules litmus fuzz spvdif shim hsashim crtshim cblshim passing rocr rocrun lobj mkcub scan gcover amdrt nvdump agree xdump ltz zrun zexec zbits zwave hwrun sdump nvpack ltrace ltdbg ltrt ltx ltapi nvx nvo corpus gcorpus pcover pcorpus tcover mlrun nvload nvfire nvsift blas ltblas latimer ltdemo ltvmm vmprobe ltcrt crtprb fatprb fatx ltas sprobe gas tscover tcorpus ltrun check doctor run help quick install uninstall wasm web web-ts web-samples web-check web-test web-serve
+.PHONY: optchk benchmark herd all clean gen regen test gst assay layers sources cites rules litmus fuzz spvdif shim hsashim crtshim cblshim passing rocr rocrun lobj gcover amdrt zrun zexec zbits zwave nvx nvo corpus gcorpus pcover pcorpus tcover nvsift blas gas tscover tcorpus check doctor run help quick install uninstall wasm web web-ts web-samples web-check web-test web-serve
 all: $(OBJ) ltrun$(EXE) $(TARGET) ltrace$(EXE) ltdbg$(EXE) ltas$(EXE) scan$(EXE) \
      $(SHIM) $(CRTSHIM) $(CBLSHIM) $(HSASHIM)
 	@echo
@@ -120,6 +120,14 @@ all: $(OBJ) ltrun$(EXE) $(TARGET) ltrace$(EXE) ltdbg$(EXE) ltas$(EXE) scan$(EXE)
 	@echo "  make test                       every test, each in its own process"
 	@echo "  make help                       every target, grouped by what it is for"
 	@echo
+
+BINS := mkcub vmprobe nvpack sdump agree xdump nvdump hwrun mlrun scan xstat ltas ltapi ltblas ltmm ltz ltrace ltdbg ltx ltrt nvload nvfire sprobe ltrun ltdemo ltvmm ltcrt crtprb fatprb fatx
+
+ifneq ($(EXE),)
+.PHONY: $(BINS) latimer
+$(BINS): %: %$(EXE)
+latimer: $(TARGET)
+endif
 
 obj/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -129,79 +137,49 @@ obj/pic/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(PICFLAG) -DLT_SHIM -c -o $@ $<
 
-mkcub: mkcub$(EXE)
-
 mkcub$(EXE): pythia/tools/mkcub.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
-
-vmprobe: vmprobe$(EXE)
 
 vmprobe$(EXE): pythia/tools/vmprobe.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
-nvpack: nvpack$(EXE)
-
 nvpack$(EXE): pythia/tools/nvpack.c $(LOBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
-
-sdump: sdump$(EXE)
 
 sdump$(EXE): pythia/tools/sdump.c $(LOBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
 
-agree: agree$(EXE)
-
 agree$(EXE): tools/agree.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
-
-xdump: xdump$(EXE)
 
 xdump$(EXE): tools/xdump.c $(LOBJ) $(AOBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
 
-nvdump: nvdump$(EXE)
-
 nvdump$(EXE): pythia/tools/nvdump.c $(LOBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
-
-hwrun: hwrun$(EXE)
 
 hwrun$(EXE): tools/hwrun.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
-mlrun: mlrun$(EXE)
-
 mlrun$(EXE): tools/mlrun.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
-
-scan: scan$(EXE)
 
 scan$(EXE): tools/scan.c $(LOBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
 
-xstat: xstat$(EXE)
-
 xstat$(EXE): tools/xstat.c $(LOBJ) $(AOBJ) obj/tests/fuzz/ltfgen.o
 	$(CC) $(CFLAGS) -Itests/fuzz -o $@ $^ $(LDLIBS)
-ltas: ltas$(EXE)
-
 ltas$(EXE): tools/ltas.c $(LOBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
 
-ltapi: ltapi$(EXE)
-
 ltapi$(EXE): tools/ltapi.c $(LOBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
-
-ltblas: ltblas$(EXE)
 
 ltblas$(EXE): tools/ltblas.c $(LOBJ) $(AOBJ)
 	$(CC) $(CFLAGS) -ffp-contract=off -o $@ $^ $(LDLIBS)
 
 litmus: ltmm$(EXE)
 	./ltmm$(EXE)
-
-ltmm: ltmm$(EXE)
 
 ltmm$(EXE): tools/ltmm.c $(LOBJ) $(AOBJ)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS)
@@ -229,8 +207,6 @@ tscover: scan$(EXE)
 
 tcorpus:
 	@sh tools/tcorpus.sh obj/tcx
-
-ltz: ltz$(EXE)
 
 ltz$(EXE): tools/ltz.c $(LOBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
@@ -279,23 +255,15 @@ amdrt: tools/amdrt.c $(CKOBJ)
 	hipcc -x c -std=gnu99 -O2 -Iinclude -Itables -c $< -o obj/amdrt.o
 	hipcc -o $@ obj/amdrt.o $(CKOBJ) -lm
 
-ltrace: ltrace$(EXE)
-
 ltrace$(EXE): tools/ltrace.c $(LOBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
-
-ltdbg: ltdbg$(EXE)
 
 ltdbg$(EXE): tools/ltdbg.c $(LOBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS) $(NETLIBS)
 
-ltx: ltx$(EXE)
-
 ltx$(EXE): tools/ltx.c $(LOBJ)
 	@mkdir -p obj/ltx
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
-
-ltrt: ltrt$(EXE)
 
 ltrt$(EXE): tools/ltrt.c $(LOBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
@@ -330,17 +298,11 @@ pythia/gen/nvx3000$(EXE): pythia/gen/nvx3000.ml pythia/gen/nvgard.ml
 	@rm -f pythia/gen/nvx3000.cmi pythia/gen/nvx3000.cmx pythia/gen/nvx3000.o
 	@rm -f pythia/gen/nvgard.cmi pythia/gen/nvgard.cmx pythia/gen/nvgard.o
 
-nvload: nvload$(EXE)
-
 nvload$(EXE): pythia/tools/nvload.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
-nvfire: nvfire$(EXE)
-
 nvfire$(EXE): pythia/tools/nvfire.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS) $(THRLIBS)
-
-sprobe: sprobe$(EXE)
 
 sprobe$(EXE): pythia/tools/sprobe.c $(LOBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS) $(THRLIBS)
@@ -353,13 +315,11 @@ pythia/gen/nvs4000$(EXE): pythia/gen/nvs4000.ml pythia/gen/nvgard.ml
 	@rm -f pythia/gen/nvs4000.cmi pythia/gen/nvs4000.cmx pythia/gen/nvs4000.o
 	@rm -f pythia/gen/nvgard.cmi pythia/gen/nvgard.cmx pythia/gen/nvgard.o
 
-latimer: $(TARGET) $(SHIM)
+latimer: $(SHIM)
 
 $(TARGET): tools/latimer.c tools/hdet.c
 	$(CC) $(CFLAGS) $(ROCMCF) $(LNRPATH) -o $@ tools/latimer.c tools/hdet.c \
 	    $(LDLIBS) $(ROCMLIB)
-
-ltrun: ltrun$(EXE)
 
 ltrun$(EXE): tools/ltrun.c tools/hdet.c $(CKOBJ) $(AOBJ)
 	$(CC) $(CFLAGS) $(ROCMCF) -o $@ $^ $(LDLIBS) $(ROCMLIB)
@@ -370,32 +330,20 @@ check doctor: ltrun$(EXE)
 run: ltrun$(EXE)
 	./ltrun$(EXE) $(RUN)
 
-ltdemo: ltdemo$(EXE)
-
 ltdemo$(EXE): tools/ltdemo.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
-
-ltvmm: ltvmm$(EXE)
 
 ltvmm$(EXE): tools/ltvmm.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
-ltcrt: ltcrt$(EXE)
-
 ltcrt$(EXE): tools/ltcrt.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
-
-crtprb: crtprb$(EXE)
 
 crtprb$(EXE): tools/crtprb.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
-fatprb: fatprb$(EXE)
-
 fatprb$(EXE): tools/fatprb.c $(LOBJ) $(AOBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
-
-fatx: fatx$(EXE)
 
 fatx$(EXE): tools/fatx.c $(LOBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
