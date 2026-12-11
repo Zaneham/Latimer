@@ -105,9 +105,9 @@ Follow a cubin from disk to an answer and you have seen most of the tree.
     why something refused           spec/why/codes.spec, and scan -d for a dump
     what each host does with an op  tests/mtx.want
     where a hardware fact came from spec/SOURCES.md, and the per-line citation
-    what probing hardware found     FINDINGS.md
+    what probing hardware found     docs/FINDINGS.md
     what an optimisation switch is  spec/cfg/flags.spec, or ./ltrun --env
-    how fast it is                  BENCHMARK.md
+    how fast it is                  docs/BENCHMARK.md
 
 `tables/` is generated and checked in. Never edit it by hand. Change the spec
 and run `make gen`.

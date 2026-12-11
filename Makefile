@@ -716,7 +716,7 @@ help:
 	@echo "  make crtshim      the CUDA runtime shim alone, cudart64_12.dll or libcudart.so.12"
 	@echo "  make cblshim      the cuBLAS shim alone, cublas64_12.dll or libcublas.so.12"
 	@echo "  make hsashim      the HSA runtime shim alone, hsa-runtime64.dll or libhsa-runtime64.so"
-	@echo "  make passing      libpassing.so, which is Palare, see PALARE.md"
+	@echo "  make passing      libpassing.so, which is Palare, see docs/PALARE.md"
 	@echo "  make ltdemo       a CUDA program that owns none of Latimer"
 	@echo "  make ltvmm        the same asking through the driver allocator"
 	@echo "  make ltcrt        the same through the CUDA runtime API"

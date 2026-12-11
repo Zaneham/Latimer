@@ -72,4 +72,4 @@ whole list.
 
 `bchk`, `fchk`, `lchk`, `mchk`, `mdiv`, `mtchk`, `pchk` and `vchk` are the
 kernels behind probe findings, cited by `spec/sass/sm70p.spec` and
-[FINDINGS.md](../FINDINGS.md). Nothing uses `hw.ptx` at the moment.
+[FINDINGS.md](../docs/FINDINGS.md). Nothing uses `hw.ptx` at the moment.

@@ -20,7 +20,7 @@ A short sift, the first thirty-two opcodes:
 
     make nvsift SIFT="--from 000 --to 01F"
 
-What comes back goes under `obj/`, and anything worth keeping ends up in [FINDINGS.md](../FINDINGS.md) with where it was read.
+What comes back goes under `obj/`, and anything worth keeping ends up in [FINDINGS.md](../docs/FINDINGS.md) with where it was read.
 
 The sweeps are hard on the machine. Every instruction the card rejects costs a few driver errors, and a long sift can freeze your screen and audio for a second or two at random. Don't run one while you're doing anything you care about.
 
@@ -37,7 +37,7 @@ The generators are OCaml, in `gen/`, and the tools they drive are C, in `tools/`
 
 ## What it's found
 
-The whole list is in [FINDINGS.md](../FINDINGS.md), but these are the good ones.
+The whole list is in [FINDINGS.md](../docs/FINDINGS.md), but these are the good ones.
 
 - The CUDA loader doesn't check opcodes at all, the SM does. All 4096 opcodes load fine on sm_89, and only running them tells you anything.
 - Forty-two opcodes execute and nothing anywhere names them.

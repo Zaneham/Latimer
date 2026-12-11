@@ -35,6 +35,7 @@ fi
 cp tests/kernels/tri_vadd.hsaco tests/kernels/tri_vadd.cubin \
    tests/kernels/tri_vadd.ptx "$OUT/$DIR/tests/kernels/"
 cp LICENSE README.md "$OUT/$DIR/"
+cp -r docs "$OUT/$DIR/"
 
 # ---- Nothing a stranger has not got ----
 
