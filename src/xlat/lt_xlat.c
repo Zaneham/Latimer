@@ -18,6 +18,7 @@ static lt_glow_t glw;
 static lt_slw_t  slw;
 static lt_gkd_t  gkd;
 static lt_skd_t  skd;
+static lt_tlw_t  tlw;
 static lt_blk_t  vblk;
 
 /* ---- One guest each ---- */
@@ -80,6 +81,60 @@ static lt_res_t xptx(lt_blk_t *b, const lt_xreq_t *q)
     return lt_pkern(b, &vmap, q->mod, q->fn);
 }
 
+static lt_res_t xttx(lt_blk_t *b, const lt_xreq_t *q)
+{
+    lt_tinst_t i;
+    uint32_t   n;
+
+    assert(b != NULL && q != NULL);
+    assert(q->isa == LT_ISA_TTX);
+
+    if (q->code == NULL || q->n == 0u || (q->n & 3u) != 0u) return LT_EBAD;
+    n = q->n / 4u;
+    lt_bini(b);
+    lt_vini(&vmap);
+    lt_tlini(&tlw, b, &vmap, (lt_tarch_t)q->tgt);
+    if (q->tcfg != NULL) tlw.cfg = *q->tcfg;
+    for (uint32_t k = 0u; k < n; k++) {
+        uint32_t w;
+        lt_res_t rc;
+
+        memcpy(&w, q->code + k * 4u, 4u);
+        rc = lt_tdec(&i, w, (lt_tarch_t)q->tgt);
+        if (rc != LT_OK) return rc;
+        rc = lt_tlem(&tlw, &i, k);
+        if (rc != LT_OK) return rc;
+    }
+    (void)lt_bemit(b, LT_IR_EXIT, LT_IT_NONE, NULL, 0u, 0, n);
+    return LT_OK;
+}
+
+static uint32_t mix(uint32_t h, uint64_t v)
+{
+    assert(sizeof v == 8u);
+    assert(LT_TS_COUNT <= 64u);
+
+    for (uint32_t k = 0u; k < 8u; k++) {
+        h ^= (uint32_t)(v >> (k * 8u)) & 0xFFu;
+        h *= 16777619u;
+    }
+    return h;
+}
+
+static uint32_t cfgsum(const lt_tcfg_t *c)
+{
+    uint32_t h = 2166136261u;
+
+    assert(c != NULL);
+    assert(LT_TS_COUNT != 0u);
+
+    h = mix(h, c->got);
+    h = mix(h, (uint64_t)c->arch);
+    for (uint32_t k = 0u; k < (uint32_t)LT_TS_COUNT; k++)
+        if (lt_tcgot(c, k)) h = mix(h, ((uint64_t)k << 32) | c->v[k]);
+    return h;
+}
+
 lt_res_t
 lt_xfrsh(lt_blk_t *b, const lt_xreq_t *q)
 {
@@ -90,7 +145,7 @@ lt_xfrsh(lt_blk_t *b, const lt_xreq_t *q)
     case LT_ISA_GCN:   return xgcn(b, q);
     case LT_ISA_SASS:  return xsass(b, q);
     case LT_ISA_PTX:   return xptx(b, q);
-    case LT_ISA_TTX:
+    case LT_ISA_TTX:   return xttx(b, q);
     case LT_ISA_UNK:
     case LT_ISA_COUNT:
     default: break;
@@ -123,6 +178,7 @@ lt_xkeyq(lt_xkey_t *k, const lt_xreq_t *q)
         if (q->name == NULL) return LT_EBAD;
         code = q->code;
         n    = q->n;
+        if (q->isa == LT_ISA_TTX && q->tcfg != NULL) opt = cfgsum(q->tcfg);
     } else {
         if (q->img == NULL || q->img->data == NULL || q->name == NULL)
             return LT_EBAD;

@@ -16,6 +16,7 @@
 #include "lt_xsto.h"
 #include "lt_ptx.h"
 #include "lt_gcn.h"
+#include "lt_ttx.h"
 
 /* ---- What to translate ---- */
 
@@ -31,6 +32,7 @@ typedef struct {
     const uint8_t   *code;
     uint32_t         n;
     const lt_gkd_t  *gkd;
+    const lt_tcfg_t *tcfg;
 } lt_xreq_t;
 
 /* ---- src/xlat ---- */

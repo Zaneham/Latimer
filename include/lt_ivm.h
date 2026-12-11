@@ -25,6 +25,18 @@
 /* Default static backing slab byte size when lt_lnch_t.slab is zero. */
 #define LT_MAX_ISLB  (8u * 1024u * 1024u)
 
+/* ---- Access journal ---- */
+
+#define LT_MAX_IVJ  8192u
+
+typedef struct {
+    uint64_t ad;
+    uint32_t lane;
+    uint8_t  nb;
+    uint8_t  wr;
+    uint8_t  shr;
+} lt_ivjr_t;
+
 /* ---- Prepared VM module ---- */
 
 /*
@@ -35,6 +47,7 @@
  * @lmsz:   16-byte-aligned per-lane local memory size in bytes.
  * @smsz:   16-byte-aligned per-group shared memory base size in bytes.
  * @wave:   wavefront width from the block (0 when unspecified).
+ * @rzv:    non-zero when a uniform branch must gather its wave (lt_blsk).
  * @xexo:   byte offset in a lane's slab frame holding the active bit.
  * @xsno:   byte offset in a lane's slab frame holding cross-lane source data.
  * @xlno:   byte offset in a lane's slab frame holding cross-lane lane index.
@@ -50,6 +63,7 @@ typedef struct {
     uint32_t        lmsz;
     uint32_t        smsz;
     uint32_t        wave;
+    uint32_t        rzv;
     uint32_t        xexo;
     uint32_t        xsno;
     uint32_t        xlno;
@@ -81,6 +95,15 @@ lt_res_t lt_ivini(lt_ivm_t *m, const lt_blk_t *b);
  * cannot hold the requested lanes/shared memory, or LT_EBAD on trap/fault.
  */
 lt_res_t lt_ivrun(const lt_ivm_t *m, lt_lnch_t *l);
+
+lt_res_t lt_ivbeg(const lt_ivm_t *m, lt_lnch_t *l);
+lt_res_t lt_ivstp(const lt_ivm_t *m, lt_lnch_t *l, int *more);
+uint32_t lt_ivat(const lt_ivm_t *m, uint32_t lane);
+void     lt_ivjon(int on);
+uint32_t lt_ivjn(void);
+const lt_ivjr_t *lt_ivjr(uint32_t k);
+void     lt_ivput(const lt_ivm_t *m, lt_lnch_t *l, uint32_t lane, int32_t v,
+                  uint64_t x);
 
 /*
  * lt_ivval — read a 64-bit SSA value slot from the most recent VM launch.

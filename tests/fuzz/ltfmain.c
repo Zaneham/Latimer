@@ -14,10 +14,12 @@ static fg_cov_t FEC;
 
 static void usage(void)
 {
-    printf("ltfuzz [--seed N] [--count N] [--safe] [--quiet|--reduce|--trace]\n");
+    printf("ltfuzz [--seed N] [--count N] [--safe] [--ivm] [--quiet|--reduce|--trace]\n");
     printf("  --safe   keep idiv away from the signed overflow pair\n");
     printf("  --reduce stop at the first disagreement and shrink it\n");
     printf("  --trace  name every seed on stderr, so a crash is a bug report\n");
+    printf("  --ivm    the Lingua VM against the interpreter, not the native host\n");
+    printf("  --step   the same, stepped one guest line at a time\n");
 }
 
 int main(int argc, char **argv)
@@ -36,6 +38,8 @@ int main(int argc, char **argv)
         else if (strcmp(argv[i], "--reduce") == 0) loud = 2;
         else if (strcmp(argv[i], "--trace") == 0) loud = -1;
         else if (strcmp(argv[i], "--front") == 0) fe = 1;
+        else if (strcmp(argv[i], "--ivm") == 0) fz_ivm(1);
+        else if (strcmp(argv[i], "--step") == 0) fz_ivm(2);
         else { usage(); return 2; }
     }
     if (n == 0u) n = 1u;

@@ -349,3 +349,15 @@ code 401 cfault   the card reported an illegal memory access, and the host repla
 code 402 cclean   the card reported an illegal memory access, and the same launch ran clean on the host
 
 code 403 astop    a wave stopped at a trap, and the line it stopped on is the value
+
+code 404 emread   read a register before its load returned
+code 405 emwaw    wrote a register a load had not yet returned into
+code 406 emooo    waited on an out-of-order counter for anything but zero
+code 407 emfull   the kernel needs more than the emulator holds
+code 408 emnorow  no wait counter for this memory instruction on this target
+code 409 emstale  read memory another wave stored before a wait covered it
+code 410 emwar    wrote a register a store was still reading
+code 411 emfn     the kernel calls other functions, and the emulator follows one
+code 412 emlate   read a two-cycle result one cycle early
+code 413 emrace   read memory another thread wrote, with no barrier between
+code 414 emwwr    two threads wrote the same memory with no barrier between

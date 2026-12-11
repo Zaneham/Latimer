@@ -168,5 +168,6 @@ void     fg_rep(FILE *f, const fg_cov_t *c);
 
 int         fz_two(const lt_blk_t *b, uint64_t sd);
 const char *fz_what(void);
+void        fz_ivm(int on);
 
 #endif /* LTFZ_H */

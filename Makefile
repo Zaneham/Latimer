@@ -569,7 +569,7 @@ else
   WASM_LIBCOBJ := obj/wasm/tools/wasm_libc.o
 endif
 
-WASM_CSRC := $(shell find src/core src/elf src/fe src/as src/ir src/xlat src/be src/why src/obs src/dbg src/mm tables -name '*.c' 2>/dev/null) \
+WASM_CSRC := $(shell find src/core src/elf src/fe src/as src/ir src/xlat src/be src/emu src/why src/obs src/dbg src/mm tables -name '*.c' 2>/dev/null) \
              src/dev/api/lt_fat.c src/dev/api/lt_lz4.c src/dev/api/lt_zstd.c src/dev/ioc/lt_kshm.c
 WASM_OBJ  := $(patsubst %,obj/wasm/%.o,$(basename $(WASM_CSRC))) obj/wasm/tools/ltwasm.o $(WASM_LIBCOBJ)
 WASM_DEP  := $(WASM_OBJ:.o=.d)

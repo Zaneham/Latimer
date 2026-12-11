@@ -147,6 +147,48 @@ extern const lt_gkind_t  lt_gcn_kind[];
 extern const uint32_t    lt_gcn_kindn;
 extern const char *const lt_gcn_ksrc;
 
+/* ---- Wait counters ---- */
+
+#define LT_GW_RET    0u
+#define LT_GW_NORET  1u
+#define LT_GW_ANY    2u
+#define LT_GW_NONE   255u
+
+typedef struct {
+    const char *name;
+    uint8_t     lo;
+    uint8_t     hi;
+} lt_gctr_t;
+
+typedef struct {
+    const char *fmt;
+    uint8_t     kind;
+    uint8_t     ctr;
+    uint8_t     ord;
+    uint8_t     wgt;
+    uint8_t     lo;
+    uint8_t     hi;
+} lt_gfeed_t;
+
+typedef struct {
+    const char *name;
+    uint8_t     ctr;
+    uint8_t     alo;
+    uint8_t     ahi;
+    uint8_t     blo;
+    uint8_t     bhi;
+    uint8_t     sgpr;
+    uint8_t     lo;
+    uint8_t     hi;
+} lt_gwait_t;
+
+extern const lt_gctr_t   lt_gcn_ctr[];
+extern const uint32_t    lt_gcn_ctrn;
+extern const lt_gfeed_t  lt_gcn_feed[];
+extern const uint32_t    lt_gcn_feedn;
+extern const lt_gwait_t  lt_gcn_wait[];
+extern const uint32_t    lt_gcn_waitn;
+
 /* ---- What a wait or cache instruction is worth ---- */
 
 #define LT_GM_ANY   0u

@@ -26,6 +26,8 @@
 #include "lt_dbg.h"
 #include "lt_abd.h"
 #include "lt_crt.h"
+#include "lt_emu.h"
+#include "lt_ivm.h"
 #include "hdet.h"
 #include <assert.h>
 #include <stdio.h>
@@ -112,6 +114,15 @@ static const char *FROM;
 static const char *FPATH;
 static uint32_t    GRP;
 static uint8_t     GSEG[LT_MAX_GDAT];
+static int         EMU;
+static int         LSET;
+static lt_tarch_t  TARCH = LT_T_UNK;
+static lt_tcfg_t   TCFG;
+static uint32_t    TW[RN_IMG / 4u];
+static uint32_t    NTW;
+static uint64_t    ESEED = 1u;
+static lt_emu_t    EM;
+static lt_ivm_t    IV;
 static char        ABPATH[LT_MAX_NAME + 8u];
 
 /* ---- The native back end ---- */
@@ -337,6 +348,7 @@ static void dwords(uint32_t at, uint32_t end)
 static void bufrep(uint32_t j, uint32_t at, uint32_t span)
 {
     uint32_t diff = 0u, first = span;
+    char     lab[24];
 
     assert(at + span <= RN_SCR);
     assert(span != 0u);
@@ -346,9 +358,10 @@ static void bufrep(uint32_t j, uint32_t at, uint32_t span)
         if (first == span) first = i & ~3u;
         diff++;
     }
-    if (diff == 0u) { printf("  buffer %u  unchanged\n", j); return; }
-    printf("  buffer %u  %u of %u bytes differ, from +%u:", j, diff, span,
-           first);
+    if (ISA == LT_ISA_TTX) (void)snprintf(lab, sizeof lab, "dst");
+    else (void)snprintf(lab, sizeof lab, "buffer %u", j);
+    if (diff == 0u) { printf("  %s  unchanged\n", lab); return; }
+    printf("  %s  %u of %u bytes differ, from +%u:", lab, diff, span, first);
     dwords(at + first, at + span);
     printf("\n");
 }
@@ -358,9 +371,13 @@ static void report(const char *name, const char *on)
     assert(name != NULL);
     assert(NBUF <= LT_MAX_KPRM);
 
-    printf("ltrun: %s ran %u lanes over %u block%s on %s, %u buffer%s of %u "
-           "bytes\n", name, LANES, BLOCKS, BLOCKS == 1u ? "" : "s", on,
-           NBUF, NBUF == 1u ? "" : "s", GAP);
+    if (ISA == LT_ISA_TTX)
+        printf("ltrun: %s ran %u lanes on %s, Dst is %u bytes\n", name, LANES,
+               on, GAP);
+    else
+        printf("ltrun: %s ran %u lanes over %u block%s on %s, %u buffer%s of "
+               "%u bytes\n", name, LANES, BLOCKS, BLOCKS == 1u ? "" : "s", on,
+               NBUF, NBUF == 1u ? "" : "s", GAP);
     for (uint32_t j = 0; j < NBUF; j++)
         bufrep(j, RN_HEAD + j * GAP, GAP);
     printf("  scratch  %016llx\n",
@@ -428,6 +445,12 @@ static int args1(const char *name, uint32_t fn)
     memcpy(GSEG, B.gdat, B.gmem);
     LN.gmem = (uint64_t)(uintptr_t)GSEG;
     GAP = 0u;
+    if (ISA == LT_ISA_TTX) {
+        LN.acc = (uint64_t)(uintptr_t)(SCR + RN_HEAD);
+        NBUF   = 1u;
+        GAP    = LT_T_DSIZE;
+        return 0;
+    }
     if (ISA == LT_ISA_PTX)
         return aptx(fn, (uint64_t)(uintptr_t)(SCR + RN_HEAD));
     return aprm(name);
@@ -465,11 +488,16 @@ static int runcpu(const char *name, uint32_t fn)
     memset(&q, 0, sizeof q);
     q.isa  = ISA;
     q.tgt  = TGT;
-    q.img  = (ISA == LT_ISA_PTX) ? NULL : &M;
+    q.img  = (ISA == LT_ISA_PTX || ISA == LT_ISA_TTX) ? NULL : &M;
     q.mod  = (ISA == LT_ISA_PTX) ? &PM : NULL;
     q.fn   = fn;
     q.name = name;
     if (ISA == LT_ISA_SASS) q.opt = LT_NV_PBASE;
+    if (ISA == LT_ISA_TTX) {
+        q.code = (const uint8_t *)TW;
+        q.n    = NTW * 4u;
+        q.tcfg = &TCFG;
+    }
 
     lt_wclr();
     if (lt_xlate(&B, &q) != LT_OK) { refuse("the front end", name); return 1; }
@@ -833,6 +861,7 @@ static const char *isanm(void)
 
     if (ISA == LT_ISA_SASS) return "sass";
     if (ISA == LT_ISA_GCN)  return "gcn";
+    if (ISA == LT_ISA_TTX)  return "ttx";
     return "ptx";
 }
 
@@ -1192,6 +1221,74 @@ static int replay(const char *name, uint32_t fn)
 
 #endif
 
+/* ---- One kernel under the emulator ---- */
+
+static uint32_t finds(uint32_t g)
+{
+    assert(EM.nfnd <= LT_MAX_EFND);
+    assert(g < BLOCKS);
+
+    for (uint32_t k = 0u; k < EM.nfnd; k++) {
+        const lt_efnd_t *f = &EM.fnd[k];
+
+        printf("ltrun: ");
+        if (BLOCKS > 1u) printf("block %u, ", g);
+        printf("0x%04X%s%s: %s (from 0x%04X)\n", f->at,
+               f->reg != NULL ? " " : "", f->reg != NULL ? f->reg : "",
+               lt_wtext(f->why), f->src);
+    }
+    if (EM.lost != 0u) printf("ltrun: block %u, %u more not kept\n", g, EM.lost);
+    return EM.nfnd + EM.lost;
+}
+
+static int runemu(const char *name, uint32_t fn)
+{
+    uint32_t nf = 0u;
+
+    assert(name != NULL);
+    assert(BLOCKS != 0u);
+
+    if (ISA != LT_ISA_GCN && ISA != LT_ISA_SASS && ISA != LT_ISA_PTX
+        && ISA != LT_ISA_TTX) {
+        fprintf(stderr, "ltrun: the emulator takes AMDGCN, SASS, PTX and "
+                "Tensix, and %s is none of them\n", name);
+        NREF++;
+        return 1;
+    }
+    lt_wclr();
+    EM.seed = ESEED;
+    if ((ISA == LT_ISA_GCN  ? lt_emlow(&EM, &B, &M, name, (lt_gtgt_t)TGT)
+         : ISA == LT_ISA_PTX ? lt_emptx(&EM, &B, &PM, fn)
+         : ISA == LT_ISA_TTX ? lt_emttx(&EM, &B, TW, NTW, TARCH, &TCFG)
+         : lt_emsas(&EM, &B, &M, name, (lt_stgt_t)TGT, LT_NV_PBASE)) != LT_OK
+        || lt_ivini(&IV, &B) != LT_OK) { refuse("the emulator", name); return 1; }
+    if (args1(name, fn)) return 1;
+    LN.lsz[0] = LANES;
+    LN.gsz[0] = BLOCKS;
+    lt_dbarm(1);
+    lt_dbbud(INT64_MAX);
+    lt_dbfnc(0u, (uint64_t)(uintptr_t)SCR, (uint64_t)(uintptr_t)SCR + RN_SCR);
+    lt_dbfnc(1u, (uint64_t)(uintptr_t)PBLK, (uint64_t)(uintptr_t)PBLK + RN_PRM);
+    for (uint32_t g = 0u; g < BLOCKS; g++) {
+        lt_res_t rc;
+
+        LN.gid[0] = g;
+        EM.seed   = ESEED + g;
+        rc = lt_emrun(&EM, &IV, &LN);
+        nf += finds(g);
+        if (rc != LT_OK && EM.nfnd == 0u) {
+            lt_dbarm(0);
+            refuse("the emulator", name);
+            return 1;
+        }
+    }
+    lt_dbarm(0);
+    if (!QUIET) printf("ltrun: emulated, %u problem%s\n", nf, nf == 1u ? "" : "s");
+    NRAN++;
+    (void)verdict(name, "the emulator");
+    return nf != 0u;
+}
+
 /* ---- One kernel on the picked host ---- */
 
 static int one(const char *name, uint32_t fn)
@@ -1200,6 +1297,8 @@ static int one(const char *name, uint32_t fn)
     assert(ISA != LT_ISA_UNK);
 
     lt_wclr();
+    if (EMU) return runemu(name, fn);
+    if (ISA == LT_ISA_TTX && !HOSTSET) HOST = HD_CPU;
     if (HOST == HD_NV)  return runnv(name);
 #ifdef LT_ROCM
     if (HOST == HD_AMD) return runamd(name, fn);
@@ -1342,6 +1441,7 @@ static uint32_t nkern(void)
 
     if (ISA == LT_ISA_PTX)  return PM.nfn;
     if (ISA == LT_ISA_SASS) return lt_snkr(&M);
+    if (ISA == LT_ISA_TTX)  return 1u;
     return M.nsym;
 }
 
@@ -1352,6 +1452,7 @@ static const char *kname(uint32_t i)
 
     if (ISA == LT_ISA_PTX)  return PM.fns[i].name;
     if (ISA == LT_ISA_SASS) return lt_sknm(&M, i);
+    if (ISA == LT_ISA_TTX)  return "ttx_main";
     return gnam(i);
 }
 
@@ -1383,6 +1484,32 @@ static int istext(uint32_t n)
              && IMG[2] == 'L' && IMG[3] == 'F');
 }
 
+static int words(const char *path, uint32_t n)
+{
+    assert(path != NULL);
+    assert(sizeof TW == RN_IMG);
+
+    if ((n & 3u) != 0u) {
+        fprintf(stderr, "ltrun: %s is %u bytes, and Tensix words come in "
+                "fours\n", path, n);
+        return -1;
+    }
+    memcpy(TW, IMG, n);
+    NTW = n / 4u;
+    ISA = LT_ISA_TTX;
+    return 0;
+}
+
+static void reset(void)
+{
+    assert(TARCH != LT_T_UNK);
+    assert(LT_TS_COUNT != 0u);
+
+    lt_tcini(&TCFG, TARCH);
+    for (uint32_t f = 0u; f < (uint32_t)LT_TS_COUNT; f++)
+        (void)lt_tcset(&TCFG, f, 0u);
+}
+
 static int sniff(const char *path)
 {
     uint32_t n = slurp(path, IMG, RN_IMG);
@@ -1391,6 +1518,7 @@ static int sniff(const char *path)
     assert(ISA == LT_ISA_UNK);
 
     if (n == 0u) return -1;
+    if (TARCH != LT_T_UNK) return words(path, n);
     if (istext(n)) {
         n = slurp(path, TXT, RN_TXT - 1u);
         TXT[n] = '\0';
@@ -1398,7 +1526,8 @@ static int sniff(const char *path)
         if (lt_pmod(&PM, TXT, n) != LT_OK) {
             fprintf(stderr, "ltrun: %s is neither an ELF container nor PTX "
                     "this parser accepts. It wants an hsaco, a cubin or a "
-                    "PTX file\n", path);
+                    "PTX file, or Tensix with the chip named after it: "
+                    "wormhole or blackhole\n", path);
             dumpw();
             return -1;
         }
@@ -1406,6 +1535,11 @@ static int sniff(const char *path)
         return 0;
     }
     lt_wclr();
+    if (n < 4u || memcmp(IMG, "\177ELF", 4u) != 0) {
+        fprintf(stderr, "ltrun: %s is not an ELF or PTX. If it is Tensix, "
+                "name the chip after it: wormhole or blackhole\n", path);
+        return -1;
+    }
     if (lt_load(&M, IMG, n) != LT_OK) {
         fprintf(stderr, "ltrun: %s is an ELF this build will not load\n", path);
         dumpw();
@@ -1413,6 +1547,14 @@ static int sniff(const char *path)
     }
     ISA = M.isa;
     return 0;
+}
+
+static const char *chip(lt_tarch_t a)
+{
+    assert((uint32_t)a < (uint32_t)LT_T_COUNT);
+    assert(LT_T_COUNT == 3u);
+
+    return a == LT_T_BLACKHOLE ? "blackhole" : "wormhole";
 }
 
 static int target(const char *path)
@@ -1426,6 +1568,14 @@ static int target(const char *path)
     if (ISA == LT_ISA_PTX) {
         if (say) printf("ltrun: %s is PTX, %u function%s\n", path, PM.nfn,
                PM.nfn == 1u ? "" : "s");
+        return 0;
+    }
+    if (ISA == LT_ISA_TTX) {
+        TGT = (uint32_t)TARCH;
+        reset();
+        if (!LSET) LANES = 32u;
+        if (say) printf("ltrun: %s is %u Tensix words for %s, every config "
+               "field 0\n", path, NTW, chip(TARCH));
         return 0;
     }
     if (ISA == LT_ISA_GCN) {
@@ -1478,10 +1628,18 @@ static uint32_t mkav(const char *self, const char *file, const char *name)
     put(n++, "--inproc");
     if (QUIET) put(n++, "-q");
     if (HOSTSET) { put(n++, "--host"); put(n++, hhnm(HOST)); }
+    if (EMU) {
+        put(n++, "--emu");
+        put(n++, "--seed");
+        (void)snprintf(AVB[n], RN_AVW, "%llu", (unsigned long long)ESEED);
+        AV[n] = AVB[n];
+        n++;
+    }
     put(n++, "-n"); nput(n++, LANES);
     put(n++, "-b"); nput(n++, BLOCKS);
     put(n++, "-k"); put(n++, name);
     put(n++, file);
+    if (ISA == LT_ISA_TTX) put(n++, chip(TARCH));
     AV[n] = NULL;
     return n;
 }
@@ -1723,6 +1881,7 @@ static int usage(FILE *f)
 "ltrun " LT_VERSION " — run a compiled GPU kernel on this machine and say what it computed.\n"
 "\n"
 "usage: ltrun [options] <kernel.hsaco | kernel.cubin | kernel.ptx>\n"
+"       ltrun [options] kernel.ttx wormhole|blackhole\n"
 "       ltrun --check                 the doctor: detect the machine, run one kernel on each host\n"
 "\n"
 "  -k, --kernel NAME  which kernel in the file, default the first\n"
@@ -1731,6 +1890,9 @@ static int usage(FILE *f)
 "  -n, --lanes N      lanes in a block, default 64\n"
 "  -b, --blocks N     blocks to run, default 1\n"
 "      --host H       cpu, nv or amd, default the best one present\n"
+"      --emu          emulate the GPU the kernel was built for instead of\n"
+"                     translating it, and report every missing wait\n"
+"      --seed N       with --emu, which order loads come back in, default 1\n"
 "  -q, --quiet        the answer and nothing else\n"
 "      --inproc       with -a, run them all in this one process instead\n"
 "      --check        the doctor, or LT_HOST=cpu|nv|amd forces a host\n"
@@ -1744,6 +1906,11 @@ static int usage(FILE *f)
 "\n"
 "The host is auto-detected: an AMD or NVIDIA card if one is present, else this\n"
 "CPU. --host or LT_HOST forces one. A card path takes a cubin.\n"
+"\n"
+"Tensix comes as raw instruction words with no container, so the chip is\n"
+"named after the file. It runs here, one Dst filled to the known pattern,\n"
+"with every config field 0, and the Dst that comes back\n"
+"is what is reported.\n"
 "\n"
 "A kernel that faults, here or on the card, is replayed on this CPU under the\n"
 "debugger until it stops one operation short, and ltrun names the abend dump\n"
@@ -1797,7 +1964,7 @@ static int takes(const char *a, const char **arg, int *i, int argc, char **argv)
 
     if (isopt(a, "-k", "--kernel") || isopt(a, NULL, "--host")
         || isopt(a, NULL, "--budget") || isopt(a, NULL, "--abend")
-        || isopt(a, NULL, "--from")) *arg = NULL;
+        || isopt(a, NULL, "--from") || isopt(a, NULL, "--seed")) *arg = NULL;
     else if (!isopt(a, "-n", "--lanes") && !isopt(a, "-b", "--blocks"))
         return 0;
     if (*i + 1 >= argc) {
@@ -1826,6 +1993,8 @@ static int flags(int argc, char **argv, const char **file, const char **want,
             if (isopt(a, NULL, "--budget")) { BUDG = strtoll(v, NULL, 10); continue; }
             if (isopt(a, NULL, "--abend"))  { ABP = v; continue; }
             if (isopt(a, NULL, "--from"))   { FROM = v; continue; }
+            if (isopt(a, NULL, "--seed"))   { ESEED = strtoull(v, NULL, 0); continue; }
+            if (isopt(a, "-n", "--lanes")) LSET = 1;
             if (number(v, isopt(a, "-n", "--lanes") ? &LANES : &BLOCKS) == 0)
                 continue;
             fprintf(stderr, "ltrun: %s wants a count from 1 to 65536, not "
@@ -1840,11 +2009,14 @@ static int flags(int argc, char **argv, const char **file, const char **want,
         if (isopt(a, "-a", "--all"))   { ALL = 1; continue; }
         if (isopt(a, "-q", "--quiet")) { QUIET = 1; continue; }
         if (isopt(a, NULL, "--inproc")) { INPROC = 1; continue; }
+        if (isopt(a, NULL, "--emu"))   { EMU = 1; continue; }
         if (a[0] == '-') {
             fprintf(stderr, "ltrun: %s is not an option. '--help' lists "
                     "them\n", a);
             return -3;
         }
+        if (strcmp(a, "wormhole") == 0)  { TARCH = LT_T_WORMHOLE;  continue; }
+        if (strcmp(a, "blackhole") == 0) { TARCH = LT_T_BLACKHOLE; continue; }
         *file = a;
     }
     if (*chk) return 0;

@@ -298,6 +298,19 @@ if [ -n "$names" ]; then
     fi
 fi
 
+echo "[layers] the emulator names no host"
+for h in lt_x86.h lt_sve.h lt_rv.h lt_spv.h lt_z.h lt_amd.h lt_nvd.h lt_sfpu.h; do
+    forbid src/emu "$h" "a host"
+done
+
+echo "[layers] nothing in the library names the emulator"
+for d in src/core src/elf src/fe src/ir src/xlat src/be src/as src/why src/obs \
+         src/dbg src/dev/api src/dev/ioc src/dev/reg src/dev/pci src/dev/laene \
+         src/mm src/blas; do
+    forbid "$d" lt_emu.h "the emulator"
+done
+echo "[layers] dev/core names the emulator, an engine a device can be backed by"
+
 # A shared library loaded at run time is a platform name rather than an input,
 # so those are allowed, but only the ones written down here. Adding one is then
 # a deliberate act and not somewhere for a particular program to creep back in.

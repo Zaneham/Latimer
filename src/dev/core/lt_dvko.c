@@ -15,6 +15,8 @@
 #include "lt_obs.h"
 #include "lt_gcn.h"
 #include "lt_xlat.h"
+#include "lt_emu.h"
+#include "lt_ivm.h"
 
 #include <string.h>
 #include <assert.h>
@@ -27,6 +29,8 @@ static lt_nmod_t NMOD;
 static lt_ndm_t  CMOD;
 static lt_gkd_t  GKD;
 static uint8_t   CUB[LT_MAX_NVIMG];
+static lt_emu_t  EMU;
+static lt_ivm_t  IVM;
 
 #define PAGE 4096u
 
@@ -299,9 +303,41 @@ static lt_res_t admit(lt_dvst_t *d, const lt_dkr_t *k)
         lt_nini(&NMOD, k->name, lt_bnarg(&BLK));
         rc = lt_nemit(&NMOD, &BLK);
         break;
+    case LT_LAENE_EMU:
+        rc = lt_emkd(&EMU, &BLK, q.code, q.n, q.gkd, (lt_gtgt_t)q.tgt);
+        if (rc == LT_OK) rc = lt_ivini(&IVM, &BLK);
+        break;
     }
     (void)lt_xsay(&q, (rc == LT_OK) ? 0u : lastwhy(LT_W_NOOP));
     return rc;
+}
+
+lt_res_t
+lt_dveml(lt_dvst_t *d, const lt_dkr_t *k)
+{
+    lt_xreq_t q;
+    lt_res_t  rc;
+
+    assert(k != NULL);
+    assert(d != NULL);
+
+    rc = xlate(d, k, &q);
+    if (rc != LT_OK) return rc;
+    rc = lt_xdisp(&BLK, &q);
+    if (rc != LT_OK) return rc;
+    rc = lt_emkd(&EMU, &BLK, q.code, q.n, q.gkd, (lt_gtgt_t)q.tgt);
+    if (rc != LT_OK) return rc;
+    return lt_ivini(&IVM, &BLK);
+}
+
+lt_res_t
+lt_dvemr(lt_lnch_t *l, uint64_t seed)
+{
+    assert(l != NULL);
+    assert(seed != 0u);
+
+    EMU.seed = seed;
+    return lt_emrun(&EMU, &IVM, l);
 }
 
 lt_res_t

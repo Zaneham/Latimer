@@ -10,6 +10,7 @@
 
 #include "lt_dvc.h"
 #include "lt_nvd.h"
+#include "lt_emu.h"
 
 #if defined(__riscv)
 #include "lt_rv.h"
@@ -35,6 +36,8 @@
 #endif
 
 lt_res_t lt_dvemit(lt_dvst_t *d, const lt_dkr_t *k, HMOD **out);
+lt_res_t lt_dveml(lt_dvst_t *d, const lt_dkr_t *k);
+lt_res_t lt_dvemr(lt_lnch_t *l, uint64_t seed);
 lt_res_t lt_dvcem(lt_dvst_t *d, const lt_dkr_t *k, lt_ndm_t **out);
 
 #endif /* LT_DVHOST_H */

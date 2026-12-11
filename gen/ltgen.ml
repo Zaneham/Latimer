@@ -3059,6 +3059,125 @@ let emit_kinds path spec prov pairs =
   Printf.fprintf out "const char *const lt_gcn_ksrc = \"%s\";\n" prov;
   close_out out
 
+(* ---- AMDGCN wait counters ---- *)
+
+type gwctr = { wcn : string; wcsp : span }
+type gwfd  = { wff : string; wfk : string; wfc : string; wfo : string;
+               wfw : string; wfsp : span }
+type gwwt  = { wwn : string; wwc : string; wwb : int list; wws : bool;
+               wwsp : span }
+
+let gwkind path = function
+  | "ret"   -> "LT_GW_RET"
+  | "noret" -> "LT_GW_NORET"
+  | "any"   -> "LT_GW_ANY"
+  | k       -> die path (k ^ " is not a feed kind")
+
+let gword path = function
+  | "in"  -> "0u"
+  | "out" -> "1u"
+  | o     -> die path (o ^ " is not an order, in or out")
+
+let gwwgt path = function
+  | "one"   -> "0u"
+  | "dword" -> "1u"
+  | w       -> die path (w ^ " is not a weight, one or dword")
+
+let gwbits path n ws =
+  let rec go acc = function
+    | "sgpr" :: r       -> (List.rev acc, true, r)
+    | ("in" :: _) as r  -> (List.rev acc, false, r)
+    | x :: r ->
+      (match int_of_string_opt x with
+       | Some b when b >= 0 && b < 16 -> go (b :: acc) r
+       | _ -> die path (n ^ ": " ^ x ^ " is not a bit of a 16-bit count"))
+    | [] -> (List.rev acc, false, [])
+  in
+  let (bs, sg, r) = go [] ws in
+  (match bs with
+   | [ a; b ] | [ a; b; _; _ ] when a <= b -> ()
+   | _ -> die path (n ^ " wants one or two lo hi pairs"));
+  (match bs with
+   | [ _; _; c; d ] when c > d -> die path (n ^ " has a piece the wrong way round")
+   | _ -> ());
+  (bs, sg, r)
+
+let read_gcnwait path =
+  let cs = ref [] and fs = ref [] and ws = ref [] in
+  List.iter (fun w ->
+    match w with
+    | "isa" :: _ | "format" :: _ -> ()
+    | "ctr" :: c :: rest ->
+      if List.exists (fun x -> x.wcn = c) !cs then die path (c ^ " is counted twice");
+      cs := { wcn = c; wcsp = span_of path rest } :: !cs
+    | "feed" :: f :: k :: c :: o :: g :: rest ->
+      ignore (gwkind path k); ignore (gword path o); ignore (gwwgt path g);
+      fs := { wff = f; wfk = k; wfc = c; wfo = o; wfw = g;
+              wfsp = span_of path rest } :: !fs
+    | "wait" :: n :: c :: rest ->
+      let (bs, sg, r) = gwbits path n rest in
+      ws := { wwn = n; wwc = c; wwb = bs; wws = sg; wwsp = span_of path r } :: !ws
+    | w :: _ -> die path ("unexpected directive " ^ w)
+    | [] -> ()) (lines path);
+  if !cs = [] then die path "no ctr lines";
+  if !fs = [] then die path "no feed lines";
+  if !ws = [] then die path "no wait lines";
+  (List.rev !cs, List.rev !fs, List.rev !ws)
+
+let gwcheck path tgts cs fs ws =
+  let ctr c = match List.find_opt (fun x -> x.wcn = c) cs with
+    | Some x -> x
+    | None   -> die path (c ^ " is not a counter") in
+  let covers what c sp =
+    let x = ctr c in
+    List.iteri (fun i _ ->
+      if within tgts i sp && not (within tgts i x.wcsp) then
+        die path (what ^ " uses " ^ c ^ " where it is not counted")) tgts in
+  List.iter (fun f -> covers ("feed " ^ f.wff ^ " " ^ f.wfk) f.wfc f.wfsp) fs;
+  List.iter (fun w -> covers ("wait " ^ w.wwn) w.wwc w.wwsp) ws;
+  List.iteri (fun i _ ->
+    let here = List.filter (fun f -> within tgts i f.wfsp) fs in
+    List.iter (fun f ->
+      List.iter (fun g ->
+        if f != g && f.wff = g.wff && f.wfc = g.wfc
+           && (f.wfk = g.wfk || f.wfk = "any" || g.wfk = "any") then
+          die path ("feed " ^ f.wff ^ " reaches " ^ f.wfc ^ " twice")) here) here) tgts
+
+let emit_gcnwait cpath tgts cs fs ws =
+  let c = open_out_bin cpath in
+  let last = match List.rev tgts with t :: _ -> t.tname | [] -> "" in
+  let lo s = cname (if s.slo = "" then (List.hd tgts).tname else s.slo) in
+  let hi s = cname (if s.shi = "" then last else s.shi) in
+  let ci n =
+    let rec go i = function
+      | [] -> die "spec/gcn/wait.spec" (n ^ " is not a counter")
+      | x :: _ when x.wcn = n -> i
+      | _ :: r -> go (i + 1) r in go 0 cs in
+  output_string c "/* Generated from spec/gcn/wait.spec by gen/ltgen.ml. Do not edit. */\n\n";
+  output_string c "#include \"lt_gcn.h\"\n\n";
+  output_string c "const lt_gctr_t lt_gcn_ctr[] = {\n";
+  List.iter (fun x ->
+    Printf.fprintf c "    { %-10s %-14s %s },\n"
+      ("\"" ^ x.wcn ^ "\",") (lo x.wcsp ^ ",") (hi x.wcsp)) cs;
+  output_string c "};\n\nconst uint32_t lt_gcn_ctrn =\n    (uint32_t)(sizeof lt_gcn_ctr / sizeof lt_gcn_ctr[0]);\n\n";
+  output_string c "const lt_gfeed_t lt_gcn_feed[] = {\n";
+  List.iter (fun f ->
+    Printf.fprintf c "    { %-10s %-12s %2du, %s, %s, %-14s %s },\n"
+      ("\"" ^ f.wff ^ "\",") (gwkind "" f.wfk ^ ",") (ci f.wfc)
+      (gword "" f.wfo) (gwwgt "" f.wfw) (lo f.wfsp ^ ",") (hi f.wfsp)) fs;
+  output_string c "};\n\nconst uint32_t lt_gcn_feedn =\n    (uint32_t)(sizeof lt_gcn_feed / sizeof lt_gcn_feed[0]);\n\n";
+  output_string c "const lt_gwait_t lt_gcn_wait[] = {\n";
+  List.iter (fun w ->
+    let (a, b, d, e) = match w.wwb with
+      | [ a; b ]       -> (a, b, 255, 255)
+      | [ a; b; d; e ] -> (a, b, d, e)
+      | _              -> (0, 0, 255, 255) in
+    Printf.fprintf c "    { %-25s %2du, %2du, %2du, %3du, %3du, %du, %-14s %s },\n"
+      ("\"" ^ w.wwn ^ "\",") (ci w.wwc) a b d e (if w.wws then 1 else 0)
+      (lo w.wwsp ^ ",") (hi w.wwsp)) ws;
+  output_string c "};\n\nconst uint32_t lt_gcn_waitn =\n    (uint32_t)(sizeof lt_gcn_wait / sizeof lt_gcn_wait[0]);\n";
+  close_out c
+
 (* ---- AMDGCN source operand values ---- *)
 
 type onm = { onv : int; ontxt : string; onspan : span }
@@ -3349,6 +3468,88 @@ let check_only specs =
       | false, [] when List.length specs > 1 ->
         die path (i.tmn ^ " is on " ^ arch ^ " alone and not marked only")
       | _ -> ()) ins) specs
+
+(* ---- Tensix results not ready on the next cycle ---- *)
+
+type tlrow = { lk : string; lmn : string; lmod : int; lhi : int; llo : int;
+               lsp : span }
+
+let tlmods path mn ws =
+  let rec go acc = function
+    | ("in" :: _) as r -> (acc, r)
+    | x :: r ->
+      (match int_of_string_opt x with
+       | Some v when v >= 0 && v < 16 -> go (acc lor (1 lsl v)) r
+       | _ -> die path (mn ^ ": " ^ x ^ " is not a modifier from 0 to 15"))
+    | [] -> (acc, [])
+  in
+  match ws with
+  | "mod" :: r -> go 0 r
+  | r -> (0, r)
+
+let tlnum path mn what top x =
+  match int_of_string_opt x with
+  | Some v when v >= 0 && v <= top -> v
+  | _ -> die path (Printf.sprintf "%s: %s is not a %s from 0 to %d" mn x what top)
+
+let read_ttxlate path =
+  let rs = ref [] in
+  List.iter (fun w ->
+    match w with
+    | "isa" :: _ | "format" :: _ -> ()
+    | "late" :: mn :: rest ->
+      let (m, r) = tlmods path mn rest in
+      rs := { lk = "late"; lmn = mn; lmod = m; lhi = 0; llo = 0;
+              lsp = span_of path r } :: !rs
+    | "stall" :: rest ->
+      rs := { lk = "stall"; lmn = ""; lmod = 0; lhi = 0; llo = 0;
+              lsp = span_of path rest } :: !rs
+    | "blind" :: mn :: h :: l :: rest ->
+      let (hi, lo) = (tlnum path mn "bit" 31 h, tlnum path mn "bit" 31 l) in
+      if hi < lo then die path (mn ^ " has its bits the wrong way round");
+      let (m, r) = match rest with
+        | "mod" :: v :: r -> (tlnum path mn "modifier mask" 15 v, r)
+        | r -> (0, r) in
+      rs := { lk = "blind"; lmn = mn; lmod = m; lhi = hi; llo = lo;
+              lsp = span_of path r } :: !rs
+    | w :: _ -> die path ("unexpected directive " ^ w)
+    | [] -> ()) (lines path);
+  if not (List.exists (fun r -> r.lk = "late") !rs) then die path "no late lines";
+  List.rev !rs
+
+let tlcheck path archs tspecs rows =
+  let tg = List.map (fun a -> { tname = a.aname; tnote = "" }) archs in
+  List.iter (fun r ->
+    if r.lk <> "stall" then
+      List.iteri (fun i a ->
+        if within tg i r.lsp then
+          match List.find_opt (fun (n, _, _, _) -> n = a.aname) tspecs with
+          | Some (_, _, _, ins) ->
+            if not (List.exists (fun j -> j.tmn = r.lmn) ins) then
+              die path (r.lmn ^ " is not an instruction on " ^ a.aname)
+          | None -> die path ("no spec for " ^ a.aname)) archs) rows
+
+let emit_ttxlate cpath archs rows =
+  let c = open_out_bin cpath in
+  let last = match List.rev archs with a :: _ -> a.aname | [] -> "" in
+  let lo s = tcname (if s.slo = "" then (List.hd archs).aname else s.slo) in
+  let hi s = tcname (if s.shi = "" then last else s.shi) in
+  let rows k = List.filter (fun r -> r.lk = k) rows in
+  let table ty nm k f =
+    Printf.fprintf c "const %s %s[] = {\n" ty nm;
+    List.iter (fun r -> output_string c (f r)) (rows k);
+    Printf.fprintf c "};\n\nconst uint32_t %sn =\n    (uint32_t)(sizeof %s / sizeof %s[0]);\n\n" nm nm nm in
+  output_string c "/* Generated from spec/ttx/late.spec by gen/ltgen.ml. Do not edit. */\n\n";
+  output_string c "#include \"lt_ttx.h\"\n\n";
+  table "lt_tlate_t" "lt_ttx_late" "late" (fun r ->
+    Printf.sprintf "    { %-14s 0x%04Xu, %-16s %s },\n" ("\"" ^ r.lmn ^ "\",")
+      r.lmod (lo r.lsp ^ ",") (hi r.lsp));
+  table "lt_tspan_t" "lt_ttx_stall" "stall" (fun r ->
+    Printf.sprintf "    { %-16s %s },\n" (lo r.lsp ^ ",") (hi r.lsp));
+  table "lt_tblind_t" "lt_ttx_blind" "blind" (fun r ->
+    Printf.sprintf "    { %-14s %2du, %2du, 0x%Xu, %-16s %s },\n" ("\"" ^ r.lmn ^ "\",")
+      r.lhi r.llo r.lmod (lo r.lsp ^ ",") (hi r.lsp));
+  close_out c
 
 let lay_ttx archs specs =
   let narch = List.length archs + 1 in
@@ -4683,6 +4884,11 @@ let () =
   let tspecs = List.map read_ttx
                  (List.map (fun a -> "spec/ttx/" ^ a.aname ^ ".spec") archs) in
   List.iter (fun (a, pv, _, _) -> note "ttx" a pv) tspecs;
+  let tlrows = read_ttxlate "spec/ttx/late.spec" in
+  tlcheck "spec/ttx/late.spec" archs tspecs tlrows;
+  emit_ttxlate "tables/ttx_late.c" archs tlrows;
+  Printf.printf "ltgen: %d tensix rows on what is not ready next cycle\n"
+    (List.length tlrows);
   let tfids = tlowf "spec/ttx/lower.spec" tspecs in
   emit_tfld "tables/ttx_fld.h" tfids;
   let nt = emit_ttx "tables/ttx_tab.c" archs tspecs tfids in
@@ -4796,6 +5002,12 @@ let () =
   note "gcn" "opnd" oprov;
   Printf.printf "ltgen: %d gcn operand names from %s
 " (List.length onms) oprov;
+
+  let (wcs, wfs, wws) = read_gcnwait "spec/gcn/wait.spec" in
+  gwcheck "spec/gcn/wait.spec" tgts wcs wfs wws;
+  emit_gcnwait "tables/gcn_wait.c" tgts wcs wfs wws;
+  Printf.printf "ltgen: %d gcn counters, %d feeds, %d waits\n"
+    (List.length wcs) (List.length wfs) (List.length wws);
 
   let (kprov, kpairs) = read_kinds "spec/gcn/kinds.spec" in
   emit_kinds "tables/gcn_kind.c" "spec/gcn/kinds.spec" kprov kpairs;
