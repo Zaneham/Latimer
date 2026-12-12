@@ -116,7 +116,9 @@ export class LatimerWorkerClient {
    * @returns `InitPayload` containing version, `LT_OPT`, and `why` catalogues.
    */
   public async init(): Promise<Result<InitPayload>> {
-    return this.request({ kind: 'init', requestId: this.allocId(), wasmUrl: this.wasmUrl }, 'init');
+    const wasmUrl =
+      typeof location === 'undefined' ? this.wasmUrl : new URL(this.wasmUrl, location.href).href;
+    return this.request({ kind: 'init', requestId: this.allocId(), wasmUrl }, 'init');
   }
 
   /**

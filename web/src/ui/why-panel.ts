@@ -147,7 +147,7 @@ export function renderWhyPanel(params: WhyPanelRenderParams): void {
 /**
  * Render the searchable Refusal & Environment Catalogue modal (`#catalogue-table-wrap`).
  *
- * Mirrors `./ltrun --env` and `spec/why/codes.spec` in the browser.
+ * Mirrors `latimer env` and `spec/why/codes.spec` in the browser.
  *
  * @param doc Owning `Document`.
  * @param containerEl `#catalogue-table-wrap` container.

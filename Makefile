@@ -588,9 +588,11 @@ web-ts:
 	@printf '{\n  "type": "module"\n}\n' > web/dist/package.json
 endif
 
+LTVER := $(shell awk '$$2 == "LT_VERSION" { gsub(/"/, "", $$3); print $$3 }' include/lt.h)
+
 web: wasm web-samples web-ts
 	@mkdir -p web/dist/styles web/dist/assets
-	cp web/index.html web/dist/index.html
+	sed 's/@LT_VERSION@/$(LTVER)/' web/index.html > web/dist/index.html
 	cp web/styles/*.css web/dist/styles/
 	cp assets/latimer-logo.png web/dist/assets/latimer-logo.png
 

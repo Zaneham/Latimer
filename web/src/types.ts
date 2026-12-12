@@ -26,7 +26,7 @@ export type ThemeMode = 'auto' | 'dark' | 'light' | 'high-contrast';
 /** SSA value display formats in the lane debugger table. */
 export type SlotFormat = 'hex' | 'u32' | 'i32' | 'u64' | 'f32' | 'f64';
 
-/** Scratch memory seed modes matching `ltrun` and `ltrun --check`. */
+/** Scratch memory seed modes matching `latimer run` and `latimer doctor`. */
 export type SeedMode = 'ltrun' | 'doctor' | 'zero';
 
 /** Primary responsive mobile/narrow-viewport pane tab identifiers. */
@@ -491,7 +491,7 @@ export interface ScratchDiffRow {
 export interface ExecutionReport {
   /** `lt_res_t` return code (`0` on clean completion or debugger pause). */
   readonly rc: number;
-  /** 16-hex-character 64-bit FNV-1a digest over `SCR[0..1MiB)` matching `./ltrun`. */
+  /** 16-hex-character 64-bit FNV-1a digest over `SCR[0..1MiB)` matching `latimer run`. */
   readonly digest: string;
   /** Total scalar/wave instruction steps executed across lanes. */
   readonly ran: number;
