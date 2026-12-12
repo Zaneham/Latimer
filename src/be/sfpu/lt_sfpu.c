@@ -17,6 +17,11 @@
  * an SFPSTOCHRND conversion mode, only on Blackhole, and the same
  * document records it rounding away from zero for some inputs.
  *
+ * This one exists because Tenstorrent were kind enough to send me a
+ * Blackhole. Quite a lot of it comes from bits I've dabbled with in other
+ * compilers, extended slightly to live within eight registers. It grows
+ * whenever I get curious about the card again.
+ *
  * (c) 2026 Zane Hambly.
  */
 

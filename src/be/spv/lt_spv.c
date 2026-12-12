@@ -7,6 +7,11 @@
  * SPIR-V was given for the shapes that nest. The driver's compiler does
  * the rest.
  *
+ * Quite a lot of this comes from bits I've dabbled with in other compilers,
+ * extended slightly. It's the lazy way onto a card, since the driver does
+ * the real compiling, and it has run on my 4060 Ti and the little Radeon
+ * in my Ryzen. More will get added on as the mood takes me.
+ *
  * (c) 2026 Zane Hambly.
  */
 

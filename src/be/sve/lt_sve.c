@@ -5,6 +5,10 @@
  * x0 and x1 and writes the answer back. Scalar for now; the directory
  * names where this host lives, not what it uses yet.
  *
+ * Quite a lot of this comes from bits I've dabbled with in other compilers,
+ * extended slightly so it runs on cfarm's aarch64 machines. It's still
+ * scalar, and SVE proper will come when I feel interested.
+ *
  * (c) 2026 Zane Hambly.
  */
 

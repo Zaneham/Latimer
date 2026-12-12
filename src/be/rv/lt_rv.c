@@ -11,6 +11,11 @@
  * A extension's own, which means a misaligned atomic address faults here
  * where it would not on x86.
  *
+ * Most of this is Booth's RV64 encoder wearing a new hat, plus bits I've
+ * dabbled with elsewhere, extended slightly to walk Lingua. It runs on
+ * cfarm and that's about as far as I've pushed it, so the extensions it
+ * goes without are waiting on a rainy weekend.
+ *
  * (c) 2026 Zane Hambly.
  */
 

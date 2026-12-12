@@ -42,6 +42,9 @@
  * under the emulator. z/OS standard linkage, and the save area layout with
  * the argument for it is in asm/z/mac/LTZENTR.MAC.
  *
+ * This one is a bit of fun. I could do it and I like writing HLASM, and
+ * it has run under z390 and briefly on a real mainframe. Yeah, why not ay?
+ *
  * (c) 2026 Zane Hambly.
  */
 
