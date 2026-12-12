@@ -5,6 +5,8 @@
 
 Latimer is a dynamic binary translator that allows a user to run already compiled programs on multiple different GPUs as well as CPUs. 
 
+A latimer was a medieval interpreter, from *latiner*, someone who knew Latin and could speak to foreigners on your behalf. Which I think fits rather well for a binary translator of all things.
+
 ## What it does
 
 Latimer does two super duper important things.
@@ -68,11 +70,6 @@ If you have a card, `make check` works out what's in the machine and runs a kern
 - [spec/SOURCES.md](spec/SOURCES.md), every document the specs cite
 - [src/as/amd](src/as/amd/README.md) and [src/as/sass](src/as/sass/README.md), the assemblers
 
-## Etymology
-
-A latimer was a medieval interpreter, from *latiner*, someone who knew Latin and could speak to foreigners on your behalf. Which I think fits rather well for a binary translator of all things.
-
-The logo itself contains poems in two old languages. Isidore of Seville asked *ubi sunt reges?* Where are the kings? Centuries later an unknown Anglo-Saxon poet, writing about a man who had buried his lord and outlived everyone he loved, asked that same question again: *hwær cwom mearg? hwær cwom mago?* Where is the horse? Where is the young man? When you're trying to convey emotions as profound as grief you can't just copy Isidore or someone else. Kings and emperors meant little to him, so he grieved in horses and friends and empty benches, and it still reaches us a thousand years on.
 
 ## Acknowledgements 
 
