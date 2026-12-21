@@ -479,6 +479,192 @@ static int rocm(void)
 /* ---- Putting the shim where the loader will find it ---- */
 
 #ifdef _WIN32
+static const char *const SET[] = {
+    LN_SHIM, "cudart64_12.dll", "cublas64_12.dll", "hsa-runtime64.dll"
+};
+
+#define LN_NSET ((uint32_t)(sizeof SET / sizeof SET[0]))
+
+static uint32_t NOVER, NLINK;
+static int      TREE;
+
+static int tset(const char *nm)
+{
+    char p[LN_PATH];
+
+    for (uint32_t i = 0; i < LN_NSET; i++) {
+        if (_stricmp(nm, SET[i]) != 0) continue;
+        if (join(p, sizeof p, ROOT, SET[i]) != 0) return -1;
+        return mtime(p) >= 0 ? (int)i : -1;
+    }
+    return -1;
+}
+
+static int tpath(char *out, const char *base, const char *rel, const char *nm)
+{
+    char mid[LN_PATH];
+
+    if (rel[0] == '\0') copy(mid, sizeof mid, base);
+    else if (join(mid, sizeof mid, base, rel) != 0) return -1;
+    if (nm == NULL) { copy(out, LN_PATH, mid); return 0; }
+    return join(out, LN_PATH, mid, nm);
+}
+
+static int tput(const char *rel, const char *nm, int i)
+{
+    char src[LN_PATH], dst[LN_PATH];
+
+    if (join(src, sizeof src, ROOT, SET[i]) != 0) return -1;
+    if (tpath(dst, STAGE, rel, nm) != 0) return -1;
+    if (CopyFileA(src, dst, FALSE) == 0) return -1;
+    if (!QUIET) fprintf(stderr, "latimer: Latimer's %s stands in at %s%s%s\n",
+                        SET[i], rel, rel[0] != '\0' ? LN_SEP : "", nm);
+    return 0;
+}
+
+static int tfile(const char *rel, const char *nm, int act, int *hit)
+{
+    char src[LN_PATH], dst[LN_PATH];
+    int  i = tset(nm);
+
+    if (i >= 0) *hit = 1;
+    if (act == 0) { if (i >= 0) NOVER++; return 0; }
+    if (i >= 0) return tput(rel, nm, i);
+    if (tpath(src, PDIR, rel, nm) != 0 || tpath(dst, STAGE, rel, nm) != 0)
+        return -1;
+    if (CreateHardLinkA(dst, src, NULL) == 0 && CopyFileA(src, dst, FALSE) == 0)
+        return -1;
+    NLINK++;
+    return 0;
+}
+
+static int tfill(const char *rel, int hit)
+{
+    char dst[LN_PATH];
+
+    if (!hit && rel[0] != '\0') return 0;
+    if (tpath(dst, STAGE, rel, SET[0]) != 0) return -1;
+    if (mtime(dst) >= 0) return 0;
+    return tput(rel, SET[0], 0);
+}
+
+static int tdir(const char *rel, int act)
+{
+    WIN32_FIND_DATAA fd;
+    HANDLE           h;
+    char             p[LN_PATH], sub[LN_PATH];
+    int              hit = 0, bad = 0;
+    uint32_t         g;
+
+    if (act != 0 && rel[0] != '\0') {
+        if (tpath(p, STAGE, rel, NULL) != 0) return -1;
+        if (CreateDirectoryA(p, NULL) == 0 && !isdir(p)) return -1;
+    }
+    if (tpath(p, PDIR, rel, "*") != 0) return -1;
+    h = FindFirstFileA(p, &fd);
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    for (g = 0; g < LN_ENTS && bad == 0; g++) {
+        DWORD at = fd.dwFileAttributes;
+
+        if (strcmp(fd.cFileName, ".") != 0 && strcmp(fd.cFileName, "..") != 0) {
+            if ((at & FILE_ATTRIBUTE_DIRECTORY) == 0u)
+                bad = tfile(rel, fd.cFileName, act, &hit);
+            else if ((at & FILE_ATTRIBUTE_REPARSE_POINT) == 0u) {
+                if (rel[0] == '\0') copy(sub, sizeof sub, fd.cFileName);
+                else bad = join(sub, sizeof sub, rel, fd.cFileName);
+                if (bad == 0) push(sub);
+            }
+        }
+        if (FindNextFileA(h, &fd) == 0) break;
+    }
+    (void)FindClose(h);
+    if (g >= LN_ENTS) QOVR = 1u;
+    if (bad != 0) return -1;
+    return act != 0 ? tfill(rel, hit) : 0;
+}
+
+static int twalk(int act)
+{
+    QN = 0u; QH = 0u; QOVR = 0u;
+    push("");
+    for (uint32_t g = 0; g < LN_DIRS && QH < QN; g++) {
+        char rel[LN_PATH];
+
+        copy(rel, sizeof rel, QUE[QH]);
+        QH++;
+        if (tdir(rel, act) != 0) return -1;
+    }
+    return QOVR != 0u ? -2 : 0;
+}
+
+static int same(const char *a, const char *b)
+{
+    char fa[LN_PATH], fb[LN_PATH];
+
+    if (GetFullPathNameA(a, (DWORD)sizeof fa, fa, NULL) == 0u) return 0;
+    if (GetFullPathNameA(b, (DWORD)sizeof fb, fb, NULL) == 0u) return 0;
+    return _stricmp(fa, fb) == 0;
+}
+
+static int tree(void)
+{
+    int r;
+
+    if (same(PDIR, ROOT)) return 0;
+    NOVER = 0u; NLINK = 0u;
+    r = twalk(0);
+    if (r == -2) {
+        fprintf(stderr, "latimer: %s holds more than the launcher stages, "
+                "%u folders or %u files in one of them\n", PDIR, LN_DIRS,
+                LN_ENTS);
+        return -1;
+    }
+    if (r != 0 || NOVER == 0u) return r;
+    if (twalk(1) != 0) {
+        fprintf(stderr, "latimer: could not stage %s, error %lu\n", PDIR,
+                (unsigned long)GetLastError());
+        TREE = 1;
+        return -1;
+    }
+    TREE = 1;
+    if (!QUIET) fprintf(stderr, "latimer: staged %s, %u files linked beside "
+                        "Latimer's\n", PDIR, NLINK);
+    return 0;
+}
+
+static void trm(void)
+{
+    uint32_t left = 0u;
+
+    if (strstr(STAGE, "latimer-") == NULL) return;
+    QN = 0u; QH = 0u; QOVR = 0u;
+    push(STAGE);
+    for (uint32_t g = 0; g < LN_DIRS && QH < QN; g++) {
+        WIN32_FIND_DATAA fd;
+        HANDLE           h;
+        char             dir[LN_PATH], p[LN_PATH];
+
+        copy(dir, sizeof dir, QUE[QH]);
+        QH++;
+        if (join(p, sizeof p, dir, "*") != 0) continue;
+        h = FindFirstFileA(p, &fd);
+        if (h == INVALID_HANDLE_VALUE) continue;
+        for (uint32_t k = 0; k < LN_ENTS; k++) {
+            if (strcmp(fd.cFileName, ".") != 0 && strcmp(fd.cFileName, "..") != 0
+                && join(p, sizeof p, dir, fd.cFileName) == 0) {
+                if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0u) push(p);
+                else if (DeleteFileA(p) == 0) left++;
+            }
+            if (FindNextFileA(h, &fd) == 0) break;
+        }
+        (void)FindClose(h);
+    }
+    for (uint32_t i = QN; i > 0u; i--) (void)RemoveDirectoryA(QUE[i - 1u]);
+    if (left != 0u)
+        fprintf(stderr, "latimer: %u staged files would not delete, they are "
+                "still under %s\n", left, STAGE);
+}
+
 static int stage(void)
 {
     char   tmp[LN_PATH];
@@ -507,6 +693,8 @@ static int stage(void)
     if (join(PLANT, sizeof PLANT, STAGE, LN_SHIM) != 0) return -1;
     if (join(RUNAS, sizeof RUNAS, STAGE, baseof(PROG)) != 0) return -1;
     if (join(ATT, sizeof ATT, STAGE, "latimer-att.txt") != 0) return -1;
+    if (tree() != 0) return -1;
+    if (TREE) return 0;
     if (CopyFileA(SHIM, PLANT, FALSE) == 0) return -1;
     return CopyFileA(PROG, RUNAS, FALSE) != 0 ? 0 : -1;
 }
@@ -514,6 +702,7 @@ static int stage(void)
 static void unstage(void)
 {
     if (KEEP) return;
+    if (TREE) { trm(); return; }
     if (PLANT[0] != '\0') (void)remove(PLANT);
     if (ATT[0]   != '\0') (void)remove(ATT);
     if (INPLACE) return;
