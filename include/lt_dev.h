@@ -32,6 +32,9 @@
 #define LT_CU_VER     12080
 #define LT_CU_WAVE    32
 #define LT_CU_SM      89u
+#define LT_CU_SHBLK   49152
+#define LT_CU_SHOPT   101376
+#define LT_FA_N       10
 
 /* ---- Driver types ---- */
 
@@ -208,5 +211,6 @@ CUresult cuMemsetD16Async(CUdeviceptr d, unsigned short v, size_t n, void *s);
 CUresult cuMemsetD32Async(CUdeviceptr d, unsigned v, size_t n, void *s);
 CUresult cuGetErrorName(CUresult res, const char **str);
 CUresult cuFuncGetAttribute(int *out, int attr, void *fn);
+CUresult cuFuncSetAttribute(void *fn, int attr, int val);
 
 #endif /* LT_DEV_H */

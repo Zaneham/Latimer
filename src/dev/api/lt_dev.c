@@ -75,6 +75,8 @@ typedef struct {
     uint32_t   fn;
     uint32_t   psz;
     uint32_t   nins;
+    int32_t    fat[LT_FA_N];
+    uint16_t   fhv;
     uint8_t    used;
     uint8_t    card;
 } lt_dkrn_t;
@@ -1109,6 +1111,79 @@ static CUresult toa(lt_dkrn_t *k, const char *nm)
     return CUDA_SUCCESS;
 }
 
+/* ---- What a function says about itself ---- */
+
+#define FA_MTHR 0
+#define FA_SMEM 1
+#define FA_CMEM 2
+#define FA_LMEM 3
+#define FA_REGS 4
+#define FA_PTX  5
+#define FA_BIN  6
+#define FA_CCA  7
+#define FA_DYN  8
+#define FA_CARV 9
+
+static void fput(lt_dkrn_t *k, int at, uint32_t v)
+{
+    assert(k != NULL);
+    assert(at >= 0 && at < LT_FA_N);
+
+    k->fat[at] = (v > (uint32_t)INT32_MAX) ? INT32_MAX : (int32_t)v;
+    k->fhv    |= (uint16_t)(1u << at);
+}
+
+static void fdyn(lt_dkrn_t *k, uint32_t smem)
+{
+    assert(k != NULL);
+    assert(LT_CU_SHBLK <= LT_CU_SHOPT);
+
+    /* per probe obj/crt/func.jrnl */
+    fput(k, FA_SMEM, smem);
+    fput(k, FA_DYN, smem < (uint32_t)LT_CU_SHBLK
+                    ? (uint32_t)LT_CU_SHBLK - smem : 0u);
+    fput(k, FA_CCA, 0u);
+    k->fat[FA_CARV] = -1;
+    k->fhv         |= (uint16_t)(1u << FA_CARV);
+}
+
+static void fsass(lt_dkrn_t *k, const char *nm)
+{
+    lt_skat_t ka;
+    uint32_t  mt = (uint32_t)LT_MAX_DBLK;
+
+    assert(k != NULL);
+    assert(nm != NULL);
+
+    if (lt_skat(&ka, &IMG, nm) != LT_OK) return;
+    if ((ka.have & LT_KA_MTHR) != 0u && ka.mthr < mt) mt = ka.mthr;
+    fput(k, FA_MTHR, mt);
+    fput(k, FA_CMEM, ka.cmem);
+    fput(k, FA_BIN, ka.bin);
+    if ((ka.have & LT_KA_LMEM) != 0u) fput(k, FA_LMEM, ka.lmem);
+    if ((ka.have & LT_KA_REGS) != 0u) fput(k, FA_REGS, ka.regs);
+    if ((ka.have & LT_KA_PTX) != 0u)  fput(k, FA_PTX, ka.ptx);
+    fdyn(k, ka.smem);
+}
+
+static void fptx(lt_dkrn_t *k, const lt_dmod_t *m)
+{
+    const char *t;
+    uint32_t    sm = 0u;
+
+    assert(k != NULL && m != NULL);
+    assert(m->mod != NULL);
+
+    t = m->mod->target;
+    if (strncmp(t, "sm_", 3u) == 0)
+        for (uint32_t i = 3u; i < 6u && t[i] >= '0' && t[i] <= '9'; i++)
+            sm = sm * 10u + (uint32_t)(t[i] - '0');
+    fput(k, FA_MTHR, (uint32_t)LT_MAX_DBLK);
+    fput(k, FA_BIN, LT_CU_SM);
+    if (sm != 0u) fput(k, FA_PTX, sm);
+    fdyn(k, blk->smem);
+}
+
 CUresult
 cuModuleGetFunction(void **fn, void *mod, const char *name)
 {
@@ -1137,6 +1212,8 @@ cuModuleGetFunction(void **fn, void *mod, const char *name)
     memset(&k->pr, 0, sizeof k->pr);
     k->psz = 0u;
     if (xblk(k, m, i) != LT_OK) return CUDA_ERROR_INVALID_IMAGE;
+    k->fhv  = 0u;
+    if (m->sass != 0u) fsass(k, name); else fptx(k, m);
     k->card = 0u;
     if (CARD) {
         CUresult r;
@@ -2111,7 +2188,35 @@ cuFuncGetAttribute(int *out, int attr, void *fn)
     if (out == NULL || k == NULL)   return CUDA_ERROR_INVALID_VALUE;
     if (k->used == 0u)              return CUDA_ERROR_INVALID_HANDLE;
 
-    if (attr != 0) return lt_erej(LT_I_cuFuncGetAttribute);
-    *out = LT_MAX_DBLK;
+    if (attr < 0 || attr >= LT_FA_N) return lt_erej(LT_I_cuFuncGetAttribute);
+    if (((k->fhv >> attr) & 1u) == 0u) {
+        lt_wput(LT_W_NOKDESC, LT_EHOLE, "attr", 0u, (uint32_t)attr, k->fn);
+        return lt_erej(LT_I_cuFuncGetAttribute);
+    }
+    *out = k->fat[attr];
+    return CUDA_SUCCESS;
+}
+
+CUresult
+cuFuncSetAttribute(void *fn, int attr, int val)
+{
+    lt_dkrn_t *k = (lt_dkrn_t *)fn;
+    int        top;
+
+    lt_erec(LT_I_cuFuncSetAttribute);
+
+    if (!ready)        return CUDA_ERROR_NOT_INITIALIZED;
+    if (k == NULL)     return CUDA_ERROR_INVALID_VALUE;
+    if (k->used == 0u) return CUDA_ERROR_INVALID_HANDLE;
+
+    /* per probe obj/crt/func.jrnl */
+    if (attr >= 11 && attr <= 15) return lt_erej(LT_I_cuFuncSetAttribute);
+    if (attr != FA_DYN && attr != FA_CARV) return CUDA_ERROR_INVALID_VALUE;
+    if (((k->fhv >> FA_SMEM) & 1u) == 0u)
+        return lt_erej(LT_I_cuFuncSetAttribute);
+    top = (attr == FA_CARV) ? 100 : LT_CU_SHOPT - k->fat[FA_SMEM];
+    if (val < ((attr == FA_CARV) ? -1 : 0) || val > top)
+        return CUDA_ERROR_INVALID_VALUE;
+    k->fat[attr] = val;
     return CUDA_SUCCESS;
 }

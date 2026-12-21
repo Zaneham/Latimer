@@ -312,3 +312,38 @@ static void cub15(void)
 }
 TH_REG("cub", 15, "a name longer than a name buffer is still matched whole",
        cub15)
+
+static void cub16(void)
+{
+    uint32_t  n = slurp("tests/kernels/tri_vadd.cubin", HS, (uint32_t)sizeof HS);
+    lt_skat_t ka;
+
+    if (n == 0u) SKIP("no tri_vadd.cubin here");
+    CHEQI(lt_load(&M, HS, n), LT_OK);
+    CHEQI(lt_skat(&ka, &M, "vector_add"), LT_OK);
+    CHEQI(ka.have, LT_KA_LMEM | LT_KA_REGS | LT_KA_PTX);
+    CHEQI(ka.regs, 12u);
+    CHEQI(ka.ptx, 89u);
+    CHEQI(ka.bin, 89u);
+    CHEQI(ka.smem, 0u);
+    CHEQI(ka.cmem, 0u);
+    CHEQI(ka.lmem, 0u);
+
+    HS[0x485] = 0x4Bu;
+    CHEQI(lt_load(&M, HS, n), LT_OK);
+    CHEQI(lt_skat(&ka, &M, "vector_add"), LT_OK);
+    CHEQI(ka.ptx, 75u);
+    CHEQI(ka.bin, 89u);
+
+    HS[8] = 7u; HS[48] = 0x59u; HS[49] = 0x05u; HS[50] = 0x50u; HS[51] = 0u;
+    CHEQI(lt_load(&M, HS, n), LT_OK);
+    CHEQI(lt_skat(&ka, &M, "vector_add"), LT_OK);
+    CHEQI(ka.ptx, 80u);
+    CHEQI(ka.bin, 89u);
+
+    lt_wclr();
+    CHEQI(lt_skat(&ka, &M, "no_such"), LT_EBAD);
+    CHEQI(lt_wat(0u)->code, LT_W_NOKERN);
+    PASS();
+}
+TH_REG("cub", 16, "a kernel's registers and both its versions are read where the driver reads them", cub16)

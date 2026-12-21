@@ -62,6 +62,7 @@
     X(cuEventRecordWithFlags) \
     X(cuEventSynchronize) \
     X(cuFuncGetAttribute) \
+    X(cuFuncSetAttribute) \
     X(cuGetErrorName) \
     X(cuGetErrorString) \
     X(cuGetProcAddress) \
@@ -269,7 +270,6 @@
     X(cuFuncGetParamInfo) \
     X(cuFuncIsLoaded) \
     X(cuFuncLoad) \
-    X(cuFuncSetAttribute) \
     X(cuFuncSetBlockShape) \
     X(cuFuncSetCacheConfig) \
     X(cuFuncSetSharedMemConfig) \
@@ -1029,6 +1029,8 @@
     X(cudaEventSynchronize) \
     X(cudaFree) \
     X(cudaFreeHost) \
+    X(cudaFuncGetAttributes) \
+    X(cudaFuncSetAttribute) \
     X(cudaGetDevice) \
     X(cudaGetDeviceCount) \
     X(cudaGetDeviceProperties_v2) \
@@ -1149,10 +1151,8 @@
     X(cudaFreeAsync) \
     X(cudaFreeAsync_ptsz) \
     X(cudaFreeMipmappedArray) \
-    X(cudaFuncGetAttributes) \
     X(cudaFuncGetName) \
     X(cudaFuncGetParamInfo) \
-    X(cudaFuncSetAttribute) \
     X(cudaFuncSetCacheConfig) \
     X(cudaFuncSetSharedMemConfig) \
     X(cudaGLGetDevices) \

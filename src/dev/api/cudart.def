@@ -17,6 +17,8 @@ cudaEventRecord
 cudaEventSynchronize
 cudaFree
 cudaFreeHost
+cudaFuncGetAttributes
+cudaFuncSetAttribute
 cudaGetDevice
 cudaGetDeviceCount
 cudaGetDeviceProperties_v2
@@ -135,10 +137,8 @@ cudaFreeArray
 cudaFreeAsync
 cudaFreeAsync_ptsz
 cudaFreeMipmappedArray
-cudaFuncGetAttributes
 cudaFuncGetName
 cudaFuncGetParamInfo
-cudaFuncSetAttribute
 cudaFuncSetCacheConfig
 cudaFuncSetSharedMemConfig
 cudaGLGetDevices

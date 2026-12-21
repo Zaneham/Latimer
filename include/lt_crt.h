@@ -99,6 +99,8 @@ typedef struct { unsigned int x, y, z; } dim3;
 #define LT_CP_SHMOPT  696u
 #define LT_CP_SHMRSV  712u
 
+#define LT_FA_SIZE     76u
+
 /* ---- Capture status ---- */
 
 #define cudaStreamCaptureStatusNone  0
@@ -127,6 +129,8 @@ cudaError_t cudaLaunchKernel(const void *fn, dim3 g, dim3 b, void **args,
 
 cudaError_t cudaOccupancyMaxActiveBlocksPerMultiprocessorWithFlags(
                 int *out, const void *fn, int bsz, size_t sh, unsigned flags);
+cudaError_t cudaFuncGetAttributes(void *attr, const void *fn);
+cudaError_t cudaFuncSetAttribute(const void *fn, int attr, int val);
 
 /* ---- Memory ---- */
 
