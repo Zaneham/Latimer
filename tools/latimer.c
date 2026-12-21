@@ -525,9 +525,11 @@ static int tput(const char *rel, const char *nm, int i)
 static int tfile(const char *rel, const char *nm, int act, int *hit)
 {
     char src[LN_PATH], dst[LN_PATH];
-    int  i = tset(nm);
+    int    i = tset(nm);
+    size_t k = strlen(nm);
 
     if (i >= 0) *hit = 1;
+    if (k > 4u && _stricmp(nm + k - 4u, ".exe") == 0) *hit = 1;
     if (act == 0) { if (i >= 0) NOVER++; return 0; }
     if (i >= 0) return tput(rel, nm, i);
     if (tpath(src, PDIR, rel, nm) != 0 || tpath(dst, STAGE, rel, nm) != 0)

@@ -251,6 +251,27 @@ cuDeviceGetName(char *name, int len, CUdevice dev)
     return CUDA_SUCCESS;
 }
 
+CUresult
+cuDeviceGetPCIBusId(char *buf, int len, CUdevice dev)
+{
+    static const char id[] = "0000:00:00.0";
+
+    lt_erec(LT_I_cuDeviceGetPCIBusId);
+
+    assert(sizeof id == 13u);
+    assert(LT_FA_N > 0);
+
+    if (!ready)                  return CUDA_ERROR_NOT_INITIALIZED;
+    if (buf == NULL || len < 0)  return CUDA_ERROR_INVALID_VALUE;
+    if (dev != 0)                return CUDA_ERROR_INVALID_DEVICE;
+    if ((size_t)len < sizeof id) {
+        memcpy(buf, id, (size_t)len);
+        return CUDA_ERROR_INVALID_VALUE;
+    }
+    memcpy(buf, id, sizeof id);
+    return CUDA_SUCCESS;
+}
+
 static CUresult uuid(CUuuid *out, CUdevice dev)
 {
     static const char id[16] = { 'L','a','t','i','m','e','r','-',

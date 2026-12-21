@@ -73,6 +73,7 @@ typedef struct {
 #define CUDA_ERROR_INVALID_VALUE        1
 #define CUDA_ERROR_OUT_OF_MEMORY        2
 #define CUDA_ERROR_NOT_INITIALIZED      3
+#define CUDA_ERROR_INVALID_DEVICE     101
 #define CUDA_ERROR_INVALID_IMAGE      200
 #define CUDA_ERROR_INVALID_CONTEXT    201
 #define CUDA_ERROR_INVALID_HANDLE     400
@@ -101,6 +102,7 @@ const char *lt_hnam(void);
 CUresult cuInit(unsigned flags);
 CUresult cuDeviceGet(CUdevice *out, int ordinal);
 CUresult cuDeviceGetName(char *name, int len, CUdevice dev);
+CUresult cuDeviceGetPCIBusId(char *buf, int len, CUdevice dev);
 CUresult cuDeviceGetAttribute(int *out, int attr, CUdevice dev);
 CUresult cuDeviceGetUuid(CUuuid *out, CUdevice dev);
 CUresult cuDeviceGetUuid_v2(CUuuid *out, CUdevice dev);

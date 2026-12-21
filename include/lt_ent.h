@@ -46,6 +46,7 @@
     X(cuDeviceGetAttribute) \
     X(cuDeviceGetCount) \
     X(cuDeviceGetName) \
+    X(cuDeviceGetPCIBusId) \
     X(cuDeviceGetUuid) \
     X(cuDeviceGetUuid_v2) \
     X(cuDevicePrimaryCtxGetState) \
@@ -243,7 +244,6 @@
     X(cuDeviceGetMemPool) \
     X(cuDeviceGetP2PAtomicCapabilities) \
     X(cuDeviceGetP2PAttribute) \
-    X(cuDeviceGetPCIBusId) \
     X(cuDeviceGetProperties) \
     X(cuDeviceGetTexture1DLinearMaxWidth) \
     X(cuDeviceGraphMemTrim) \
