@@ -631,13 +631,26 @@ static const char *const MNMX[4] = { "min", "max", "min.ftz", "max.ftz" };
 
 static const char *const IMNMX[4] = { "u.min", "u.max", "s.min", "s.max" };
 
+static const char *bramod(const lt_sinst_t *i)
+{
+    int any;
+
+    assert(i != NULL);
+    assert(i->mnem != NULL);
+
+    any = i->f[LT_SN_PS] == S_PT && i->f[LT_SN_PN] == 0u;
+    if (i->f[LT_SN_BU] == 0u) return any ? "any" : "cond";
+    if (!any || i->f[LT_SN_PRED] != S_PT || i->f[LT_SN_PNOT] != 0u)
+        return "split";
+    return "whole";
+}
+
 static const char *smod(const lt_sinst_t *i, char *o, uint32_t n)
 {
     assert(i != NULL);
     assert(i->mnem != NULL);
 
-    if (strcmp(i->mnem, "bra") == 0)
-        return (i->f[LT_SN_PS] == S_PT && i->f[LT_SN_PN] == 0u) ? "any" : "cond";
+    if (strcmp(i->mnem, "bra") == 0) return bramod(i);
     if (strcmp(i->mnem, "isetp") == 0 || strcmp(i->mnem, "uisetp") == 0) {
         char c[LT_MAX_SNAME];
 
@@ -831,7 +844,7 @@ static const struct { const char *mn; uint8_t f[12]; uint8_t n; } XTRA[61] = {
     { "shf",   { LT_SN_RIGHT, LT_SN_WRAP, LT_SN_HI }, 3u },
     { "fmnmx", { LT_SN_PN, LT_SN_FTZ }, 2u },
     { "imnmx", { LT_SN_PN }, 1u },
-    { "bra",   { LT_SN_PN    }, 1u },
+    { "bra",   { LT_SN_PN, LT_SN_BU }, 2u },
     { "sel",   { LT_SN_PN    }, 1u },
     { "fsel",  { LT_SN_PN    }, 1u },
     { "plop3", { LT_SN_PD, LT_SN_PD1, LT_SN_PS, LT_SN_PN, LT_SN_PS1,
