@@ -1230,6 +1230,85 @@ static int32_t prm1(lt_slw_t *s, int32_t a, int32_t b, uint32_t sel,
     return emit(s, LT_IR_BPERM, LT_IT_B32, x, 4u, 0, at);
 }
 
+static int32_t prmv(lt_slw_t *s, int32_t a, int32_t b, int32_t sel,
+                    uint32_t at)
+{
+    int32_t x[4];
+
+    assert(s != NULL);
+    assert(s->b != NULL);
+
+    x[0] = lt_bval(s->b);
+    x[1] = a;
+    x[2] = b;
+    x[3] = sel;
+    return emit(s, LT_IR_BPERM, LT_IT_B32, x, 4u, 0, at);
+}
+
+static int32_t prnib(lt_slw_t *s, int32_t c, uint32_t at)
+{
+    int32_t x;
+
+    assert(s != NULL);
+    assert(s->b != NULL);
+
+    x = bin(s, LT_IR_BAND, LT_IT_U32, c, konst(s, 0xFFFF, LT_IT_U32, at), at);
+    x = bin(s, LT_IR_BOR, LT_IT_U32, x,
+            bin(s, LT_IR_BSHL, LT_IT_U32, x, konst(s, 8, LT_IT_U32, at), at),
+            at);
+    x = bin(s, LT_IR_BAND, LT_IT_U32, x, konst(s, 0x00FF00FF, LT_IT_U32, at),
+            at);
+    x = bin(s, LT_IR_BOR, LT_IT_U32, x,
+            bin(s, LT_IR_BSHL, LT_IT_U32, x, konst(s, 4, LT_IT_U32, at), at),
+            at);
+    return bin(s, LT_IR_BAND, LT_IT_U32, x,
+               konst(s, 0x0F0F0F0F, LT_IT_U32, at), at);
+}
+
+static int32_t prmix(lt_slw_t *s, int32_t x, int32_t m, uint32_t at)
+{
+    int32_t z = konst(s, 0x0C0C0C0C, LT_IT_U32, at);
+    int32_t n;
+
+    assert(s != NULL);
+    assert(s->b != NULL);
+
+    n = bin(s, LT_IR_BXOR, LT_IT_U32, m,
+            konst(s, (int64_t)0xFFFFFFFFu, LT_IT_U32, at), at);
+    return bin(s, LT_IR_BOR, LT_IT_U32,
+               bin(s, LT_IR_BAND, LT_IT_U32, x, n, at),
+               bin(s, LT_IR_BAND, LT_IT_U32, z, m, at), at);
+}
+
+static lt_res_t prmtr(lt_slw_t *s, const lt_sinst_t *i, uint32_t d,
+                      uint32_t at)
+{
+    int32_t a, b, c, x, m, n, r, t;
+
+    assert(s != NULL && i != NULL);
+    assert(i->mnem != NULL);
+
+    a = slotv(s, i, 0u, LT_IT_U32, at);
+    c = slotv(s, i, 1u, LT_IT_U32, at);
+    b = slotv(s, i, 2u, LT_IT_U32, at);
+    if (a == LT_V_NONE || b == LT_V_NONE || c == LT_V_NONE)
+        return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+
+    /* per ptx-isa-full 9.7.9.7 */
+    x = prnib(s, c, at);
+    m = bin(s, LT_IR_BSHL, LT_IT_U32, x, konst(s, 4, LT_IT_U32, at), at);
+    m = spr(s, m, at);
+    n = bin(s, LT_IR_BXOR, LT_IT_U32, m,
+            konst(s, (int64_t)0xFFFFFFFFu, LT_IT_U32, at), at);
+    r = prmv(s, a, b, prmix(s, x, m, at), at);
+    x = bin(s, LT_IR_BAND, LT_IT_U32, x, konst(s, 0x07070707, LT_IT_U32, at),
+            at);
+    t = prmv(s, spr(s, a, at), spr(s, b, at), prmix(s, x, n, at), at);
+    r = bin(s, LT_IR_BOR, LT_IT_B32, r, t, at);
+    if (r == LT_V_NONE) return LT_EHOLE;
+    return wback(s, i, d, 0u, r, LT_IT_U32, at);
+}
+
 static lt_res_t do_prmt(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
 {
     uint32_t d = i->on[LT_SN_UDST] != 0u ? (uint32_t)LT_SN_UDST
@@ -1240,8 +1319,7 @@ static lt_res_t do_prmt(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
     assert(s != NULL && i != NULL);
     assert(i->mnem != NULL);
 
-    if (i->src[1].kind != LT_SK_IMM)
-        return LT_WA(LT_W_SELNIB, LT_EHOLE, i->mnem, at);
+    if (i->src[1].kind != LT_SK_IMM) return prmtr(s, i, d, at);
 
     /* per ptx-isa-full 9.7.9.7 */
     c = i->src[1].imm;
