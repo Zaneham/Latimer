@@ -14,6 +14,7 @@ typedef enum {
     LT_FG_NV_H16816H,
     LT_FG_NV_H16816BF,
     LT_FG_NV_H16816BH,
+    LT_FG_NV_T1688F,
     LT_FG_NV_W83216F,
     LT_FG_COUNT
 } lt_fshp_t;

@@ -1494,6 +1494,10 @@ static lt_res_t do_hmma(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
 {
     assert(s != NULL && i != NULL);
 
+    /* per ptx-isa-full 9.7.14.5.7 */
+    if (i->f[LT_SN_STY] == 2u && i->f[LT_SN_MSZL] == 0u
+        && i->f[LT_SN_MSZH] == 0u && i->f[LT_SN_DTY] == 1u)
+        return do_frag(s, i, (uint32_t)LT_FG_NV_T1688F, at);
     if (i->f[LT_SN_STY] > 1u || i->f[LT_SN_MSZL] != 1u || i->f[LT_SN_MSZH] != 0u)
         return LT_WA(LT_W_MATFRAG, LT_EHOLE, i->mnem, at);
     /* per ptx-isa-full 9.7.14.5.8 */

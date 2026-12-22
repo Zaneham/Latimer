@@ -3958,6 +3958,17 @@ static void slow140(void)
     ins(0x83b, 0); dst(8u); areg(16u);
     CHEQI(low(0), LT_OK);
     CHEQI(count(LT_IR_SLOAD), 1u);
+
+    begin89();
+    ins(0x23c, 0); dst(8u); areg(16u); breg(24u); creg(255u);
+    put(76, 76, 1u); put(83, 82, 2u);
+    CHEQI(low(0), LT_OK);
+    CHEQI(count(LT_IR_FRAG), 4u);
+
+    begin89();
+    ins(0x23c, 0); dst(8u); areg(16u); breg(24u); creg(255u);
+    put(75, 75, 1u); put(76, 76, 1u); put(83, 82, 2u);
+    CHEQI(low(0), LT_EHOLE);
     PASS();
 }
 TH_REG("slow", 140, "hmma and imma reach frag, ldsm scatters, f16 accumulate lowers", slow140)

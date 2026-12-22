@@ -737,6 +737,7 @@ type  f16    bits 16   class float
 type  f32    bits 32   class float
 type  f64    bits 64   class float
 type  bf16   bits 16   class float
+type  tf32   bits 32   class float
 
 mode  eq
 mode  ne

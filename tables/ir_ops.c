@@ -135,6 +135,7 @@ const lt_iti_t lt_ir_tys[] = {
     { "f32",   32u, LT_TC_FLOAT,  },
     { "f64",   64u, LT_TC_FLOAT,  },
     { "bf16",  16u, LT_TC_FLOAT,  },
+    { "tf32",  32u, LT_TC_FLOAT,  },
 };
 
 const char *const lt_cm_nm[] = {

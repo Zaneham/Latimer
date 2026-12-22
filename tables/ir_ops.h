@@ -134,6 +134,7 @@ typedef enum {
     LT_IT_F32,
     LT_IT_F64,
     LT_IT_BF16,
+    LT_IT_TF32,
     LT_IT_COUNT
 } lt_itype_t;
 

@@ -1207,6 +1207,7 @@ static void fput(uint64_t base, uint32_t rw, uint32_t bits, uint32_t it,
 static uint64_t felt(uint32_t ty, float f)
 {
     if (ty == (uint32_t)LT_IT_BF16) return (uint64_t)(f32b(f) >> 16);
+    if (ty == (uint32_t)LT_IT_TF32) return (uint64_t)f32b(f);
     return f2h(f);
 }
 
@@ -1302,9 +1303,57 @@ static void mtx15(void)
     fragchk(LT_FG_NV_I16816S);
     fragchk(LT_FG_NV_I16832S);
     fragchk(LT_FG_NV_W83216F);
+    fragchk(LT_FG_NV_T1688F);
     PASS();
 }
 TH_REG("mtx", 15, "the NVIDIA fragment shapes reach the true matrix product", mtx15)
+
+static uint32_t tfone(uint32_t xa, uint32_t yb)
+{
+    const lt_frag_t *x = &lt_ir_frag[LT_FG_NV_T1688F];
+    lt_lnch_t        L;
+
+    memset(FRB, 0, sizeof FRB);
+    for (uint32_t l = 0; l < x->w; l++) {
+        for (uint32_t i = 0; i < x->na; i++)
+            fput((uint64_t)l * FRW + 0u, x->rw, 32u, i, xa);
+        for (uint32_t i = 0; i < x->nb; i++)
+            fput((uint64_t)l * FRW + 64u, x->rw, 32u, i, yb);
+    }
+    memset(&L, 0, sizeof L);
+    L.slab = (uint64_t)(uintptr_t)FRB;
+    L.xlst = FRW;
+    L.xstr = (uint64_t)x->w * FRW;
+    L.xwid = x->w;
+    L.lsz[0] = x->w;
+    L.xop  = LT_IR_FRAG;
+    L.xty  = x->tc;
+    L.xexe = LT_X_ALL;
+    L.xa   = 0u;
+    L.xb   = 64u;
+    L.xc   = 200u;
+    L.xstp = 8u;
+    L.xsrc = LT_FG_NV_T1688F;
+    return (uint32_t)lt_lane(&L);
+}
+
+static void mtx17(void)
+{
+    static const uint32_t CARD[7][3] = {
+        { 0x3F800001u, 0x3F800000u, 0x41000000u },
+        { 0x3F801800u, 0x3F800000u, 0x41000000u },
+        { 0x3F803000u, 0x3F800000u, 0x41002000u },
+        { 0x3F800000u, 0x3F801800u, 0x41000000u },
+        { 0xBF801800u, 0x3F800000u, 0xC1000000u },
+        { 0x3F802000u, 0x3F802000u, 0x41004008u },
+        { 0x40490FDBu, 0x402DF854u, 0x428884E0u }
+    };
+
+    for (uint32_t k = 0; k < 7u; k++)
+        CHEQX(tfone(CARD[k][0], CARD[k][1]), CARD[k][2]);
+    PASS();
+}
+TH_REG("mtx", 17, "a tf32 multiplicand loses its low thirteen bits, as on the card", mtx17)
 
 static void mtx16(void)
 {

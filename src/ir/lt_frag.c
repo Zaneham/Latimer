@@ -120,6 +120,7 @@ static float widen(uint64_t v, uint32_t ty)
     if (ty == (uint32_t)LT_IT_BF16) { c.u = (uint32_t)v << 16; return c.f; }
     if (ty == (uint32_t)LT_IT_F16)  return h2f(v);
     c.u = (uint32_t)v;
+    if (ty == (uint32_t)LT_IT_TF32) c.u &= 0xFFFFE000u;
     return c.f;
 }
 
