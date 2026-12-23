@@ -339,8 +339,8 @@ ltvmm$(EXE): tools/ltvmm.c
 ltcrt$(EXE): tools/ltcrt.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
-crtprb$(EXE): tools/crtprb.c
-	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
+crtprb$(EXE): tools/crtprb.c $(LOBJ)
+	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
 
 fatprb$(EXE): tools/fatprb.c $(LOBJ) $(AOBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
@@ -791,6 +791,7 @@ help:
 	@echo "  OPT               which optimisations make optchk runs, default all of them"
 	@echo "  LT_CUDART         the installed cudart64_12.dll, for crtprb and mkent"
 	@echo "  LT_GGML           the installed ggml-cuda.dll, for crtprb and fatx"
+	@echo "  LT_CUBS           a list of cubins, one path a line, for crtprb"
 	@echo "  LT_OPT            which optimisations to turn on. latimer env prints them"
 	@echo "                    and every other switch, from spec/cfg/flags.spec"
 	@echo "  Z390, BOOTH       where z390 and Booth are, for the targets that need them"

@@ -458,6 +458,68 @@ cudaOccupancyMaxActiveBlocksPerMultiprocessorWithFlags(int *out,
     return cudaSuccess;
 }
 
+/* ---- What a function says about itself ---- */
+
+/* per probe obj/crt/func.jrnl */
+static const uint8_t FAOFF[LT_FA_N] = { 24u, 0u, 8u, 16u, 28u, 32u, 36u, 40u,
+                                        44u, 48u };
+
+cudaError_t
+cudaFuncGetAttributes(void *attr, const void *fn)
+{
+    uint8_t   w[LT_FA_SIZE];
+    crt_fn_t *k;
+    CUresult  r;
+
+    lt_erec(LT_I_cudaFuncGetAttributes);
+
+    assert(sizeof w == LT_FA_SIZE);
+    assert(FAOFF[LT_FA_N - 1u] + 4u <= LT_FA_SIZE);
+
+    if (start() != cudaSuccess) return LASTE;
+    if (attr == NULL) return keep(cudaErrorInvalidValue);
+    k = fnof(fn);
+    if (k == NULL) {
+        (void)LT_W0(LT_W_CNOSTUB, LT_EHOLE);
+        return keep(cudaErrorInvalidDeviceFunction);
+    }
+    r = bind(k);
+    if (r != CUDA_SUCCESS) return cerr(r);
+
+    memset(w, 0, sizeof w);
+    for (int a = 0; a < LT_FA_N; a++) {
+        int v = 0;
+
+        r = cuFuncGetAttribute(&v, a, k->fn);
+        if (r != CUDA_SUCCESS) return cerr(r);
+        memcpy(w + FAOFF[a], &v, sizeof v);
+    }
+    memcpy(attr, w, sizeof w);
+    return cudaSuccess;
+}
+
+cudaError_t
+cudaFuncSetAttribute(const void *fn, int attr, int val)
+{
+    crt_fn_t *k;
+    CUresult  r;
+
+    lt_erec(LT_I_cudaFuncSetAttribute);
+
+    assert(LT_MAX_CFN > 0u);
+    assert(sizeof FNS > 0u);
+
+    if (start() != cudaSuccess) return LASTE;
+    k = fnof(fn);
+    if (k == NULL) {
+        (void)LT_W0(LT_W_CNOSTUB, LT_EHOLE);
+        return keep(cudaErrorInvalidDeviceFunction);
+    }
+    r = bind(k);
+    if (r != CUDA_SUCCESS) return cerr(r);
+    return cerr(cuFuncSetAttribute(k->fn, attr, val));
+}
+
 /* ---- Memory ---- */
 
 cudaError_t

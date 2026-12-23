@@ -1933,10 +1933,7 @@ static void slow58(void)
     CHEQI(lt_sdec(&I, W[0], W[1], SM), LT_OK);
     CHSTR(I.mnem, "prmt");
     CHEQI(I.f[LT_SN_PMOD], 0u);
-    lt_wclr();
-    CHEQI(low(0), LT_EHOLE);
-    CHNE(lt_wat(0), NULL);
-    CHEQI(lt_wat(0)->code, LT_W_SELNIB);
+    CHEQI(low(0), LT_OK);
 
     begin();
     ins(0x01a, 4); dst(0u); areg(1u); bimm(16u); put(73, 73, 1u);
@@ -1946,7 +1943,7 @@ static void slow58(void)
     CHEQI(low(0), LT_EHOLE);
     PASS();
 }
-TH_REG("slow", 58, "a prmt whose selector is a register refuses, and sgxt for want of a rule", slow58)
+TH_REG("slow", 58, "a prmt whose selector is a register lowers, and sgxt refuses for want of a rule", slow58)
 
 static void slow59(void)
 {
@@ -3873,6 +3870,35 @@ static void slow137(void)
 }
 TH_REG("slow", 137, "prmt picks a byte per nibble out of the pair", slow137)
 
+static uint32_t prmtr(uint32_t a, uint32_t b, uint32_t sel)
+{
+    begin();
+    movi(1u, a);
+    movi(2u, b);
+    movi(3u, sel);
+    ins(0x016, 1); dst(0u); areg(1u); breg(3u); creg(2u);
+    if (low(0) != LT_OK) return 0xDEADBEEFu;
+    if (!store()) return 0xDEADBEEFu;
+    return OUT[0];
+}
+
+static void slow166(void)
+{
+    static const uint32_t SV[10][2] = {
+        { 0x3210u, 0x81726354u },     { 0x7654u, 0xC5B6A798u },
+        { 0x5410u, 0xA7986354u },     { 0xBA98u, 0xFF000000u },
+        { 0xFEDCu, 0xFFFFFFFFu },     { 0x0F8Cu, 0x54FF00FFu },
+        { 0xFFFF3210u, 0x81726354u }, { 0x12345410u, 0xA7986354u },
+        { 0x89ABu, 0x000000FFu },     { 0xCDEFu, 0xFFFFFFFFu }
+    };
+
+    TH_NEEDHOST();
+    for (uint32_t k = 0; k < 10u; k++)
+        CHEQX(prmtr(0x81726354u, 0xC5B6A798u, SV[k][0]), SV[k][1]);
+    PASS();
+}
+TH_REG("slow", 166, "prmt with its selector in a register gives what the card gave", slow166)
+
 static void slow138(void)
 {
     TH_NEEDHOST();
@@ -3932,6 +3958,17 @@ static void slow140(void)
     ins(0x83b, 0); dst(8u); areg(16u);
     CHEQI(low(0), LT_OK);
     CHEQI(count(LT_IR_SLOAD), 1u);
+
+    begin89();
+    ins(0x23c, 0); dst(8u); areg(16u); breg(24u); creg(255u);
+    put(76, 76, 1u); put(83, 82, 2u);
+    CHEQI(low(0), LT_OK);
+    CHEQI(count(LT_IR_FRAG), 4u);
+
+    begin89();
+    ins(0x23c, 0); dst(8u); areg(16u); breg(24u); creg(255u);
+    put(75, 75, 1u); put(76, 76, 1u); put(83, 82, 2u);
+    CHEQI(low(0), LT_EHOLE);
     PASS();
 }
 TH_REG("slow", 140, "hmma and imma reach frag, ldsm scatters, f16 accumulate lowers", slow140)
@@ -4346,6 +4383,46 @@ static void slow164(void)
     PASS();
 }
 TH_REG("slow", 164, "a read past the bank, or of a bank the module has not got, refuses", slow164)
+
+static void slow165(void)
+{
+    TH_NEEDHOST();
+    memset(CODE, 0, sizeof CODE);
+
+    mvi(4); dst(1u); bimm(11u);                      word(0x00u);
+    ins(0x947, 0); put(89, 87, 7u); put(81, 34, 4u);
+    put(33, 32, 3u); put(31, 24, 0x7fu);                    word(0x10u);
+    mvi(4); dst(1u); bimm(99u);                      word(0x20u);
+    mvi(5); dst(4u); bcb(0u, 0x160u);                word(0x30u);
+    mvi(5); dst(5u); bcb(0u, 0x164u);                word(0x40u);
+    ins(0x386, 0); areg(4u); breg(1u);
+    put(72, 72, 1u); put(75, 73, 4u);                       word(0x50u);
+    ins(0x94d, 0); put(89, 87, 7u);                         word(0x60u);
+
+    lt_bini(&B);
+    lt_vini(&VM);
+    memset(&KD, 0, sizeof KD);
+    KD.cbase = 0x160u;
+    KD.psize = 64u;
+    lt_slini(&S, &B, &VM, LT_S_SM70, &KD);
+
+    CHEQI(lt_slkrn(&S, CODE, 0x70u), LT_OK);
+    CHEQI(count(LT_IR_BR), 1u);
+    OUT[0] = 0u;
+    CHECK(runs());
+    CHEQI(OUT[0], 11u);
+
+    memset(CODE, 0, sizeof CODE);
+    ins(0x947, 0); put(89, 87, 7u); put(81, 34, 4u);
+    put(33, 32, 3u); put(31, 24, 0x04u); put(15, 12, 8u);   word(0x00u);
+    ins(0x94d, 0); put(89, 87, 7u);                         word(0x10u);
+    lt_bini(&B);
+    lt_vini(&VM);
+    lt_slini(&S, &B, &VM, LT_S_SM70, &KD);
+    CHECK(lt_slkrn(&S, CODE, 0x20u) != LT_OK);
+    PASS();
+}
+TH_REG("slow", 165, "a branch taken while the wave is whole is taken, and a guarded one refuses", slow165)
 
 /* ---- A ret in the entry function ---- */
 

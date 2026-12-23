@@ -29,10 +29,21 @@ typedef enum {
     LT_KK_COUNT
 } lt_kkind_t;
 
+typedef enum {
+    LT_KH_BCX = 0,
+    LT_KH_BCY,
+    LT_KH_BCZ,
+    LT_KH_GSX,
+    LT_KH_GSY,
+    LT_KH_GSZ,
+    LT_KH_COUNT
+} lt_khid_t;
+
 typedef struct {
     uint32_t   off;
     uint32_t   siz;
     lt_kkind_t kind;
+    lt_khid_t  hid;
 } lt_karg_t;
 
 typedef struct {
@@ -40,6 +51,8 @@ typedef struct {
     uint32_t  n;
     uint32_t  base;
     uint32_t  size;
+    uint32_t  grid[3];
+    uint32_t  grp[3];
 } lt_kprm_t;
 
 /* ---- What a plain value is given ---- */

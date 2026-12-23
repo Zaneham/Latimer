@@ -4684,7 +4684,8 @@ static void fmov(lt_nmod_t *m, uint32_t d, uint32_t s)
 
 static int fsupp(uint32_t shp)
 {
-    return shp == (uint32_t)LT_FG_NV_H16816F;
+    return shp == (uint32_t)LT_FG_NV_H16816F
+        || shp == (uint32_t)LT_FG_NV_T1688F;
 }
 
 /* The card proved HMMA and rejected IMMA k32 as illegal, and k16 was never
@@ -4731,14 +4732,17 @@ static void femit(lt_nmod_t *m, uint32_t shp, uint32_t acc, uint32_t ab,
     uint64_t w[2];
 
     assert(m != NULL);
-    assert(shp == (uint32_t)LT_FG_NV_H16816F);
+    assert(fsupp(shp));
 
     memset(&x, 0, sizeof x);
     msrun(&x.rd, ab, nar);
     msrun(&x.rd, bb, nbr);
     msrun(&x.rd, acc, nd);
     msrun(&x.wr, dst, nd);
-    lt_nvhm(w, acc, ab, bb, acc, 1u, 1u, 0u, 0u);
+    if (shp == (uint32_t)LT_FG_NV_T1688F)
+        lt_nvhm(w, acc, ab, bb, acc, 0u, 1u, 0u, 2u);
+    else
+        lt_nvhm(w, acc, ab, bb, acc, 1u, 1u, 0u, 0u);
     /* A tensor op is fixed latency, so it carries no scoreboard: the driver
        never does, and the SM faults one that does. Its result is bridged by
        stall alone, and one head stall falls short of the latency HMMA needs,

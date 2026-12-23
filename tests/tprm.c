@@ -350,3 +350,34 @@ static void prm12(void)
     PASS();
 }
 TH_REG("prm", 12, "an hsaco runs on x86 with the block its note describes", prm12)
+
+static void prm13(void)
+{
+    uint32_t used = 0u, w = 0u;
+    uint16_t h = 0u;
+
+    memset(&PR, 0, sizeof PR);
+    PR.n = 3u;
+    PR.size = 16u;
+    PR.a[0].off = 0u;  PR.a[0].siz = 8u; PR.a[0].kind = LT_KK_PTR;
+    PR.a[1].off = 8u;  PR.a[1].siz = 4u; PR.a[1].kind = LT_KK_HID;
+    PR.a[1].hid = LT_KH_BCY;
+    PR.a[2].off = 12u; PR.a[2].siz = 2u; PR.a[2].kind = LT_KK_HID;
+    PR.a[2].hid = LT_KH_GSX;
+    PR.grid[0] = 5u; PR.grid[1] = 7u;   PR.grid[2] = 1u;
+    PR.grp[0]  = 48u; PR.grp[1] = 1u;   PR.grp[2]  = 1u;
+    memset(BLK, 0xEE, sizeof BLK);
+    lt_wclr();
+    CHEQI(lt_kfill(BLK, (uint32_t)sizeof BLK, &used, &PR, 0x1000u, 64u), LT_OK);
+    memcpy(&w, BLK + 8u, 4u);
+    memcpy(&h, BLK + 12u, 2u);
+    CHEQ(w, 7u);
+    CHEQ(h, 48u);
+    CHEQ(BLK[14], 0u);
+
+    PR.a[2].hid = LT_KH_COUNT;
+    CHEQI(lt_kfill(BLK, (uint32_t)sizeof BLK, &used, &PR, 0x1000u, 64u), LT_EBAD);
+    lt_wclr();
+    PASS();
+}
+TH_REG("prm", 13, "a hidden count or size is the launch's own, once the launch says what it is", prm13)

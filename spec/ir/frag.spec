@@ -79,5 +79,6 @@ shape amd_h1616f w 64 m 16 n 16 k 16 ta f16 tb f16 tc f32 rw 64 cw 32 a row l 0 
 shape nv_h16816h w 32 m 16 n 8 k 16 ta f16 tb f16 tc f16 rw 32 cw 32 a row l 2 3 0 i 1 1 3 / k l 0 2 1 i 0 1 0 i 2 1 3 b k l 0 2 1 i 0 1 0 i 1 1 3 / n l 2 3 0 d row l 2 3 0 i 1 1 3 / col l 0 2 1 i 0 1 0
 shape nv_h16816bf w 32 m 16 n 8 k 16 ta bf16 tb bf16 tc f32 rw 32 cw 32 a row l 2 3 0 i 1 1 3 / k l 0 2 1 i 0 1 0 i 2 1 3 b k l 0 2 1 i 0 1 0 i 1 1 3 / n l 2 3 0 d row l 2 3 0 i 1 1 3 / col l 0 2 1 i 0 1 0
 shape nv_h16816bh w 32 m 16 n 8 k 16 ta bf16 tb bf16 tc f16 rw 32 cw 32 a row l 2 3 0 i 1 1 3 / k l 0 2 1 i 0 1 0 i 2 1 3 b k l 0 2 1 i 0 1 0 i 1 1 3 / n l 2 3 0 d row l 2 3 0 i 1 1 3 / col l 0 2 1 i 0 1 0
+shape nv_t1688f w 32 m 16 n 8 k 8 ta tf32 tb tf32 tc f32 rw 32 cw 32 a row l 2 3 0 i 0 1 3 / k l 0 2 0 i 1 1 2 b k l 0 2 0 i 0 1 2 / n l 2 3 0 d row l 2 3 0 i 1 1 3 / col l 0 2 1 i 0 1 0
 
 shape nv_w83216f w 32 m 8 n 32 k 16 ta f16 tb f16 tc f32 rw 32 cw 32 a row l 0 3 0 / k i 0 4 0 b k i 0 4 0 / n l 0 5 0 d row i 0 3 0 / col l 0 5 0

@@ -32,6 +32,9 @@
 #define LT_CU_VER     12080
 #define LT_CU_WAVE    32
 #define LT_CU_SM      89u
+#define LT_CU_SHBLK   49152
+#define LT_CU_SHOPT   101376
+#define LT_FA_N       10
 
 /* ---- Driver types ---- */
 
@@ -70,6 +73,7 @@ typedef struct {
 #define CUDA_ERROR_INVALID_VALUE        1
 #define CUDA_ERROR_OUT_OF_MEMORY        2
 #define CUDA_ERROR_NOT_INITIALIZED      3
+#define CUDA_ERROR_INVALID_DEVICE     101
 #define CUDA_ERROR_INVALID_IMAGE      200
 #define CUDA_ERROR_INVALID_CONTEXT    201
 #define CUDA_ERROR_INVALID_HANDLE     400
@@ -98,6 +102,7 @@ const char *lt_hnam(void);
 CUresult cuInit(unsigned flags);
 CUresult cuDeviceGet(CUdevice *out, int ordinal);
 CUresult cuDeviceGetName(char *name, int len, CUdevice dev);
+CUresult cuDeviceGetPCIBusId(char *buf, int len, CUdevice dev);
 CUresult cuDeviceGetAttribute(int *out, int attr, CUdevice dev);
 CUresult cuDeviceGetUuid(CUuuid *out, CUdevice dev);
 CUresult cuDeviceGetUuid_v2(CUuuid *out, CUdevice dev);
@@ -208,5 +213,6 @@ CUresult cuMemsetD16Async(CUdeviceptr d, unsigned short v, size_t n, void *s);
 CUresult cuMemsetD32Async(CUdeviceptr d, unsigned v, size_t n, void *s);
 CUresult cuGetErrorName(CUresult res, const char **str);
 CUresult cuFuncGetAttribute(int *out, int attr, void *fn);
+CUresult cuFuncSetAttribute(void *fn, int attr, int val);
 
 #endif /* LT_DEV_H */

@@ -469,6 +469,9 @@ static void shape_g(const char *name)
 
     lt_wclr();
     if (lt_gprm(&PR, &M, name) != LT_OK) { note_g(); return; }
+    PR.grid[0] = PR.grid[1] = PR.grid[2] = 1u;
+    PR.grp[0]  = 64u;
+    PR.grp[1]  = PR.grp[2] = 1u;
     if (lt_kfill(PBLK, (uint32_t)sizeof PBLK, &used, &PR, 0x10000u,
                  lt_kgap(&PR, 0x10000u)) != LT_OK) {
         note_g();

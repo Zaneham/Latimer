@@ -250,6 +250,24 @@ typedef struct {
     uint32_t lmem;
 } lt_skd_t;
 
+/* ---- What a kernel says about itself ---- */
+
+#define LT_KA_MTHR 0x01u
+#define LT_KA_LMEM 0x02u
+#define LT_KA_REGS 0x04u
+#define LT_KA_PTX  0x08u
+
+typedef struct {
+    uint32_t have;
+    uint32_t mthr;
+    uint32_t smem;
+    uint32_t cmem;
+    uint32_t lmem;
+    uint32_t regs;
+    uint32_t ptx;
+    uint32_t bin;
+} lt_skat_t;
+
 /* ---- The call graph a kernel reaches ---- */
 
 typedef struct {
@@ -314,5 +332,6 @@ lt_res_t    lt_scal(lt_sfn_t *fn, const lt_img_t *img, uint32_t sym);
 lt_res_t    lt_sprm(lt_prms_t *pr, const lt_img_t *img, const char *name);
 lt_res_t    lt_sshp(lt_kprm_t *kp, const lt_img_t *img, const char *name,
                     uint32_t cbase);
+lt_res_t    lt_skat(lt_skat_t *ka, const lt_img_t *img, const char *name);
 
 #endif

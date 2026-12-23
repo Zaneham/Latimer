@@ -1370,6 +1370,72 @@ static void gcn53(void)
 }
 TH_REG("gcn", 53, "both halves of a dual cndmask run on x86 and land in banked registers", gcn53)
 
+static void gcn95(void)
+{
+    static const uint32_t w[21] = {
+        0xF4080100u, 0xF8000000u, 0x30020082u, 0xBF89FC07u,
+        0xDC520000u, 0x02040001u, 0xDC520040u, 0x03040001u,
+        0xBF8903F7u, 0xBE880080u, 0xDC690004u, 0x00080200u,
+        0x7E040303u, 0xDC510004u, 0x04080000u, 0x7E0A0302u,
+        0xDC6A0000u, 0x00060401u, 0xDC6A0040u, 0x00060501u,
+        0xBFB00000u
+    };
+    static int32_t in[32], out[32];
+
+    TH_NEEDHOST();
+    for (uint32_t k = 0; k < 16u; k++) {
+        in[k]        = 100 + (int32_t)k;
+        in[k + 16u]  = 7 - (int32_t)k;
+        out[k]       = 0x5A;
+        out[k + 16u] = 0x5A;
+    }
+    KD.privsz = 16u;
+    run32(w, 21u, (const float *)(void *)in, (float *)(void *)out);
+    KD.privsz = 0u;
+    CHEQI(count(LT_IR_LSTORE), 1u);
+    CHEQI(count(LT_IR_LLOAD), 1u);
+    for (int32_t k = 0; k < 16; k++) {
+        CHEQ(out[k],      100 + k);
+        CHEQ(out[k + 16], 7 - k);
+    }
+    PASS();
+}
+TH_REG("gcn", 95, "a word put in scratch comes back to the lane that put it there", gcn95)
+
+static void gcn96(void)
+{
+    static const uint32_t s9[2]  = { 0xDC704000u, 0x00040000u };
+    static const uint32_t l9[2]  = { 0xDC504000u, 0x03040000u };
+    static const uint32_t l10[2] = { 0xDC304000u, 0x03040000u };
+    static const uint32_t v10[2] = { 0xDC304000u, 0x037D0002u };
+    static const uint32_t l11[2] = { 0xDC510000u, 0x03040000u };
+    static const uint32_t s12[3] = { 0xED068004u, 0x00020000u, 0x00000000u };
+    static const uint32_t l12[3] = { 0xED050004u, 0x00020003u, 0x00000000u };
+
+    CHEQI(lower(s9, 2u, LT_G_GFX90A), LT_OK);
+    CHEQI(count(LT_IR_LSTORE), 1u);
+    CHEQI(lower(l9, 2u, LT_G_GFX942), LT_OK);
+    CHEQI(count(LT_IR_LLOAD), 1u);
+    CHEQI(count(LT_IR_IADD), 0u);
+    CHEQI(lower(l10, 2u, LT_G_GFX1030), LT_OK);
+    CHEQI(count(LT_IR_LLOAD), 1u);
+    CHEQI(count(LT_IR_IADD), 0u);
+    CHEQI(lower(v10, 2u, LT_G_GFX1030), LT_OK);
+    CHEQI(count(LT_IR_LLOAD), 1u);
+    CHEQI(count(LT_IR_IADD), 1u);
+    CHEQI(lower(l11, 2u, LT_G_GFX1100), LT_OK);
+    CHEQI(count(LT_IR_LLOAD), 1u);
+    CHEQI(count(LT_IR_IADD), 0u);
+    CHEQI(lower(s12, 3u, LT_G_GFX1200), LT_OK);
+    CHEQI(count(LT_IR_LSTORE), 1u);
+    CHEQI(count(LT_IR_IADD), 1u);
+    CHEQI(lower(l12, 3u, LT_G_GFX1200), LT_OK);
+    CHEQI(count(LT_IR_LLOAD), 1u);
+    CHEQI(count(LT_IR_IADD), 1u);
+    PASS();
+}
+TH_REG("gcn", 96, "scratch takes its offset from the scalar, the vector, or both when the word says so", gcn96)
+
 static void gcn54(void)
 {
     static const uint32_t w[20] = {

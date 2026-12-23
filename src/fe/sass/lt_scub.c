@@ -365,3 +365,115 @@ lt_sshp(lt_kprm_t *kp, const lt_img_t *img, const char *name, uint32_t cbase)
     }
     return lt_kchk(kp, name);
 }
+
+/* ---- What a kernel says about itself ---- */
+
+#define NV_MTHR  0x05u
+#define NV_REGS  0x2Fu
+#define NV_CUV   ".note.nv.cuver"
+#define NV_CUI   ".note.nv.cuinfo"
+#define NV_CONST ".nv.constant3"
+
+static const uint8_t *irec(const lt_img_t *img, const lt_sect_t *s,
+                           uint8_t att, uint32_t sym, uint32_t need)
+{
+    const uint8_t *b;
+    uint64_t       n, p = 0;
+
+    assert(img != NULL);
+    assert(need >= 4u);
+
+    if (s == NULL || s->size < 4u) return NULL;
+    if (s->off > img->size || s->size > (uint64_t)img->size - s->off)
+        return NULL;
+    b = img->data + s->off;
+    n = s->size;
+
+    while (p + 4u <= n) {
+        uint8_t  fmt = b[p];
+        uint8_t  got = b[p + 1u];
+        uint64_t len = (uint64_t)b[p + 2u] | ((uint64_t)b[p + 3u] << 8);
+
+        p += 4u;
+        if (fmt != NV_FMT4) continue;
+        if (len > n - p) return NULL;
+        if (got == att && len == need
+            && (sym == UINT32_MAX || rd32(b + p) == sym))
+            return b + p;
+        p += len;
+    }
+    return NULL;
+}
+
+static uint32_t nptx(const lt_img_t *img)
+{
+    assert(img != NULL);
+    assert(img->nsect <= LT_MAX_SECT);
+
+    for (uint32_t i = 0; i < img->nsect && i < LT_MAX_SECT; i++) {
+        const lt_sect_t *s = &img->sects[i];
+        const char      *nm = lt_snam(img, s);
+        const uint8_t   *b;
+        uint64_t         d;
+
+        if (strcmp(nm, NV_CUV) != 0 && strcmp(nm, NV_CUI) != 0) continue;
+        if (s->size < 12u || s->off > img->size
+            || s->size > (uint64_t)img->size - s->off) continue;
+        b = img->data + s->off;
+        d = 12u + (((uint64_t)rd32(b) + 3u) & ~(uint64_t)3u);
+        if (d + 4u > s->size || rd32(b + 4u) < 4u) continue;
+        return rd16(b + d + 2u); /* per probe obj/crt/func.jrnl */
+    }
+    return 0u;
+}
+
+static void kver(lt_skat_t *ka, const lt_img_t *img)
+{
+    assert(ka != NULL);
+    assert(img != NULL);
+
+    /* per probe obj/crt/eflags.jrnl */
+    ka->bin = (img->abi >= 8u) ? ((img->eflags >> 8) & 0xFFu)
+                               : (img->eflags & 0xFFu);
+    /* per probe obj/crt/func.jrnl */
+    ka->ptx = (img->abi >= 8u) ? nptx(img) : ((img->eflags >> 16) & 0xFFu);
+    if (ka->ptx != 0u) ka->have |= LT_KA_PTX;
+}
+
+lt_res_t
+lt_skat(lt_skat_t *ka, const lt_img_t *img, const char *name)
+{
+    const lt_sym_t  *k;
+    const lt_sect_t *c;
+    const uint8_t   *r;
+    uint32_t         sym;
+
+    assert(ka != NULL && img != NULL);
+    assert(name != NULL);
+
+    memset(ka, 0, sizeof *ka);
+    if (img->isa != LT_ISA_SASS)
+        return LT_WHY(LT_W_BADISA, LT_EISA, NULL, 0u, img->machine, 190u);
+    k = lt_symb(img, name, "");
+    if (k == NULL || !iskrn(img, k)) return LT_W1(LT_W_NOKERN, LT_EBAD, name);
+    sym = (uint32_t)(k - img->syms);
+
+    c = pref(img, ".nv.shared.", name);
+    if (c != NULL && c->size <= LT_MAX_IMG) ka->smem = (uint32_t)c->size;
+    c = lt_sect(img, NV_CONST); /* per probe obj/crt/func.jrnl */
+    if (c != NULL && c->size <= LT_MAX_IMG) ka->cmem = (uint32_t)c->size;
+    if (frame(img, sym, &ka->lmem)) ka->have |= LT_KA_LMEM;
+
+    r = irec(img, lt_sect(img, NVI), NV_REGS, sym, 8u);
+    if (r != NULL) { ka->regs = rd32(r + 4u); ka->have |= LT_KA_REGS; }
+    r = irec(img, pref(img, ".nv.info.", name), NV_MTHR, UINT32_MAX, 12u);
+    if (r != NULL) {
+        uint64_t m = (uint64_t)rd32(r) * rd32(r + 4u);
+
+        if (m <= UINT32_MAX) m *= rd32(r + 8u);
+        ka->mthr  = (m > UINT32_MAX) ? UINT32_MAX : (uint32_t)m;
+        ka->have |= LT_KA_MTHR;
+    }
+    kver(ka, img);
+    return LT_OK;
+}

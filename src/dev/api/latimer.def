@@ -14,6 +14,7 @@ cuDeviceGet
 cuDeviceGetAttribute
 cuDeviceGetCount
 cuDeviceGetName
+cuDeviceGetPCIBusId
 cuDeviceGetUuid
 cuDeviceGetUuid_v2
 cuDevicePrimaryCtxGetState
@@ -30,6 +31,7 @@ cuEventRecord
 cuEventRecordWithFlags
 cuEventSynchronize
 cuFuncGetAttribute
+cuFuncSetAttribute
 cuGetErrorName
 cuGetErrorString
 cuGetProcAddress
@@ -208,7 +210,6 @@ cuDeviceGetLuid
 cuDeviceGetMemPool
 cuDeviceGetP2PAtomicCapabilities
 cuDeviceGetP2PAttribute
-cuDeviceGetPCIBusId
 cuDeviceGetProperties
 cuDeviceGetTexture1DLinearMaxWidth
 cuDeviceGraphMemTrim
@@ -235,7 +236,6 @@ cuFuncGetParamCount
 cuFuncGetParamInfo
 cuFuncIsLoaded
 cuFuncLoad
-cuFuncSetAttribute
 cuFuncSetBlockShape
 cuFuncSetCacheConfig
 cuFuncSetSharedMemConfig

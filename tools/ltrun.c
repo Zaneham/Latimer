@@ -298,6 +298,9 @@ static int aprm(const char *name)
         NREF++;
         return -1;
     }
+    PR.grid[0] = BLOCKS;
+    PR.grp[0]  = LANES;
+    PR.grid[1] = PR.grid[2] = PR.grp[1] = PR.grp[2] = 1u;
     memset(PBLK, 0, sizeof PBLK);
     if (lt_kfill(PBLK, (uint32_t)sizeof PBLK, &used, &PR,
                  (uint64_t)(uintptr_t)(SCR + RN_HEAD), GAP) != LT_OK) {

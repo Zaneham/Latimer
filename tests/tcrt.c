@@ -66,9 +66,9 @@ static void p64(unsigned char *p, unsigned long long v)
     p32(p + 4, (unsigned)((v >> 32) & 0xffffffffu));
 }
 
-static unsigned ent(unsigned at, const char *txt, unsigned kind, unsigned sm)
+static unsigned entb(unsigned at, const void *txt, unsigned n, unsigned kind,
+                     unsigned sm)
 {
-    unsigned n   = (unsigned)strlen(txt) + 1u;
     unsigned pad = (n + 8u) & ~7u;
 
     p16(FAT + at, kind);
@@ -81,6 +81,11 @@ static unsigned ent(unsigned at, const char *txt, unsigned kind, unsigned sm)
     p64(FAT + at + 56, n);
     memcpy(FAT + at + 80u, txt, n);
     return at + 80u + pad;
+}
+
+static unsigned ent(unsigned at, const char *txt, unsigned kind, unsigned sm)
+{
+    return entb(at, txt, (unsigned)strlen(txt) + 1u, kind, sm);
 }
 
 static unsigned build(const char *txt, unsigned kind, unsigned sm)
@@ -436,7 +441,6 @@ static void crt13(void)
 {
     static const char *const HOLE[] = {
         "cudaLaunchKernelExC", "cudaLaunchCooperativeKernel",
-        "cudaFuncGetAttributes", "cudaFuncSetAttribute",
         "cudaStreamBeginCapture", "cudaStreamEndCapture",
         "cudaGraphInstantiate", "cudaGraphLaunch", "cudaGraphExecUpdate",
         "cudaGraphExecDestroy", "cudaGraphDestroy"
@@ -445,7 +449,7 @@ static void crt13(void)
         "__cudaRegisterFatBinary", "__cudaRegisterFunction",
         "cudaLaunchKernel", "cudaMalloc", "cudaMemcpyAsync",
         "cudaStreamIsCapturing", "cudaGetDeviceProperties_v2",
-        "cudaGetErrorString"
+        "cudaGetErrorString", "cudaFuncGetAttributes", "cudaFuncSetAttribute"
     };
     uint32_t n = (uint32_t)(sizeof HOLE / sizeof HOLE[0]);
     uint32_t m = (uint32_t)(sizeof REAL / sizeof REAL[0]);
@@ -466,7 +470,7 @@ static void crt13(void)
     }
     PASS();
 }
-TH_REG("crt", 13, "the eleven ggml needs that are not built refuse by name",
+TH_REG("crt", 13, "the nine ggml needs that are not built refuse by name",
        crt13)
 
 static void crt14(void)
@@ -475,10 +479,10 @@ static void crt14(void)
 
     for (uint32_t i = 0; i < all; i++)
         if (lt_eapi(i) == LT_A_CRT && lt_esta(i) == LT_E_LIVE) live++;
-    CHEQI(live, 46u);
+    CHEQI(live, 48u);
     PASS();
 }
-TH_REG("crt", 14, "forty-six of cudart's names have something behind them",
+TH_REG("crt", 14, "forty-eight of cudart's names have something behind them",
        crt14)
 
 static void crt15(void)
@@ -505,3 +509,144 @@ static void crt15(void)
 }
 TH_REG("crt", 15, "a cubin is preferred, and either kind can be asked for",
        crt15)
+
+/* ---- What a function says about itself ---- */
+
+static unsigned char CUB[4096];
+static unsigned char FA[80];
+
+static unsigned cubin(void)
+{
+    FILE  *f = fopen("tests/kernels/tri_vadd.cubin", "rb");
+    size_t n;
+
+    if (f == NULL) return 0u;
+    n = fread(CUB, 1u, sizeof CUB, f);
+    fclose(f);
+    return (n < sizeof CUB) ? (unsigned)n : 0u;
+}
+
+static int fword(unsigned o)
+{
+    int v;
+
+    memcpy(&v, FA + o, sizeof v);
+    return v;
+}
+
+static void crt16(void)
+{
+    static const int WANT[LT_FA_N] = { 1024, 0, 0, 0, 12, 89, 89, 0, 49152,
+                                       -1 };
+    unsigned n = cubin();
+    void    *mod = NULL, *fn = NULL;
+    int      v = 0, dev = 0;
+
+    if (n == 0u) SKIP("no tri_vadd.cubin here");
+    CHEQI(cudaGetDevice(&dev), cudaSuccess);
+    CHEQI(cuModuleLoadData(&mod, CUB), CUDA_SUCCESS);
+    CHEQI(cuModuleGetFunction(&fn, mod, "vector_add"), CUDA_SUCCESS);
+    for (int a = 0; a < LT_FA_N; a++) {
+        CHEQI(cuFuncGetAttribute(&v, a, fn), CUDA_SUCCESS);
+        CHEQI(v, WANT[a]);
+    }
+    CHEQI(cuFuncGetAttribute(&v, LT_FA_N, fn), CUDA_ERROR_NOT_SUPPORTED);
+
+    CHEQI(cuFuncSetAttribute(fn, 8, 65536), CUDA_SUCCESS);
+    CHEQI(cuFuncGetAttribute(&v, 8, fn), CUDA_SUCCESS);
+    CHEQI(v, 65536);
+    CHEQI(cuFuncSetAttribute(fn, 8, LT_CU_SHOPT), CUDA_SUCCESS);
+    CHEQI(cuFuncSetAttribute(fn, 8, LT_CU_SHOPT + 1), CUDA_ERROR_INVALID_VALUE);
+    CHEQI(cuFuncSetAttribute(fn, 8, -1), CUDA_ERROR_INVALID_VALUE);
+    CHEQI(cuFuncSetAttribute(fn, 9, 100), CUDA_SUCCESS);
+    CHEQI(cuFuncSetAttribute(fn, 9, -1), CUDA_SUCCESS);
+    CHEQI(cuFuncSetAttribute(fn, 9, 101), CUDA_ERROR_INVALID_VALUE);
+    CHEQI(cuFuncSetAttribute(fn, 9, -2), CUDA_ERROR_INVALID_VALUE);
+    CHEQI(cuFuncSetAttribute(fn, 0, 0), CUDA_ERROR_INVALID_VALUE);
+    CHEQI(cuFuncSetAttribute(fn, 11, 0), CUDA_ERROR_NOT_SUPPORTED);
+    CHEQI(cuModuleUnload(mod), CUDA_SUCCESS);
+    PASS();
+}
+TH_REG("crt", 16, "a cubin's kernel answers every attribute the card's driver gives for the same file",
+       crt16)
+
+static void **regc(unsigned n)
+{
+    static struct { int m; int v; const void *d; void *f; } w;
+    void   **h;
+    unsigned e;
+
+    memset(FAT, 0, sizeof FAT);
+    p32(FAT, 0xba55ed50u);
+    p16(FAT + 4, 1u);
+    p16(FAT + 6, 16u);
+    e = entb(16u, CUB, n, LT_FK_CUB, 89u);
+    p64(FAT + 8, e - 16u);
+    w.m = LT_FW_MAGIC; w.v = 1; w.d = FAT; w.f = NULL;
+    h = __cudaRegisterFatBinary(&w);
+    if (h != NULL) {
+        __cudaRegisterFunction(h, STUB, NULL, "vector_add", -1,
+                               NULL, NULL, NULL, NULL, NULL);
+        __cudaRegisterFatBinaryEnd(h);
+    }
+    return h;
+}
+
+static void crt17(void)
+{
+    unsigned n = cubin();
+    void   **h;
+
+    if (n == 0u) SKIP("no tri_vadd.cubin here");
+    h = regc(n);
+    CHNE(h, NULL);
+    memset(FA, 0xAA, sizeof FA);
+    CHEQI(cudaFuncGetAttributes(FA, STUB), cudaSuccess);
+    CHEQI(fword(0u), 0);
+    CHEQI(fword(4u), 0);
+    CHEQI(fword(8u), 0);
+    CHEQI(fword(16u), 0);
+    CHEQI(fword(24u), 1024);
+    CHEQI(fword(28u), 12);
+    CHEQI(fword(32u), 89);
+    CHEQI(fword(36u), 89);
+    CHEQI(fword(40u), 0);
+    CHEQI(fword(44u), 49152);
+    CHEQI(fword(48u), -1);
+    for (unsigned o = 52u; o < LT_FA_SIZE; o += 4u) CHEQI(fword(o), 0);
+    CHEQI(FA[LT_FA_SIZE], 0xAAu);
+
+    CHEQI(cudaFuncSetAttribute(STUB, 8, 70000), cudaSuccess);
+    CHEQI(cudaFuncGetAttributes(FA, STUB), cudaSuccess);
+    CHEQI(fword(44u), 70000);
+    CHEQI(cudaFuncSetAttribute(STUB, 8, -1), cudaErrorInvalidValue);
+    CHEQI(cudaFuncSetAttribute(STUB, 3, 0), cudaErrorInvalidValue);
+    CHEQI(cudaGetLastError(), cudaErrorInvalidValue);
+    CHEQI(cudaFuncGetAttributes(FA, &FAT[0]), cudaErrorInvalidDeviceFunction);
+    CHEQI(cudaFuncGetAttributes(NULL, STUB), cudaErrorInvalidValue);
+    (void)cudaGetLastError();
+    __cudaUnregisterFatBinary(h);
+    PASS();
+}
+TH_REG("crt", 17, "cudaFuncAttributes is written where the probe found it",
+       crt17)
+
+static void crt18(void)
+{
+    void **h = reg();
+
+    CHNE(h, NULL);
+    memset(FA, 0xAA, sizeof FA);
+    CHEQI(cudaFuncGetAttributes(FA, STUB), cudaErrorNotSupported);
+    lt_wclr();
+    CHEQI(cudaFuncGetAttributes(FA, STUB), cudaErrorNotSupported);
+    CHSTR(lt_wname(lt_wat(0)->code), "nokdesc");
+    CHEQI(lt_wat(0)->a, 2u);
+    CHEQI(FA[0], 0xAAu);
+    CHEQI(cudaFuncSetAttribute(STUB, 8, 4096), cudaSuccess);
+    (void)cudaGetLastError();
+    __cudaUnregisterFatBinary(h);
+    PASS();
+}
+TH_REG("crt", 18, "a PTX kernel states no register count, so the whole struct refuses and says which word",
+       crt18)

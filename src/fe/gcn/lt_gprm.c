@@ -227,6 +227,21 @@ static lt_kkind_t kindof(const mp_t *m, const mel_t *e)
     return LT_KK_NONE;
 }
 
+static lt_khid_t hidof(const mp_t *m, const mel_t *e)
+{
+    static const char *const HN[LT_KH_COUNT] = {
+        "hidden_block_count_x", "hidden_block_count_y", "hidden_block_count_z",
+        "hidden_group_size_x", "hidden_group_size_y", "hidden_group_size_z"
+    };
+
+    assert(m != NULL && e != NULL);
+    assert(HN[LT_KH_GSZ] != NULL);
+
+    for (uint32_t i = 0; i < (uint32_t)LT_KH_COUNT; i++)
+        if (meq(m, e, HN[i])) return (lt_khid_t)i;
+    return LT_KH_COUNT;
+}
+
 static lt_res_t onearg(mp_t *m, lt_karg_t *a, const char *nm, uint32_t k)
 {
     mmap_t o;
@@ -246,6 +261,7 @@ static lt_res_t onearg(mp_t *m, lt_karg_t *a, const char *nm, uint32_t k)
     if (!mfld(m, &o, ".value_kind", &e) || e.cls != MP_STR)
         return LT_WHY(LT_W_BADPRM, LT_EBAD, nm, k, 2u, 0u);
     a->kind = kindof(m, &e);
+    a->hid  = hidof(m, &e);
     if (a->kind == LT_KK_NONE)
         return LT_WHY(LT_W_PRMKIND, LT_EHOLE, nm, k, e.len, lt_gcn_kindn);
     return mend(m, &o) ? LT_OK : LT_W1(LT_W_BADPRM, LT_EBAD, nm);
