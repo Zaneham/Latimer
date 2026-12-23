@@ -987,3 +987,83 @@ static void ttx31(void)
     PASS();
 }
 TH_REG("ttx", 31, "the register shift picks its direction at run time", ttx31)
+
+static void ttx32(void)
+{
+    for (uint32_t m = 0u; m < 16u; m++) {
+        for (uint32_t v = 0u; v < 4u; v++) {
+            int ei = (m & 2u) != 0u, ec = (m & 1u) != 0u, ri = (m & 8u) != 0u;
+            int ok = (ei ? (v & 1u) != 0u : !ec) && (!ri || (v & 2u) != 0u);
+
+            CHEQI(low(s1(0x8a, v, 0, 0, m), LT_T_WORMHOLE),
+                  ok ? LT_OK : LT_EHOLE);
+            CHSTR(I.mnem, "SFPENCC");
+            if (ok) CHEQI(B.ins[B.nins - 1u].op, LT_IR_ALLEXEC);
+            else    CHEQI(code(), LT_W_BADEXEC);
+        }
+    }
+
+    lini(LT_T_BLACKHOLE);
+    CHEQI(lstep(s1(0x7b, 0, 3, 0, 0), LT_T_BLACKHOLE), LT_OK);
+    CHSTR(I.mnem, "SFPSETCC");
+    CHEQI(lstep(s1(0x87, 0, 0, 0, 0), LT_T_BLACKHOLE), LT_OK);
+    CHEQI(lstep(s1(0x7b, 0, 3, 0, 2), LT_T_BLACKHOLE), LT_OK);
+    CHEQI(G.nmask, 2);
+    CHEQI(lstep(s1(0x8a, 0, 0, 0, 0), LT_T_BLACKHOLE), LT_OK);
+    CHEQI(G.nmask, 2);
+    CHEQI(B.ins[B.nins - 2u].op, LT_IR_ALLEXEC);
+    CHEQI(B.ins[B.nins - 1u].op, LT_IR_CONST);
+    CHEQI(B.ins[B.nins - 1u].a[0], G.mask[1]);
+    CHEQI(lstep(s1(0x88, 0, 0, 0, 0), LT_T_BLACKHOLE), LT_OK);
+    CHEQI(G.nmask, 1);
+    PASS();
+}
+TH_REG("ttx", 32, "SFPENCC is allexec when it leaves the lane flags in charge and sets them", ttx32)
+
+#define TT_OP_SEMINIT(mx, v, sel) TT_OP(0xa3, (((mx) << 20) + ((v) << 16) + ((sel) << 2)))
+#define TT_OP_SEMGET(sel)         TT_OP(0xa5, (((sel) << 2)))
+
+static void ttx33(void)
+{
+    CHEQI(low(TT_OP_SEMWAIT(0, 1, 1), LT_T_WORMHOLE), LT_EHOLE);
+    CHEQI(code(), LT_W_NOSTATE);
+    CHSTR(lt_wat(0)->what, "sem0");
+
+    CHEQI(low(TT_OP_SEMINIT(1, 0, 3), LT_T_WORMHOLE), LT_OK);
+    CHSTR(I.mnem, "SEMINIT");
+    CHEQI(B.nins, 0);
+    CHEQI(lstep(TT_OP_SEMWAIT(0, 1, 1), LT_T_WORMHOLE), LT_EHOLE);
+    CHEQI(code(), LT_W_HNOWAIT);
+
+    CHEQI(low(TT_OP_SEMINIT(1, 0, 3), LT_T_BLACKHOLE), LT_OK);
+    CHEQI(lstep(TT_OP_SEMPOST(1), LT_T_BLACKHOLE), LT_OK);
+    CHEQI(lstep(TT_OP_SEMWAIT(0, 1, 1), LT_T_BLACKHOLE), LT_OK);
+    CHEQI(lstep(TT_OP_SEMGET(1), LT_T_BLACKHOLE), LT_OK);
+    CHEQI(lstep(TT_OP_SEMWAIT(0, 1, 2), LT_T_BLACKHOLE), LT_OK);
+    CHEQI(B.nins, 0);
+    CHEQI(lstep(TT_OP_SEMWAIT(0, 2, 1), LT_T_BLACKHOLE), LT_EHOLE);
+    CHEQI(code(), LT_W_HNOWAIT);
+    CHSTR(lt_wat(0)->what, "sem1");
+
+    CHEQI(low(TT_OP_SEMINIT(1, 1, 1), LT_T_WORMHOLE), LT_OK);
+    CHEQI(lstep(TT_OP_SEMWAIT(0, 1, 2), LT_T_WORMHOLE), LT_EHOLE);
+    CHEQI(code(), LT_W_HNOWAIT);
+
+    lini(LT_T_WORMHOLE);
+    CHEQI(lt_tcset(&G.cfg, LT_TS_SEM0, 1u), LT_OK);
+    CHEQI(lstep(TT_OP_SEMWAIT(0, 1, 1), LT_T_WORMHOLE), LT_OK);
+    CHEQI(lstep(TT_OP_SEMWAIT(0, 1, 3), LT_T_WORMHOLE), LT_EHOLE);
+    CHEQI(code(), LT_W_NOSTATE);
+    CHSTR(lt_wat(0)->what, "smax0");
+
+    CHEQI(low(TT_OP_SEMINIT(15, 14, 0x80), LT_T_WORMHOLE), LT_OK);
+    for (uint32_t k = 0; k < 4u; k++)
+        CHEQI(lstep(TT_OP_SEMPOST(0x80), LT_T_WORMHOLE), LT_OK);
+    CHEQX(lt_tcval(&G.cfg, LT_TS_SEM7), 15u);
+    CHEQI(lt_tcgot(&G.cfg, LT_TS_SEM0), 0);
+
+    CHEQI(low(TT_OP_SEMWAIT(0, 1, 0), LT_T_WORMHOLE), LT_EHOLE);
+    CHEQI(code(), LT_W_NORULE);
+    PASS();
+}
+TH_REG("ttx", 33, "a semaphore wait lowers to nothing once it is already met, and refuses when nothing here can meet it", ttx33)

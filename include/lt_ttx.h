@@ -159,6 +159,7 @@ uint32_t lt_tcval(const lt_tcfg_t *c, uint32_t f);
 void     lt_tcbad(lt_tcfg_t *c, uint32_t f);
 int      lt_tccfg(lt_tcfg_t *c, const lt_tinst_t *i);
 lt_res_t lt_tscfg(const lt_tinst_t *i, uint32_t at);
+lt_res_t lt_tcwai(const lt_tcfg_t *c, const lt_tinst_t *i, uint32_t at);
 lt_res_t lt_tcadr(lt_tcfg_t *c, const lt_tinst_t *i, uint32_t at, int st,
                   lt_tdst_t *out);
 

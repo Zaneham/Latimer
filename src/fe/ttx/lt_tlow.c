@@ -292,6 +292,13 @@ static lt_res_t track(lt_tlw_t *g, const lt_lstep_t *s, int32_t v, uint32_t at)
         return LT_OK;
     }
     if (s->op == (uint8_t)LT_IR_ELSEEXEC) return flip(g, at);
+    if (s->op == (uint8_t)LT_IR_ALLEXEC) {
+        if (g->nmask == 0u) return LT_OK;
+        v = konst(g, 1, LT_IT_PRED, at);
+        if (v == LT_V_NONE) return LT_EFULL;
+        g->mask[g->nmask - 1u] = v;
+        return LT_OK;
+    }
     if (s->op != (uint8_t)LT_IR_ANDEXEC) return LT_OK;
     if (g->nmask >= LT_MAX_TMASK)
         return LT_WHY(LT_W_EXECFULL, LT_EFULL, NULL, at, g->nmask,
@@ -451,6 +458,7 @@ lt_tlem(lt_tlw_t *g, const lt_tinst_t *i, uint32_t at)
 
     if (i->mnem == NULL) return LT_EBAD;
     if (lt_tccfg(&g->cfg, i) != 0) return LT_OK;
+    if (strcmp(i->mnem, "SEMWAIT") == 0) return lt_tcwai(&g->cfg, i, at);
     c = cwhich(i->mnem);
     if (c == 3u) return lt_tscfg(i, at);
     if (c != 0u) return lt_tdlo(g, i, at);

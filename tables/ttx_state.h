@@ -44,6 +44,22 @@ typedef enum {
     LT_TS_BLKRD,
     LT_TS_BLKWR,
     LT_TS_DESTIDX,
+    LT_TS_SEM0,
+    LT_TS_SEM1,
+    LT_TS_SEM2,
+    LT_TS_SEM3,
+    LT_TS_SEM4,
+    LT_TS_SEM5,
+    LT_TS_SEM6,
+    LT_TS_SEM7,
+    LT_TS_SMAX0,
+    LT_TS_SMAX1,
+    LT_TS_SMAX2,
+    LT_TS_SMAX3,
+    LT_TS_SMAX4,
+    LT_TS_SMAX5,
+    LT_TS_SMAX6,
+    LT_TS_SMAX7,
     LT_TS_COUNT
 } lt_tsid_t;
 
@@ -52,6 +68,7 @@ typedef enum {
     LT_TB_CFG,
     LT_TB_RWC,
     LT_TB_LAN,
+    LT_TB_SYN,
     LT_TB_NONE
 } lt_tbank_t;
 
