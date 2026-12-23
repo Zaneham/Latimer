@@ -1991,6 +1991,8 @@ static lt_res_t cvtok(const lt_sinst_t *i, int fi, uint32_t at)
     if (strcmp(i->mnem, "i2fc") == 0 && (ss != 2u || ds != 2u))
         return LT_WHY(LT_W_FIELDVAL, LT_EHOLE, lt_sfnm[LT_SN_SSZ], at, ss, ds);
     /* per probe obj/nvx/cvtf16s32.cubin */
+    if (!fi && ds == 1u && ss == 2u && r == 0u && i->f[LT_SN_SGN] != 0u)
+        return LT_OK;
     if (!fi && ds == 1u)
         return LT_WHY(LT_W_NOSOURCE, LT_EHOLE, lt_sfnm[LT_SN_DSZ], at, ds, 2u);
     if (szflt(fi ? ss : ds) == LT_IT_NONE)
@@ -2049,6 +2051,11 @@ static lt_res_t do_cvt(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
         v = cvtr(s, dt, st, v, (uint32_t)LT_RM_RNE, at);
         /* per probe obj/nvx/ntz.jrnl */
         if (i->f[LT_SN_NTZ] == 0u) v = f2inan(s, st, dt, x, v, at);
+    } else if (ds == 1u) {
+        v = cvtr(s, LT_IT_F16, st, v, RMAP[r], at);
+        v = un(s, LT_IR_MOV, LT_IT_B32, v, at);
+        v = bin(s, LT_IR_BAND, LT_IT_U32, v, konst(s, 0xffff, LT_IT_U32, at), at);
+        dt = LT_IT_B32;
     } else {
         v = cvtr(s, dt, st, v, RMAP[r], at);
     }

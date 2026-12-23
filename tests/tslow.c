@@ -4012,6 +4012,28 @@ static void slow141(void)
 }
 TH_REG("slow", 141, "i2f takes its integer width from ssz and its float from dsz", slow141)
 
+static void slow168(void)
+{
+    static const uint32_t CARD[16][2] = {
+        { 0u,          0x0000u }, { 1u,          0x3C00u },
+        { 0xFFFFFFFFu, 0xBC00u }, { 33u,         0x5020u },
+        { 2049u,       0x6800u }, { 2051u,       0x6802u },
+        { 4097u,       0x6C00u }, { 65519u,      0x7BFFu },
+        { 65520u,      0x7C00u }, { 100000u,     0x7C00u },
+        { 0xFFFE7960u, 0xFC00u }, { 0x7FFFFFFFu, 0x7C00u },
+        { 0x80000000u, 0xFC00u }, { 65504u,      0x7BFFu },
+        { 65535u,      0x7C00u }, { 0xFFFF0010u, 0xFC00u }
+    };
+
+    TH_NEEDHOST();
+    for (uint32_t k = 0; k < 16u; k++)
+        CHEQX(i2fw(2u, 1u, 1u, CARD[k][0], 0u), CARD[k][1]);
+    CHEQX(i2fw(2u, 1u, 0u, 1u, 0u), 0xFFFFFFFFu);
+    CHEQX(i2fw(1u, 1u, 1u, 1u, 0u), 0xFFFFFFFFu);
+    PASS();
+}
+TH_REG("slow", 168, "a signed word into f16 is what the card gave, zeros above it, and the unmeasured widths refuse", slow168)
+
 static uint32_t f2iw(uint32_t op, uint32_t ss, uint32_t ds, uint32_t r,
                      uint32_t lo, uint32_t hi, uint32_t rb)
 {
