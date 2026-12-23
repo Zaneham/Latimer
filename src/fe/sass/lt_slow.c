@@ -639,10 +639,11 @@ static const char *bramod(const lt_sinst_t *i)
     assert(i->mnem != NULL);
 
     any = i->f[LT_SN_PS] == S_PT && i->f[LT_SN_PN] == 0u;
-    if (i->f[LT_SN_BU] == 0u) return any ? "any" : "cond";
+    if (i->f[LT_SN_BU] == 0u && i->f[LT_SN_BS] == 0u)
+        return any ? "any" : "cond";
     if (!any || i->f[LT_SN_PRED] != S_PT || i->f[LT_SN_PNOT] != 0u)
-        return "split";
-    return "whole";
+        return "guard";
+    return (i->f[LT_SN_BU] != 0u) ? "whole" : "split";
 }
 
 static const char *smod(const lt_sinst_t *i, char *o, uint32_t n)
@@ -844,7 +845,7 @@ static const struct { const char *mn; uint8_t f[12]; uint8_t n; } XTRA[61] = {
     { "shf",   { LT_SN_RIGHT, LT_SN_WRAP, LT_SN_HI }, 3u },
     { "fmnmx", { LT_SN_PN, LT_SN_FTZ }, 2u },
     { "imnmx", { LT_SN_PN }, 1u },
-    { "bra",   { LT_SN_PN, LT_SN_BU }, 2u },
+    { "bra",   { LT_SN_PN, LT_SN_BU, LT_SN_BS }, 3u },
     { "sel",   { LT_SN_PN    }, 1u },
     { "fsel",  { LT_SN_PN    }, 1u },
     { "plop3", { LT_SN_PD, LT_SN_PD1, LT_SN_PS, LT_SN_PN, LT_SN_PS1,
