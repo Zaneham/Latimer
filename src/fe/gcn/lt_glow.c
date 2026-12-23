@@ -1219,6 +1219,72 @@ static lt_res_t mfma(lt_glow_t *g, const lt_inst_t *i, const lt_lstep_t *s,
     return LT_OK;
 }
 
+/* ---- Lane permute ---- */
+
+static int32_t op3(lt_glow_t *g, uint32_t op, lt_itype_t ty, int32_t x,
+                   int32_t y, uint32_t at)
+{
+    int32_t a[3];
+
+    assert(g != NULL);
+    assert(ty < LT_IT_COUNT);
+
+    a[0] = lt_bval(g->b); a[1] = x; a[2] = y;
+    return emit(g, op, ty, a, 3u, 0, at);
+}
+
+static int32_t bpidx(lt_glow_t *g, const lt_inst_t *i, uint32_t at)
+{
+    int     old = g->tgt < LT_G_GFX1030;
+    int32_t x, l;
+
+    assert(g != NULL && i != NULL);
+    assert(lt_ghas(i, LT_GF_ADDR) && lt_ghas(i, LT_GF_OFFSET0));
+
+    /* per cdna3-isa 12.12 */
+    x = op3(g, LT_IR_IADD, LT_IT_U32, vreg(g, i->f[LT_GF_ADDR], LT_IT_U32, at),
+            konst(g, (int64_t)i->f[LT_GF_OFFSET0], LT_IT_U32, at), at);
+    x = shift(g, LT_IR_BSHR, LT_IT_U32, x, 2u, at);
+    x = op3(g, LT_IR_BAND, LT_IT_U32, x,
+            konst(g, old ? 63 : 31, LT_IT_U32, at), at);
+    /* per rdna3-isa 12.5.2 */
+    if (old || g->b->wave != 64u) return x;
+    l = lt_bval(g->b);
+    l = emit(g, LT_IR_SREG, LT_IT_U32, &l, 1u, LT_SR_LANE, at);
+    l = op3(g, LT_IR_BAND, LT_IT_U32, l, konst(g, 32, LT_IT_U32, at), at);
+    return op3(g, LT_IR_BOR, LT_IT_U32, x, l, at);
+}
+
+static lt_res_t bperm(lt_glow_t *g, const lt_inst_t *i, uint32_t at)
+{
+    int32_t a[4], x, v, e;
+
+    assert(g != NULL && i != NULL);
+    assert(i->mnem != NULL);
+
+    if (!lt_ghas(i, LT_GF_ADDR) || !lt_ghas(i, LT_GF_OFFSET0)
+        || !lt_ghas(i, LT_GF_DATA0) || !lt_ghas(i, LT_GF_VDST))
+        return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+    x = bpidx(g, i, at);
+    a[0] = lt_bval(g->b);
+    a[1] = vreg(g, i->f[LT_GF_DATA0], LT_IT_B32, at);
+    a[2] = x;
+    v = emit(g, LT_IR_SHUFFLE, LT_IT_B32, a, 3u, 0, at);
+    if (g->nmask != 0u) {
+        e = op3(g, LT_IR_BSHR, LT_IT_B64, xmask(g, at), x, at);
+        e = op3(g, LT_IR_BAND, LT_IT_B64, e, konst(g, 1, LT_IT_B64, at), at);
+        a[0] = lt_bval(g->b); a[1] = e; a[2] = konst(g, 0, LT_IT_B64, at);
+        a[3] = emit(g, LT_IR_CMP, LT_IT_B64, a, 3u, LT_CM_NE, at);
+        a[0] = lt_bval(g->b); a[1] = v; a[2] = konst(g, 0, LT_IT_B32, at);
+        v = emit(g, LT_IR_SEL, LT_IT_B32, a, 4u, 0, at);
+    }
+    a[0] = vreg(g, i->f[LT_GF_VDST], LT_IT_B32, at);
+    a[1] = v;
+    if (emit(g, LT_IR_MOV, LT_IT_B32, a, 2u, 0, at) == LT_V_NONE)
+        return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+    return LT_OK;
+}
+
 static uint32_t cbits(const lt_inst_t *i)
 {
     static const uint8_t SC[4] = { LT_GM_NONE, LT_GM_SC0, LT_GM_SC1,
@@ -1348,6 +1414,7 @@ static lt_res_t step(lt_glow_t *g, const lt_inst_t *i, const lt_lstep_t *s,
     assert(s->na <= LT_MAX_LARG);
 
     if (s->op == (uint8_t)LT_IR_MATMUL) return mfma(g, i, s, at);
+    if (s->op == (uint8_t)LT_IR_SHUFFLE) return bperm(g, i, at);
 
     for (uint32_t j = 0; j < s->na; j++) {
         if ((fl & LT_IF_LABEL) != 0u && j + 1u == s->na) a[j] = label(g, i, at);

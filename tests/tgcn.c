@@ -2478,3 +2478,35 @@ static void gcn97(void)
     PASS();
 }
 TH_REG("gcn", 97, "s_and_not1_b32 into exec narrows the wave the way s_andn2_b32 did", gcn97)
+
+static void gcn98(void)
+{
+    static const uint32_t w[22] = {
+        0xF4080100u, 0xF8000000u, 0x30020082u, 0xBF89FC07u,
+        0xDC520000u, 0x02040001u, 0xDC520040u, 0x03040001u,
+        0xBF8903F7u, 0xDACC0000u, 0x04000203u, 0xBF89FC07u,
+        0xDC6A0000u, 0x00060401u, 0x7C960088u, 0x917E6A7Eu,
+        0xDACC0010u, 0x05000203u, 0xBF89FC07u, 0xDC6A0040u,
+        0x00060501u, 0xBFB00000u
+    };
+    static int32_t in[32], out[32];
+
+    TH_NEEDHOST();
+    for (int32_t k = 0; k < 16; k++) {
+        in[k]       = 100 + k;
+        in[k + 16]  = ((k + 1) % 16) * 4 + 0x80;
+        out[k]      = 0x5A;
+        out[k + 16] = 0x5A;
+    }
+    in[31] = 20 * 4;
+    run32(w, 22u, (const float *)(void *)in, (float *)(void *)out);
+    CHEQI(count(LT_IR_SHUFFLE), 2u);
+    CHEQI(count(LT_IR_READEXEC), 1u);
+    for (int32_t k = 0; k < 15; k++) CHEQ(out[k], 101 + k);
+    CHEQ(out[15], 0);
+    for (int32_t k = 0; k < 3; k++)  CHEQ(out[16 + k], 105 + k);
+    for (int32_t k = 3; k < 8; k++)  CHEQ(out[16 + k], 0);
+    for (int32_t k = 8; k < 16; k++) CHEQ(out[16 + k], 0x5A);
+    PASS();
+}
+TH_REG("gcn", 98, "a backward permute wraps its index and reads nought from a lane that is off", gcn98)

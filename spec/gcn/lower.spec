@@ -804,6 +804,7 @@ lower scratch_store_dword   b32  -> lstore %base, %off, %vdata
 lower scratch_store_b32     b32  -> lstore %base, %off, %vdata
 
 lower ds_nop                none -> nop
+lower ds_bpermute_b32       b32  when offset1 = 0 -> shuffle %vdst, %data0, %base
 
 lower ds_read_b32           b32  -> sload  %vdst, %base, %off
 lower ds_load_b32           b32  -> sload  %vdst, %base, %off
