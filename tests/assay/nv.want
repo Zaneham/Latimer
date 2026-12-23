@@ -18,26 +18,26 @@
 
 const.u32      mov    R16 #7 pnot=0 pred=7 quad=f
 const.u32      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-const.u32      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+const.u32      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 const.u64      mov    R16 #7 pnot=0 pred=7 quad=f
 const.u64      mov    R17 #0 pnot=0 pred=7 quad=f
 const.u64      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-const.u64      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+const.u64      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 mov.b32        mov    R16 #1 pnot=0 pred=7 quad=f
 mov.b32        mov    R17 R16 pnot=0 pred=7 quad=f
 mov.b32        exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-mov.b32        bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+mov.b32        bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 mov.b64        mov    R16 #1 pnot=0 pred=7 quad=f
 mov.b64        mov    R17 #0 pnot=0 pred=7 quad=f
 mov.b64        mov    R18 R16 pnot=0 pred=7 quad=f
 mov.b64        mov    R19 R17 pnot=0 pred=7 quad=f
 mov.b64        exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-mov.b64        bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+mov.b64        bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 iadd.i32       mov    R16 #1 pnot=0 pred=7 quad=f
 iadd.i32       mov    R17 #1 pnot=0 pred=7 quad=f
 iadd.i32       iadd3  R18 R16 R17 R255 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=7 xn0=1 xn1=1
 iadd.i32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-iadd.i32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+iadd.i32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 iadd.i64       mov    R16 #1 pnot=0 pred=7 quad=f
 iadd.i64       mov    R17 #0 pnot=0 pred=7 quad=f
 iadd.i64       mov    R18 #1 pnot=0 pred=7 quad=f
@@ -45,21 +45,21 @@ iadd.i64       mov    R19 #0 pnot=0 pred=7 quad=f
 iadd.i64       iadd3  R20 R16 R18 R255 pnot=0 pov0=0 pov1=7 pred=7 x0=7 x1=7 xn0=1 xn1=1
 iadd.i64       iadd3  R21 R17 R19 R255 abs2 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=0 xn0=1 xn1=0
 iadd.i64       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-iadd.i64       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+iadd.i64       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 isub.i32       mov    R16 #1 pnot=0 pred=7 quad=f
 isub.i32       mov    R17 #1 pnot=0 pred=7 quad=f
 isub.i32       iadd3  R18 R16 R17 neg1 R255 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=7 xn0=1 xn1=1
 isub.i32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-isub.i32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+isub.i32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 ineg.i32       mov    R16 #1 pnot=0 pred=7 quad=f
 ineg.i32       iadd3  R17 R255 R16 neg1 R255 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=7 xn0=1 xn1=1
 ineg.i32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-ineg.i32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+ineg.i32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 imul.i32       mov    R16 #1 pnot=0 pred=7 quad=f
 imul.i32       mov    R17 #1 pnot=0 pred=7 quad=f
 imul.i32       imad   R18 R16 R17 R255 cneg=0 pd=7 pnot=0 pred=7 sgn=1 x=0 x1=0 xn1=0
 imul.i32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-imul.i32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+imul.i32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 imul.u64       mov    R16 #1 pnot=0 pred=7 quad=f
 imul.u64       mov    R17 #0 pnot=0 pred=7 quad=f
 imul.u64       mov    R18 #1 pnot=0 pred=7 quad=f
@@ -69,24 +69,24 @@ imul.u64       imadhi R21 R16 R18 R255 pnot=0 pred=7 sgn=0 unclaimed=00000000000
 imul.u64       imad   R21 R16 R19 R21 cneg=0 pd=7 pnot=0 pred=7 sgn=0 x=0 x1=0 xn1=0
 imul.u64       imad   R21 R17 R18 R21 cneg=0 pd=7 pnot=0 pred=7 sgn=0 x=0 x1=0 xn1=0
 imul.u64       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-imul.u64       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+imul.u64       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 imulh.u32      mov    R16 #1 pnot=0 pred=7 quad=f
 imulh.u32      mov    R17 #1 pnot=0 pred=7 quad=f
 imulh.u32      imadhi R18 R16 R17 R255 pnot=0 pred=7 sgn=0 unclaimed=00000000000e00000000000000000000
 imulh.u32      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-imulh.u32      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+imulh.u32      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 imin.i32       mov    R16 #1 pnot=0 pred=7 quad=f
 imin.i32       mov    R17 #1 pnot=0 pred=7 quad=f
 imin.i32       isetp  R16 R17 acc=7 an=0 cmp=1 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=1
 imin.i32       sel    R18 R16 R17 pn=0 pnot=0 pred=7 ps=0
 imin.i32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-imin.i32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+imin.i32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 imax.u32       mov    R16 #1 pnot=0 pred=7 quad=f
 imax.u32       mov    R17 #1 pnot=0 pred=7 quad=f
 imax.u32       isetp  R16 R17 acc=7 an=0 cmp=4 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 imax.u32       sel    R18 R16 R17 pn=0 pnot=0 pred=7 ps=0
 imax.u32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-imax.u32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+imax.u32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 imin.i64       mov    R16 #1 pnot=0 pred=7 quad=f
 imin.i64       mov    R17 #0 pnot=0 pred=7 quad=f
 imin.i64       mov    R18 #1 pnot=0 pred=7 quad=f
@@ -96,12 +96,12 @@ imin.i64       isetp  R17 R19 acc=7 an=0 cmp=1 ex=1 lcmp=1 ln=0 pd=0 pd1=7 pnot=
 imin.i64       sel    R20 R16 R18 pn=0 pnot=0 pred=7 ps=0
 imin.i64       sel    R21 R17 R19 pn=0 pnot=0 pred=7 ps=0
 imin.i64       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-imin.i64       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+imin.i64       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 band.b32       mov    R16 #1 pnot=0 pred=7 quad=f
 band.b32       mov    R17 #1 pnot=0 pred=7 quad=f
 band.b32       lop3   R18 R16 R17 R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 band.b32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-band.b32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+band.b32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 bor.b64        mov    R16 #1 pnot=0 pred=7 quad=f
 bor.b64        mov    R17 #0 pnot=0 pred=7 quad=f
 bor.b64        mov    R18 #1 pnot=0 pred=7 quad=f
@@ -109,26 +109,26 @@ bor.b64        mov    R19 #0 pnot=0 pred=7 quad=f
 bor.b64        lop3   R20 R16 R18 R255 lut=fc pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 bor.b64        lop3   R21 R17 R19 R255 lut=fc pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 bor.b64        exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-bor.b64        bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+bor.b64        bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 bnot.b32       mov    R16 #1 pnot=0 pred=7 quad=f
 bnot.b32       lop3   R17 R16 R255 R255 lut=f pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 bnot.b32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-bnot.b32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+bnot.b32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 bshl.b32       mov    R16 #1 pnot=0 pred=7 quad=f
 bshl.b32       mov    R17 #1 pnot=0 pred=7 quad=f
 bshl.b32       shf    R18 R16 R17 R255 hi=0 pnot=0 pred=7 right=0 ty=3 wrap=1
 bshl.b32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-bshl.b32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+bshl.b32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 bshr.b32       mov    R16 #1 pnot=0 pred=7 quad=f
 bshr.b32       mov    R17 #1 pnot=0 pred=7 quad=f
 bshr.b32       shf    R18 R255 R17 R16 hi=1 pnot=0 pred=7 right=1 ty=3 wrap=1
 bshr.b32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-bshr.b32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+bshr.b32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 bsar.i32       mov    R16 #1 pnot=0 pred=7 quad=f
 bsar.i32       mov    R17 #1 pnot=0 pred=7 quad=f
 bsar.i32       shf    R18 R255 R17 R16 hi=1 pnot=0 pred=7 right=1 ty=2 wrap=1
 bsar.i32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-bsar.i32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+bsar.i32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 bshl.b64       mov    R16 #1 pnot=0 pred=7 quad=f
 bshl.b64       mov    R17 #0 pnot=0 pred=7 quad=f
 bshl.b64       mov    R18 #1 pnot=0 pred=7 quad=f
@@ -136,11 +136,11 @@ bshl.b64       mov    R19 #0 pnot=0 pred=7 quad=f
 bshl.b64       shf    R20 R16 R18 R255 hi=0 pnot=0 pred=7 right=0 ty=1 wrap=1
 bshl.b64       shf    R21 R16 R18 R17 hi=1 pnot=0 pred=7 right=0 ty=1 wrap=1
 bshl.b64       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-bshl.b64       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+bshl.b64       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 bpopc.b32      mov    R16 #1 pnot=0 pred=7 quad=f
 bpopc.b32      popc   R17 R16 pnot=0 pred=7
 bpopc.b32      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-bpopc.b32      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+bpopc.b32      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 bpopc.b64      mov    R16 #1 pnot=0 pred=7 quad=f
 bpopc.b64      mov    R17 #0 pnot=0 pred=7 quad=f
 bpopc.b64      popc   R0 R16 pnot=0 pred=7
@@ -148,12 +148,12 @@ bpopc.b64      popc   R1 R17 pnot=0 pred=7
 bpopc.b64      iadd3  R18 R0 R1 R255 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=7 xn0=1 xn1=1
 bpopc.b64      mov    R19 R255 pnot=0 pred=7 quad=f
 bpopc.b64      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-bpopc.b64      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+bpopc.b64      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 bclz.b32       mov    R16 #1 pnot=0 pred=7 quad=f
 bclz.b32       flo    R17 R16 pd=7 pnot=0 pred=7 rsa=0 sgn=0
 bclz.b32       iadd3  R17 R17 neg0 #1f R255 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=7 xn0=1 xn1=1
 bclz.b32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-bclz.b32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+bclz.b32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 bclz.b64       mov    R16 #1 pnot=0 pred=7 quad=f
 bclz.b64       mov    R17 #0 pnot=0 pred=7 quad=f
 bclz.b64       flo    R0 R17 pd=7 pnot=0 pred=7 rsa=0 sgn=0
@@ -165,24 +165,24 @@ bclz.b64       isetp  R17 R255 acc=7 an=0 cmp=5 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot
 bclz.b64       sel    R18 R0 R1 pn=0 pnot=0 pred=7 ps=0
 bclz.b64       mov    R19 R255 pnot=0 pred=7 quad=f
 bclz.b64       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-bclz.b64       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+bclz.b64       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 bbrev.b32      mov    R16 #1 pnot=0 pred=7 quad=f
 bbrev.b32      brev   R17 R16 pnot=0 pred=7
 bbrev.b32      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-bbrev.b32      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+bbrev.b32      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 bbrev.b64      mov    R16 #1 pnot=0 pred=7 quad=f
 bbrev.b64      mov    R17 #0 pnot=0 pred=7 quad=f
 bbrev.b64      brev   R0 R17 pnot=0 pred=7
 bbrev.b64      brev   R19 R16 pnot=0 pred=7
 bbrev.b64      mov    R18 R0 pnot=0 pred=7 quad=f
 bbrev.b64      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-bbrev.b64      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+bbrev.b64      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 cmp.i32.lt     mov    R16 #1 pnot=0 pred=7 quad=f
 cmp.i32.lt     mov    R17 #1 pnot=0 pred=7 quad=f
 cmp.i32.lt     isetp  R16 R17 acc=7 an=0 cmp=1 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=1
 cmp.i32.lt     sel    R18 R255 #1 pn=1 pnot=0 pred=7 ps=0
 cmp.i32.lt     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-cmp.i32.lt     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+cmp.i32.lt     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 cmp.u64.lt     mov    R16 #1 pnot=0 pred=7 quad=f
 cmp.u64.lt     mov    R17 #0 pnot=0 pred=7 quad=f
 cmp.u64.lt     mov    R18 #1 pnot=0 pred=7 quad=f
@@ -191,13 +191,13 @@ cmp.u64.lt     isetp  R16 R18 acc=7 an=0 cmp=1 ex=0 lcmp=7 ln=1 pd=1 pd1=7 pnot=
 cmp.u64.lt     isetp  R17 R19 acc=7 an=0 cmp=1 ex=1 lcmp=1 ln=0 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 cmp.u64.lt     sel    R20 R255 #1 pn=1 pnot=0 pred=7 ps=0
 cmp.u64.lt     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-cmp.u64.lt     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+cmp.u64.lt     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 cmp.f32.geu    mov    R16 #1 pnot=0 pred=7 quad=f
 cmp.f32.geu    mov    R17 #1 pnot=0 pred=7 quad=f
 cmp.f32.geu    fsetp  R16 R17 acc=7 an=0 cmp=e ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
 cmp.f32.geu    sel    R18 R255 #1 pn=1 pnot=0 pred=7 ps=0
 cmp.f32.geu    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-cmp.f32.geu    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+cmp.f32.geu    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 cmp.f64.lt     mov    R16 #1 pnot=0 pred=7 quad=f
 cmp.f64.lt     mov    R17 #0 pnot=0 pred=7 quad=f
 cmp.f64.lt     mov    R18 #1 pnot=0 pred=7 quad=f
@@ -205,7 +205,7 @@ cmp.f64.lt     mov    R19 #0 pnot=0 pred=7 quad=f
 cmp.f64.lt     dsetp  R16 R18 acc=7 an=0 cmp=1 pd=0 pd1=7 pnot=0 pred=7 setop=0
 cmp.f64.lt     sel    R20 R255 #1 pn=1 pnot=0 pred=7 ps=0
 cmp.f64.lt     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-cmp.f64.lt     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+cmp.f64.lt     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 sel.i32        mov    R16 #1 pnot=0 pred=7 quad=f
 sel.i32        mov    R17 #1 pnot=0 pred=7 quad=f
 sel.i32        mov    R18 #1 pnot=0 pred=7 quad=f
@@ -213,7 +213,7 @@ sel.i32        mov    R18 #1 pnot=0 pred=7 quad=f
 sel.i32        isetp  R18 R255 acc=7 an=0 cmp=5 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 sel.i32        sel    R19 R16 R17 pn=0 pnot=0 pred=7 ps=0
 sel.i32        exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-sel.i32        bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+sel.i32        bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 sel.b64        mov    R16 #1 pnot=0 pred=7 quad=f
 sel.b64        mov    R17 #0 pnot=0 pred=7 quad=f
 sel.b64        mov    R18 #1 pnot=0 pred=7 quad=f
@@ -225,28 +225,28 @@ sel.b64        isetp  R20 R255 acc=7 an=0 cmp=5 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot
 sel.b64        sel    R22 R16 R18 pn=0 pnot=0 pred=7 ps=0
 sel.b64        sel    R23 R17 R19 pn=0 pnot=0 pred=7 ps=0
 sel.b64        exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-sel.b64        bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+sel.b64        bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fadd.f32       mov    R16 #1 pnot=0 pred=7 quad=f
 fadd.f32       mov    R17 #1 pnot=0 pred=7 quad=f
 fadd.f32       fadd   R18 R16 R17 R0 ftz=0 pnot=0 pred=7 rnd=0 sat=0
 fadd.f32       fsetp  R18 R18 acc=7 an=0 cmp=8 ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
 fadd.f32       sel    R18 R18 #7fc00000 pn=1 pnot=0 pred=7 ps=0
 fadd.f32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fadd.f32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fadd.f32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fsub.f32       mov    R16 #1 pnot=0 pred=7 quad=f
 fsub.f32       mov    R17 #1 pnot=0 pred=7 quad=f
 fsub.f32       fadd   R18 R16 R17 neg1 R0 ftz=0 pnot=0 pred=7 rnd=0 sat=0
 fsub.f32       fsetp  R18 R18 acc=7 an=0 cmp=8 ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
 fsub.f32       sel    R18 R18 #7fc00000 pn=1 pnot=0 pred=7 ps=0
 fsub.f32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fsub.f32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fsub.f32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fmul.f32       mov    R16 #1 pnot=0 pred=7 quad=f
 fmul.f32       mov    R17 #1 pnot=0 pred=7 quad=f
 fmul.f32       fmul   R18 R16 R17 R255 dnz=0 ftz=0 pdiv=4 pnot=0 pred=7 rnd=3 sat=0
 fmul.f32       fsetp  R18 R18 acc=7 an=0 cmp=8 ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
 fmul.f32       sel    R18 R18 #7fc00000 pn=1 pnot=0 pred=7 ps=0
 fmul.f32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fmul.f32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fmul.f32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fma.f32        mov    R16 #1 pnot=0 pred=7 quad=f
 fma.f32        mov    R17 #1 pnot=0 pred=7 quad=f
 fma.f32        mov    R18 #1 pnot=0 pred=7 quad=f
@@ -254,15 +254,15 @@ fma.f32        ffma   R19 R16 R17 R18 dnz=0 ftz=0 pnot=0 pred=7 rnd=0 sat=0
 fma.f32        fsetp  R19 R19 acc=7 an=0 cmp=8 ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
 fma.f32        sel    R19 R19 #7fc00000 pn=1 pnot=0 pred=7 ps=0
 fma.f32        exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fma.f32        bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fma.f32        bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fneg.f32       mov    R16 #1 pnot=0 pred=7 quad=f
 fneg.f32       lop3   R17 R16 #80000000 R255 lut=3c pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 fneg.f32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fneg.f32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fneg.f32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fabs.f32       mov    R16 #1 pnot=0 pred=7 quad=f
 fabs.f32       lop3   R17 R16 #7fffffff R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 fabs.f32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fabs.f32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fabs.f32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fmin.f32       mov    R16 #1 pnot=0 pred=7 quad=f
 fmin.f32       mov    R17 #1 pnot=0 pred=7 quad=f
 fmin.f32       fsetp  R16 R17 acc=7 an=0 cmp=1 ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
@@ -270,7 +270,7 @@ fmin.f32       sel    R18 R16 R17 pn=0 pnot=0 pred=7 ps=0
 fmin.f32       fsetp  R16 R17 acc=7 an=0 cmp=8 ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
 fmin.f32       sel    R18 R18 #7fc00000 pn=1 pnot=0 pred=7 ps=0
 fmin.f32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fmin.f32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fmin.f32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fmax.f32       mov    R16 #1 pnot=0 pred=7 quad=f
 fmax.f32       mov    R17 #1 pnot=0 pred=7 quad=f
 fmax.f32       fsetp  R16 R17 acc=7 an=0 cmp=4 ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
@@ -278,29 +278,29 @@ fmax.f32       sel    R18 R16 R17 pn=0 pnot=0 pred=7 ps=0
 fmax.f32       fsetp  R16 R17 acc=7 an=0 cmp=8 ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
 fmax.f32       sel    R18 R18 #7fc00000 pn=1 pnot=0 pred=7 ps=0
 fmax.f32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fmax.f32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fmax.f32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fsat.f32       mov    R16 #1 pnot=0 pred=7 quad=f
 fsat.f32       fsetp  R16 R255 acc=7 an=0 cmp=4 ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
 fsat.f32       sel    R0 R16 R255 pn=0 pnot=0 pred=7 ps=0
 fsat.f32       fsetp  R0 #3f800000 acc=7 an=0 cmp=1 ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
 fsat.f32       sel    R17 R0 #3f800000 pn=0 pnot=0 pred=7 ps=0
 fsat.f32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fsat.f32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fsat.f32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fftz.f32       mov    R16 #1 pnot=0 pred=7 quad=f
 fftz.f32       lop3   R0 R16 #7f800000 R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 fftz.f32       lop3   R1 R16 #80000000 R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 fftz.f32       isetp  R0 R255 acc=7 an=0 cmp=5 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 fftz.f32       sel    R17 R16 R1 pn=0 pnot=0 pred=7 ps=0
 fftz.f32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fftz.f32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fftz.f32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fsqrt.f32      mov    R16 #1 pnot=0 pred=7 quad=f
 fsqrt.f32      mufu   R17 R16 f16=0 mop=8 pnot=0 pred=7
 fsqrt.f32      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fsqrt.f32      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fsqrt.f32      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 frcp.f32       mov    R16 #1 pnot=0 pred=7 quad=f
 frcp.f32       mufu   R17 R16 f16=0 mop=4 pnot=0 pred=7
 frcp.f32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-frcp.f32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+frcp.f32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 flog2.f32      mov    R16 #1 pnot=0 pred=7 quad=f
 flog2.f32      lop3   R0 R16 #7fffffff R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 flog2.f32      fsetp  R0 #800000 acc=7 an=0 cmp=e ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
@@ -312,19 +312,19 @@ flog2.f32      mov    R3 #c1c00000 pnot=0 pred=7 quad=f
 flog2.f32      fadd   R3 R2 R3 R0 ftz=0 pnot=0 pred=7 rnd=0 sat=0
 flog2.f32      sel    R17 R2 R3 pn=0 pnot=0 pred=7 ps=0
 flog2.f32      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-flog2.f32      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+flog2.f32      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 ffloor.f32     mov    R16 #1 pnot=0 pred=7 quad=f
 ffloor.f32     frnd   R17 R16 dsz=2 ftz=0 pnot=0 pred=7 rnd=1 ssz=2
 ffloor.f32     fsetp  R17 R17 acc=7 an=0 cmp=8 ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
 ffloor.f32     sel    R17 R17 #7fc00000 pn=1 pnot=0 pred=7 ps=0
 ffloor.f32     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-ffloor.f32     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+ffloor.f32     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 ftrunc.f32     mov    R16 #1 pnot=0 pred=7 quad=f
 ftrunc.f32     frnd   R17 R16 dsz=2 ftz=0 pnot=0 pred=7 rnd=3 ssz=2
 ftrunc.f32     fsetp  R17 R17 acc=7 an=0 cmp=8 ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
 ftrunc.f32     sel    R17 R17 #7fc00000 pn=1 pnot=0 pred=7 ps=0
 ftrunc.f32     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-ftrunc.f32     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+ftrunc.f32     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fadd.f64       mov    R16 #1 pnot=0 pred=7 quad=f
 fadd.f64       mov    R17 #0 pnot=0 pred=7 quad=f
 fadd.f64       mov    R18 #1 pnot=0 pred=7 quad=f
@@ -334,7 +334,7 @@ fadd.f64       dsetp  R20 R20 acc=7 an=0 cmp=8 pd=0 pd1=7 pnot=0 pred=7 setop=0
 fadd.f64       sel    R20 R20 #0 pn=1 pnot=0 pred=7 ps=0
 fadd.f64       sel    R21 R21 #7ff80000 pn=1 pnot=0 pred=7 ps=0
 fadd.f64       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fadd.f64       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fadd.f64       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fsub.f64       mov    R16 #1 pnot=0 pred=7 quad=f
 fsub.f64       mov    R17 #0 pnot=0 pred=7 quad=f
 fsub.f64       mov    R18 #1 pnot=0 pred=7 quad=f
@@ -344,7 +344,7 @@ fsub.f64       dsetp  R20 R20 acc=7 an=0 cmp=8 pd=0 pd1=7 pnot=0 pred=7 setop=0
 fsub.f64       sel    R20 R20 #0 pn=1 pnot=0 pred=7 ps=0
 fsub.f64       sel    R21 R21 #7ff80000 pn=1 pnot=0 pred=7 ps=0
 fsub.f64       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fsub.f64       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fsub.f64       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fmul.f64       mov    R16 #1 pnot=0 pred=7 quad=f
 fmul.f64       mov    R17 #0 pnot=0 pred=7 quad=f
 fmul.f64       mov    R18 #1 pnot=0 pred=7 quad=f
@@ -354,7 +354,7 @@ fmul.f64       dsetp  R20 R20 acc=7 an=0 cmp=8 pd=0 pd1=7 pnot=0 pred=7 setop=0
 fmul.f64       sel    R20 R20 #0 pn=1 pnot=0 pred=7 ps=0
 fmul.f64       sel    R21 R21 #7ff80000 pn=1 pnot=0 pred=7 ps=0
 fmul.f64       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fmul.f64       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fmul.f64       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fma.f64        mov    R16 #1 pnot=0 pred=7 quad=f
 fma.f64        mov    R17 #0 pnot=0 pred=7 quad=f
 fma.f64        mov    R18 #1 pnot=0 pred=7 quad=f
@@ -366,7 +366,7 @@ fma.f64        dsetp  R22 R22 acc=7 an=0 cmp=8 pd=0 pd1=7 pnot=0 pred=7 setop=0
 fma.f64        sel    R22 R22 #0 pn=1 pnot=0 pred=7 ps=0
 fma.f64        sel    R23 R23 #7ff80000 pn=1 pnot=0 pred=7 ps=0
 fma.f64        exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fma.f64        bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fma.f64        bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fmin.f64       mov    R16 #1 pnot=0 pred=7 quad=f
 fmin.f64       mov    R17 #0 pnot=0 pred=7 quad=f
 fmin.f64       mov    R18 #1 pnot=0 pred=7 quad=f
@@ -378,49 +378,49 @@ fmin.f64       dsetp  R16 R18 acc=7 an=0 cmp=8 pd=0 pd1=7 pnot=0 pred=7 setop=0
 fmin.f64       sel    R20 R20 #0 pn=1 pnot=0 pred=7 ps=0
 fmin.f64       sel    R21 R21 #7ff80000 pn=1 pnot=0 pred=7 ps=0
 fmin.f64       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fmin.f64       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fmin.f64       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fneg.f64       mov    R16 #1 pnot=0 pred=7 quad=f
 fneg.f64       mov    R17 #0 pnot=0 pred=7 quad=f
 fneg.f64       mov    R18 R16 pnot=0 pred=7 quad=f
 fneg.f64       lop3   R19 R17 #80000000 R255 lut=3c pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 fneg.f64       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fneg.f64       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fneg.f64       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 cvt.f32.i32    mov    R16 #1 pnot=0 pred=7 quad=f
 cvt.f32.i32    i2f    R17 R16 dsz=2 pnot=0 pred=7 rnd=0 sgn=1 ssz=2 sub=0
 cvt.f32.i32    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-cvt.f32.i32    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+cvt.f32.i32    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 cvt.i32.f32    mov    R16 #1 pnot=0 pred=7 quad=f
 cvt.i32.f32    f2i    R17 R16 dsz=2 ftz=0 ntz=0 pnot=0 pred=7 rnd=3 sgn=1 ssz=2
 cvt.i32.f32    fsetp  R16 R16 acc=7 an=0 cmp=8 ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
 cvt.i32.f32    sel    R17 R17 #0 pn=1 pnot=0 pred=7 ps=0
 cvt.i32.f32    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-cvt.i32.f32    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+cvt.i32.f32    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 cvt.u64.u32    mov    R16 #1 pnot=0 pred=7 quad=f
 cvt.u64.u32    mov    R18 R16 pnot=0 pred=7 quad=f
 cvt.u64.u32    mov    R19 R255 pnot=0 pred=7 quad=f
 cvt.u64.u32    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-cvt.u64.u32    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+cvt.u64.u32    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 cvt.i64.i32    mov    R16 #1 pnot=0 pred=7 quad=f
 cvt.i64.i32    mov    R18 R16 pnot=0 pred=7 quad=f
 cvt.i64.i32    isetp  R16 R255 acc=7 an=0 cmp=1 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=1
 cvt.i64.i32    sel    R19 R255 #ffffffff pn=1 pnot=0 pred=7 ps=0
 cvt.i64.i32    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-cvt.i64.i32    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+cvt.i64.i32    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 cvt.u32.u64    mov    R16 #1 pnot=0 pred=7 quad=f
 cvt.u32.u64    mov    R17 #0 pnot=0 pred=7 quad=f
 cvt.u32.u64    mov    R18 R16 pnot=0 pred=7 quad=f
 cvt.u32.u64    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-cvt.u32.u64    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+cvt.u32.u64    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 cvt.u16.u32    mov    R16 #1 pnot=0 pred=7 quad=f
 cvt.u16.u32    lop3   R17 R16 #ffff R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 cvt.u16.u32    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-cvt.u16.u32    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+cvt.u16.u32    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 cvt.i8.i32     mov    R16 #1 pnot=0 pred=7 quad=f
 cvt.i8.i32     lop3   R0 R16 #ff R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 cvt.i8.i32     lop3   R0 R0 #80 R255 lut=3c pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 cvt.i8.i32     iadd3  R17 R0 #ffffff80 R255 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=7 xn0=1 xn1=1
 cvt.i8.i32     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-cvt.i8.i32     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+cvt.i8.i32     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 load.b32       mov    R16 #0 pnot=0 pred=7 quad=f
 load.b32       mov    R18 c0[160] pnot=0 pred=7 quad=f
 load.b32       mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -428,7 +428,7 @@ load.b32       mov    R16 #10 pnot=0 pred=7 quad=f
 load.b32       mov    R17 #0 pnot=0 pred=7 quad=f
 load.b32       ldg    R20 b76=0 e=1 ev=1 off=10 ord=0 pd=7 pnot=0 pred=7 ra=12 rp=0 rpn=0 ty=4 ub=1 ue=1 ur=3f
 load.b32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-load.b32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+load.b32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 load.b64       mov    R16 #0 pnot=0 pred=7 quad=f
 load.b64       mov    R18 c0[160] pnot=0 pred=7 quad=f
 load.b64       mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -436,7 +436,7 @@ load.b64       mov    R16 #10 pnot=0 pred=7 quad=f
 load.b64       mov    R17 #0 pnot=0 pred=7 quad=f
 load.b64       ldg    R20 b76=0 e=1 ev=1 off=10 ord=0 pd=7 pnot=0 pred=7 ra=12 rp=0 rpn=0 ty=5 ub=1 ue=1 ur=3f
 load.b64       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-load.b64       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+load.b64       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 store.b32      mov    R16 #0 pnot=0 pred=7 quad=f
 store.b32      mov    R18 c0[160] pnot=0 pred=7 quad=f
 store.b32      mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -445,33 +445,33 @@ store.b32      mov    R17 #0 pnot=0 pred=7 quad=f
 store.b32      mov    R20 #1 pnot=0 pred=7 quad=f
 store.b32      stg    b76=0 e=1 ev=1 off=10 ord=0 pnot=0 pred=7 ra=12 rb=14 ty=4 ub=1 ue=1 ur=3f
 store.b32      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-store.b32      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+store.b32      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 sload.b32      mov    R16 #0 pnot=0 pred=7 quad=f
 sload.b32      mov    R18 #10 pnot=0 pred=7 quad=f
 sload.b32      mov    R19 #0 pnot=0 pred=7 quad=f
 sload.b32      lds    R17 off=10 pnot=0 pred=7 ra=10 str=0 ty=4 ub=0 ur=0 zd=0
 sload.b32      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-sload.b32      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+sload.b32      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 sstore.u16     mov    R16 #0 pnot=0 pred=7 quad=f
 sstore.u16     mov    R18 #10 pnot=0 pred=7 quad=f
 sstore.u16     mov    R19 #0 pnot=0 pred=7 quad=f
 sstore.u16     mov    R17 #1 pnot=0 pred=7 quad=f
 sstore.u16     sts    off=10 pnot=0 pred=7 ra=10 rb=11 str=0 ty=2 ub=0
 sstore.u16     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-sstore.u16     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+sstore.u16     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 lload.b64      mov    R16 #0 pnot=0 pred=7 quad=f
 lload.b64      mov    R18 #10 pnot=0 pred=7 quad=f
 lload.b64      mov    R19 #0 pnot=0 pred=7 quad=f
 lload.b64      ldl    R20 ev=1 off=10 pnot=0 pred=7 ra=10 ty=5 ub=0 ur=0
 lload.b64      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-lload.b64      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+lload.b64      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 lstore.b32     mov    R16 #0 pnot=0 pred=7 quad=f
 lstore.b32     mov    R18 #10 pnot=0 pred=7 quad=f
 lstore.b32     mov    R19 #0 pnot=0 pred=7 quad=f
 lstore.b32     mov    R17 #1 pnot=0 pred=7 quad=f
 lstore.b32     stl    ev=1 off=10 pnot=0 pred=7 ra=10 rb=11 ty=4 ub=0
 lstore.b32     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-lstore.b32     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+lstore.b32     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 atomadd.u32    mov    R16 #0 pnot=0 pred=7 quad=f
 atomadd.u32    mov    R18 c0[160] pnot=0 pred=7 quad=f
 atomadd.u32    mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -480,7 +480,7 @@ atomadd.u32    mov    R17 #0 pnot=0 pred=7 quad=f
 atomadd.u32    mov    R20 #1 pnot=0 pred=7 quad=f
 atomadd.u32    atomg  R21 aop=0 aty=0 e=1 ev=1 off=10 ord=7 pd=7 pnot=0 pred=7 ra=12 rb=14 ub=1 ue=1 ur=3f
 atomadd.u32    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-atomadd.u32    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+atomadd.u32    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 atomxch.b32    mov    R16 #0 pnot=0 pred=7 quad=f
 atomxch.b32    mov    R18 c0[160] pnot=0 pred=7 quad=f
 atomxch.b32    mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -489,7 +489,7 @@ atomxch.b32    mov    R17 #0 pnot=0 pred=7 quad=f
 atomxch.b32    mov    R20 #1 pnot=0 pred=7 quad=f
 atomxch.b32    atomg  R21 aop=8 aty=0 e=1 ev=1 off=10 ord=7 pd=7 pnot=0 pred=7 ra=12 rb=14 ub=1 ue=1 ur=3f
 atomxch.b32    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-atomxch.b32    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+atomxch.b32    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 atommin.i32    mov    R16 #0 pnot=0 pred=7 quad=f
 atommin.i32    mov    R18 c0[160] pnot=0 pred=7 quad=f
 atommin.i32    mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -498,7 +498,7 @@ atommin.i32    mov    R17 #0 pnot=0 pred=7 quad=f
 atommin.i32    mov    R20 #1 pnot=0 pred=7 quad=f
 atommin.i32    atomg  R21 aop=1 aty=1 e=1 ev=1 off=10 ord=7 pd=7 pnot=0 pred=7 ra=12 rb=14 ub=1 ue=1 ur=3f
 atommin.i32    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-atommin.i32    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+atommin.i32    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 atommax.i32    mov    R16 #0 pnot=0 pred=7 quad=f
 atommax.i32    mov    R18 c0[160] pnot=0 pred=7 quad=f
 atommax.i32    mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -507,7 +507,7 @@ atommax.i32    mov    R17 #0 pnot=0 pred=7 quad=f
 atommax.i32    mov    R20 #1 pnot=0 pred=7 quad=f
 atommax.i32    atomg  R21 aop=2 aty=1 e=1 ev=1 off=10 ord=7 pd=7 pnot=0 pred=7 ra=12 rb=14 ub=1 ue=1 ur=3f
 atommax.i32    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-atommax.i32    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+atommax.i32    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 atommin.u32    mov    R16 #0 pnot=0 pred=7 quad=f
 atommin.u32    mov    R18 c0[160] pnot=0 pred=7 quad=f
 atommin.u32    mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -516,7 +516,7 @@ atommin.u32    mov    R17 #0 pnot=0 pred=7 quad=f
 atommin.u32    mov    R20 #1 pnot=0 pred=7 quad=f
 atommin.u32    atomg  R21 aop=1 aty=0 e=1 ev=1 off=10 ord=7 pd=7 pnot=0 pred=7 ra=12 rb=14 ub=1 ue=1 ur=3f
 atommin.u32    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-atommin.u32    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+atommin.u32    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 atomcas.u32    mov    R16 #0 pnot=0 pred=7 quad=f
 atomcas.u32    mov    R18 c0[160] pnot=0 pred=7 quad=f
 atomcas.u32    mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -526,51 +526,51 @@ atomcas.u32    mov    R20 #1 pnot=0 pred=7 quad=f
 atomcas.u32    mov    R21 #1 pnot=0 pred=7 quad=f
 atomcas.u32    atomgc R22 aty=0 e=1 ev=1 off=10 ord=7 pd=7 pnot=0 pred=7 ra=12 rb=14 rc=15
 atomcas.u32    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-atomcas.u32    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+atomcas.u32    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 redadd.u32     mov    R16 #1 pnot=0 pred=7 quad=f
 redadd.u32     redux  UR0 pnot=0 pred=7 ra=10 rop=3 sgn=0
 redadd.u32     mov    R17 UR0 pnot=0 pred=7 quad=f
 redadd.u32     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-redadd.u32     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+redadd.u32     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 redmin.i32     mov    R16 #1 pnot=0 pred=7 quad=f
 redmin.i32     redux  UR0 pnot=0 pred=7 ra=10 rop=4 sgn=1
 redmin.i32     mov    R17 UR0 pnot=0 pred=7 quad=f
 redmin.i32     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-redmin.i32     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+redmin.i32     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 ballot.u32     mov    R16 #1 pnot=0 pred=7 quad=f
 ballot.u32     isetp  R16 R255 acc=7 an=0 cmp=5 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 ballot.u32     vote   R17 pd=7 pn=0 pnot=0 pred=7 ps=0 vop=1
 ballot.u32     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-ballot.u32     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+ballot.u32     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 readexec.u32   vote   R16 pd=7 pn=0 pnot=0 pred=7 ps=7 vop=1
 readexec.u32   exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-readexec.u32   bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+readexec.u32   bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 vany.pred      mov    R16 #1 pnot=0 pred=7 quad=f
 vany.pred      isetp  R16 R255 acc=7 an=0 cmp=5 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 vany.pred      vote   R255 pd=1 pn=0 pnot=0 pred=7 ps=0 vop=1
 vany.pred      sel    R17 R255 #1 pn=1 pnot=0 pred=7 ps=1
 vany.pred      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-vany.pred      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+vany.pred      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 vall.pred      mov    R16 #1 pnot=0 pred=7 quad=f
 vall.pred      isetp  R16 R255 acc=7 an=0 cmp=5 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 vall.pred      vote   R255 pd=1 pn=0 pnot=0 pred=7 ps=0 vop=0
 vall.pred      sel    R17 R255 #1 pn=1 pnot=0 pred=7 ps=1
 vall.pred      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-vall.pred      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+vall.pred      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 shuffle.u32    mov    R16 #1 pnot=0 pred=7 quad=f
 shuffle.u32    mov    R17 #1 pnot=0 pred=7 quad=f
 shuffle.u32    isetp  R17 #20 acc=7 an=0 cmp=6 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 shuffle.u32    shfl   R18 ic=1f pd=7 pnot=0 pred=7 ra=10 rb=11 smod=0
 shuffle.u32    sel    R18 R255 R18 pn=0 pnot=0 pred=7 ps=0
 shuffle.u32    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-shuffle.u32    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+shuffle.u32    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 readlane.u32   mov    R16 #1 pnot=0 pred=7 quad=f
 readlane.u32   mov    R17 #1 pnot=0 pred=7 quad=f
 readlane.u32   isetp  R17 #20 acc=7 an=0 cmp=6 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 readlane.u32   shfl   R18 ic=1f pd=7 pnot=0 pred=7 ra=10 rb=11 smod=0
 readlane.u32   sel    R18 R255 R18 pn=0 pnot=0 pred=7 ps=0
 readlane.u32   exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-readlane.u32   bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+readlane.u32   bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 readfrst.u32   mov    R16 #1 pnot=0 pred=7 quad=f
 readfrst.u32   vote   R0 pd=7 pn=0 pnot=0 pred=7 ps=7 vop=1
 readfrst.u32   brev   R0 R0 pnot=0 pred=7
@@ -578,7 +578,7 @@ readfrst.u32   flo    R0 R0 pd=7 pnot=0 pred=7 rsa=0 sgn=0
 readfrst.u32   iadd3  R0 R0 neg0 #1f R255 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=7 xn0=1 xn1=1
 readfrst.u32   shfl   R17 ic=1f pd=7 pnot=0 pred=7 ra=10 rb=0 smod=0
 readfrst.u32   exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-readfrst.u32   bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+readfrst.u32   bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 redadd.i8      mov    R16 #1 pnot=0 pred=7 quad=f
 redadd.i8      lop3   R0 R16 #ff R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 redadd.i8      lop3   R0 R0 #80 R255 lut=3c pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
@@ -589,7 +589,7 @@ redadd.i8      lop3   R0 R1 #ff R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 redadd.i8      lop3   R0 R0 #80 R255 lut=3c pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 redadd.i8      iadd3  R17 R0 #ffffff80 R255 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=7 xn0=1 xn1=1
 redadd.i8      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-redadd.i8      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+redadd.i8      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 redand.b64     mov    R16 #1 pnot=0 pred=7 quad=f
 redand.b64     mov    R17 #0 pnot=0 pred=7 quad=f
 redand.b64     redux  UR0 pnot=0 pred=7 ra=10 rop=0 sgn=0
@@ -597,44 +597,44 @@ redand.b64     mov    R18 UR0 pnot=0 pred=7 quad=f
 redand.b64     redux  UR0 pnot=0 pred=7 ra=11 rop=0 sgn=0
 redand.b64     mov    R19 UR0 pnot=0 pred=7 quad=f
 redand.b64     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-redand.b64     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+redand.b64     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 sreg.lane      s2r    R16 idx=0 pnot=0 pred=7
 sreg.lane      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-sreg.lane      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+sreg.lane      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 sreg.lidx      s2r    R16 idx=21 pnot=0 pred=7
 sreg.lidx      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-sreg.lidx      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+sreg.lidx      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 sreg.lszx      mov    R16 c0[0] pnot=0 pred=7 quad=f
 sreg.lszx      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-sreg.lszx      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+sreg.lszx      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 sreg.stack     mov    R16 c0[28] pnot=0 pred=7 quad=f
 sreg.stack     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-sreg.stack     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+sreg.stack     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 sreg.lmem      mov    R16 c0[20] pnot=0 pred=7 quad=f
 sreg.lmem      mov    R17 c0[24] pnot=0 pred=7 quad=f
 sreg.lmem      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-sreg.lmem      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+sreg.lmem      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 bar            bar    al=0 pnot=0 pred=7
 bar            exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-bar            bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+bar            bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fence          membar mmio=0 pnot=0 pred=7 sc=0 scp=0
 fence          exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fence          bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fence          bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fence.group    membar mmio=0 pnot=0 pred=7 sc=0 scp=0
 fence.group    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fence.group    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fence.group    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fence.agent    membar mmio=0 pnot=0 pred=7 sc=0 scp=2
 fence.agent    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fence.agent    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fence.agent    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fence.system   membar mmio=0 pnot=0 pred=7 sc=0 scp=3
 fence.system   exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fence.system   bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fence.system   bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 exit           exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
 exit           exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-exit           bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+exit           bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 trap           bpt    pnot=0 pred=7 unclaimed=0000000003b000000000000400000000
 trap           exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-trap           bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+trap           bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 idiv.i32       mov    R16 #1 pnot=0 pred=7 quad=f
 idiv.i32       mov    R17 #1 pnot=0 pred=7 quad=f
 idiv.i32       shf    R0 R255 #1f R16 hi=1 pnot=0 pred=7 right=1 ty=2 wrap=1
@@ -694,7 +694,7 @@ idiv.i32       iadd3  R3 R3 R0 neg1 R255 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=7 x
 idiv.i32       isetp  R17 R255 acc=7 an=0 cmp=2 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 idiv.i32       sel    R18 R3 #0 pn=1 pnot=0 pred=7 ps=0
 idiv.i32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-idiv.i32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+idiv.i32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 irem.u32       mov    R16 #1 pnot=0 pred=7 quad=f
 irem.u32       mov    R17 #1 pnot=0 pred=7 quad=f
 irem.u32       mov    R14 R16 pnot=0 pred=7 quad=f
@@ -745,7 +745,7 @@ irem.u32       mov    R3 R2 pnot=0 pred=7 quad=f
 irem.u32       isetp  R17 R255 acc=7 an=0 cmp=2 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 irem.u32       sel    R18 R3 #0 pn=1 pnot=0 pred=7 ps=0
 irem.u32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-irem.u32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+irem.u32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 imulh.i64      mov    R16 #1 pnot=0 pred=7 quad=f
 imulh.i64      mov    R17 #0 pnot=0 pred=7 quad=f
 imulh.i64      mov    R18 #1 pnot=0 pred=7 quad=f
@@ -787,7 +787,7 @@ imulh.i64      iadd3  R11 R11 R2 R255 abs2 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=0
 imulh.i64      mov    R20 R10 pnot=0 pred=7 quad=f
 imulh.i64      mov    R21 R11 pnot=0 pred=7 quad=f
 imulh.i64      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-imulh.i64      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+imulh.i64      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fdiv.f32       mov    R16 #1 pnot=0 pred=7 quad=f
 fdiv.f32       mov    R17 #1 pnot=0 pred=7 quad=f
 fdiv.f32       mov    R14 R16 pnot=0 pred=7 quad=f
@@ -839,7 +839,7 @@ fdiv.f32       fsetp  R14 R15 acc=7 an=0 cmp=8 ftz=0 pd=0 pd1=7 pnot=0 pred=7 se
 fdiv.f32       sel    R1 R1 #7fc00000 pn=1 pnot=0 pred=7 ps=0
 fdiv.f32       mov    R18 R1 pnot=0 pred=7 quad=f
 fdiv.f32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fdiv.f32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fdiv.f32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fldexp.f32     mov    R16 #1 pnot=0 pred=7 quad=f
 fldexp.f32     mov    R17 #1 pnot=0 pred=7 quad=f
 fldexp.f32     isetp  R17 #190 acc=7 an=0 cmp=4 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=1
@@ -856,7 +856,7 @@ fldexp.f32     f2f    R18 R4 dsz=2 ftz=0 pnot=0 pred=7 rnd=0 ssz=3
 fldexp.f32     fsetp  R18 R18 acc=7 an=0 cmp=8 ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
 fldexp.f32     sel    R18 R18 #7fc00000 pn=1 pnot=0 pred=7 ps=0
 fldexp.f32     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fldexp.f32     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fldexp.f32     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 ffrexpm.f32    mov    R16 #1 pnot=0 pred=7 quad=f
 ffrexpm.f32    shf    R0 R255 #17 R16 hi=1 pnot=0 pred=7 right=1 ty=3 wrap=1
 ffrexpm.f32    lop3   R0 R0 #ff R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
@@ -881,7 +881,7 @@ ffrexpm.f32    sel    R6 R16 #7fc00000 pn=1 pnot=0 pred=7 ps=1
 ffrexpm.f32    isetp  R0 #ff acc=7 an=0 cmp=2 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 ffrexpm.f32    sel    R17 R6 R17 pn=0 pnot=0 pred=7 ps=0
 ffrexpm.f32    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-ffrexpm.f32    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+ffrexpm.f32    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 ffrexpe.f32    mov    R16 #1 pnot=0 pred=7 quad=f
 ffrexpe.f32    shf    R0 R255 #17 R16 hi=1 pnot=0 pred=7 right=1 ty=3 wrap=1
 ffrexpe.f32    lop3   R0 R0 #ff R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
@@ -898,7 +898,7 @@ ffrexpe.f32    sel    R17 R17 #0 pn=1 pnot=0 pred=7 ps=0
 ffrexpe.f32    isetp  R0 #ff acc=7 an=0 cmp=2 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 ffrexpe.f32    sel    R17 R17 #0 pn=1 pnot=0 pred=7 ps=0
 ffrexpe.f32    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-ffrexpe.f32    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+ffrexpe.f32    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fadd.f16       mov    R16 #1 pnot=0 pred=7 quad=f
 fadd.f16       mov    R17 #1 pnot=0 pred=7 quad=f
 fadd.f16       f2f    R14 R16 dsz=2 ftz=0 pnot=0 pred=7 rnd=0 ssz=1
@@ -910,7 +910,7 @@ fadd.f16       lop3   R3 R18 #7fff R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps
 fadd.f16       isetp  R3 #7c00 acc=7 an=0 cmp=4 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 fadd.f16       sel    R18 R18 #7e00 pn=1 pnot=0 pred=7 ps=0
 fadd.f16       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fadd.f16       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fadd.f16       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fmul.bf16      mov    R16 #1 pnot=0 pred=7 quad=f
 fmul.bf16      mov    R17 #1 pnot=0 pred=7 quad=f
 fmul.bf16      shf    R14 R16 #10 R255 hi=0 pnot=0 pred=7 right=0 ty=3 wrap=1
@@ -927,7 +927,7 @@ fmul.bf16      lop3   R3 R18 #7fff R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps
 fmul.bf16      isetp  R3 #7f80 acc=7 an=0 cmp=4 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 fmul.bf16      sel    R18 R18 #7fc0 pn=1 pnot=0 pred=7 ps=0
 fmul.bf16      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fmul.bf16      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fmul.bf16      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fma.f16        mov    R16 #1 pnot=0 pred=7 quad=f
 fma.f16        mov    R17 #1 pnot=0 pred=7 quad=f
 fma.f16        mov    R18 #1 pnot=0 pred=7 quad=f
@@ -937,7 +937,7 @@ fma.f16        lop3   R3 R19 #7fff R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps
 fma.f16        isetp  R3 #7c00 acc=7 an=0 cmp=4 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 fma.f16        sel    R19 R19 #7e00 pn=1 pnot=0 pred=7 ps=0
 fma.f16        exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fma.f16        bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fma.f16        bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fsqrt.f16      mov    R16 #1 pnot=0 pred=7 quad=f
 fsqrt.f16      f2f    R14 R16 dsz=2 ftz=0 pnot=0 pred=7 rnd=0 ssz=1
 fsqrt.f16      mufu   R12 R14 f16=0 mop=8 pnot=0 pred=7
@@ -947,7 +947,7 @@ fsqrt.f16      lop3   R3 R17 #7fff R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps
 fsqrt.f16      isetp  R3 #7c00 acc=7 an=0 cmp=4 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 fsqrt.f16      sel    R17 R17 #7e00 pn=1 pnot=0 pred=7 ps=0
 fsqrt.f16      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fsqrt.f16      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fsqrt.f16      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 cmp.f16.lt     mov    R16 #1 pnot=0 pred=7 quad=f
 cmp.f16.lt     mov    R17 #1 pnot=0 pred=7 quad=f
 cmp.f16.lt     f2f    R0 R16 dsz=2 ftz=0 pnot=0 pred=7 rnd=0 ssz=1
@@ -955,7 +955,7 @@ cmp.f16.lt     f2f    R1 R17 dsz=2 ftz=0 pnot=0 pred=7 rnd=0 ssz=1
 cmp.f16.lt     fsetp  R0 R1 acc=7 an=0 cmp=1 ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
 cmp.f16.lt     sel    R18 R255 #1 pn=1 pnot=0 pred=7 ps=0
 cmp.f16.lt     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-cmp.f16.lt     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+cmp.f16.lt     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 cmp.bf16.lt    mov    R16 #1 pnot=0 pred=7 quad=f
 cmp.bf16.lt    mov    R17 #1 pnot=0 pred=7 quad=f
 cmp.bf16.lt    shf    R0 R16 #10 R255 hi=0 pnot=0 pred=7 right=0 ty=3 wrap=1
@@ -963,7 +963,7 @@ cmp.bf16.lt    shf    R1 R17 #10 R255 hi=0 pnot=0 pred=7 right=0 ty=3 wrap=1
 cmp.bf16.lt    fsetp  R0 R1 acc=7 an=0 cmp=1 ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
 cmp.bf16.lt    sel    R18 R255 #1 pn=1 pnot=0 pred=7 ps=0
 cmp.bf16.lt    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-cmp.bf16.lt    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+cmp.bf16.lt    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 cvt.f16.i32    mov    R16 #1 pnot=0 pred=7 quad=f
 cvt.f16.i32    i2f    R0 R16 dsz=2 pnot=0 pred=7 rnd=0 sgn=1 ssz=2 sub=0
 cvt.f16.i32    f2f    R17 R0 dsz=1 ftz=0 pnot=0 pred=7 rnd=0 ssz=2
@@ -972,7 +972,7 @@ cvt.f16.i32    lop3   R3 R17 #7fff R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps
 cvt.f16.i32    isetp  R3 #7c00 acc=7 an=0 cmp=4 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 cvt.f16.i32    sel    R17 R17 #7e00 pn=1 pnot=0 pred=7 ps=0
 cvt.f16.i32    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-cvt.f16.i32    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+cvt.f16.i32    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 cvt.f16.f32    mov    R16 #1 pnot=0 pred=7 quad=f
 cvt.f16.f32    mov    R0 R16 pnot=0 pred=7 quad=f
 cvt.f16.f32    f2f    R17 R0 dsz=1 ftz=0 pnot=0 pred=7 rnd=0 ssz=2
@@ -981,14 +981,14 @@ cvt.f16.f32    lop3   R3 R17 #7fff R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps
 cvt.f16.f32    isetp  R3 #7c00 acc=7 an=0 cmp=4 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 cvt.f16.f32    sel    R17 R17 #7e00 pn=1 pnot=0 pred=7 ps=0
 cvt.f16.f32    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-cvt.f16.f32    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+cvt.f16.f32    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 cvt.f32.f16    mov    R16 #1 pnot=0 pred=7 quad=f
 cvt.f32.f16    f2f    R0 R16 dsz=2 ftz=0 pnot=0 pred=7 rnd=0 ssz=1
 cvt.f32.f16    mov    R17 R0 pnot=0 pred=7 quad=f
 cvt.f32.f16    fsetp  R17 R17 acc=7 an=0 cmp=8 ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
 cvt.f32.f16    sel    R17 R17 #7fc00000 pn=1 pnot=0 pred=7 ps=0
 cvt.f32.f16    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-cvt.f32.f16    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+cvt.f32.f16    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 cvt.f16.f64    mov    R16 #1 pnot=0 pred=7 quad=f
 cvt.f16.f64    mov    R17 #0 pnot=0 pred=7 quad=f
 cvt.f16.f64    f2f    R18 R16 dsz=1 ftz=0 pnot=0 pred=7 rnd=0 ssz=3
@@ -997,7 +997,7 @@ cvt.f16.f64    lop3   R3 R18 #7fff R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps
 cvt.f16.f64    isetp  R3 #7c00 acc=7 an=0 cmp=4 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 cvt.f16.f64    sel    R18 R18 #7e00 pn=1 pnot=0 pred=7 ps=0
 cvt.f16.f64    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-cvt.f16.f64    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+cvt.f16.f64    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 cvt.bf16.f32   mov    R16 #1 pnot=0 pred=7 quad=f
 cvt.bf16.f32   mov    R0 R16 pnot=0 pred=7 quad=f
 cvt.bf16.f32   fsetp  R0 R0 acc=7 an=0 cmp=8 ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
@@ -1011,16 +1011,16 @@ cvt.bf16.f32   lop3   R3 R17 #7fff R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps
 cvt.bf16.f32   isetp  R3 #7f80 acc=7 an=0 cmp=4 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 cvt.bf16.f32   sel    R17 R17 #7fc0 pn=1 pnot=0 pred=7 ps=0
 cvt.bf16.f32   exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-cvt.bf16.f32   bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+cvt.bf16.f32   bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 brc            bssy   bar=0 off=14 pn=0 pnot=0 pred=7 ps=7
 brc            mov    R16 #1 pnot=0 pred=7 quad=f
 brc            isetp  R16 R255 acc=7 an=0 cmp=5 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
-brc            bra    bu=0 off=4 pn=0 pnot=0 pred=7 ps=0
+brc            bra    bs=0 bu=0 off=4 pn=0 pnot=0 pred=7 ps=0
 brc            mov    R16 #2 pnot=0 pred=7 quad=f
 brc            bsync  bar=0 pn=0 pnot=0 pred=7 ps=7
 brc            mov    R16 #3 pnot=0 pred=7 quad=f
 brc            exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-brc            bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+brc            bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fdiv.f64       mov    R16 #1 pnot=0 pred=7 quad=f
 fdiv.f64       mov    R17 #0 pnot=0 pred=7 quad=f
 fdiv.f64       mov    R18 #1 pnot=0 pred=7 quad=f
@@ -1163,7 +1163,7 @@ fdiv.f64       mov    R15 #7ff80000 pnot=0 pred=7 quad=f
 fdiv.f64       sel    R20 R14 R12 pn=0 pnot=0 pred=7 ps=0
 fdiv.f64       sel    R21 R15 R13 pn=0 pnot=0 pred=7 ps=0
 fdiv.f64       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fdiv.f64       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fdiv.f64       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fsqrt.f64      mov    R16 #1 pnot=0 pred=7 quad=f
 fsqrt.f64      mov    R17 #0 pnot=0 pred=7 quad=f
 fsqrt.f64      shf    R0 R255 #14 R17 hi=1 pnot=0 pred=7 right=1 ty=3 wrap=1
@@ -1224,7 +1224,7 @@ fsqrt.f64      mov    R9 #7ff80000 pnot=0 pred=7 quad=f
 fsqrt.f64      sel    R18 R8 R6 pn=0 pnot=0 pred=7 ps=0
 fsqrt.f64      sel    R19 R9 R7 pn=0 pnot=0 pred=7 ps=0
 fsqrt.f64      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fsqrt.f64      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fsqrt.f64      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 frcp.f64       mov    R16 #1 pnot=0 pred=7 quad=f
 frcp.f64       mov    R17 #0 pnot=0 pred=7 quad=f
 frcp.f64       mov    R12 #0 pnot=0 pred=7 quad=f
@@ -1343,7 +1343,7 @@ frcp.f64       mov    R15 #7ff80000 pnot=0 pred=7 quad=f
 frcp.f64       sel    R18 R14 R12 pn=0 pnot=0 pred=7 ps=0
 frcp.f64       sel    R19 R15 R13 pn=0 pnot=0 pred=7 ps=0
 frcp.f64       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-frcp.f64       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+frcp.f64       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 flog2.f64      mov    R16 #1 pnot=0 pred=7 quad=f
 flog2.f64      mov    R17 #0 pnot=0 pred=7 quad=f
 flog2.f64      mov    R12 #0 pnot=0 pred=7 quad=f
@@ -1462,7 +1462,7 @@ flog2.f64      mov    R9 #7ff80000 pnot=0 pred=7 quad=f
 flog2.f64      sel    R18 R8 R18 pn=0 pnot=0 pred=7 ps=0
 flog2.f64      sel    R19 R9 R19 pn=0 pnot=0 pred=7 ps=0
 flog2.f64      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-flog2.f64      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+flog2.f64      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fexp2.f32      mov    R16 #1 pnot=0 pred=7 quad=f
 fexp2.f32      fsetp  R16 #c2fc0000 acc=7 an=0 cmp=e ftz=0 pd=0 pd1=7 pnot=0 pred=7 setop=0
 fexp2.f32      mov    R0 #3f000000 pnot=0 pred=7 quad=f
@@ -1472,11 +1472,11 @@ fexp2.f32      mufu   R1 R0 f16=0 mop=2 pnot=0 pred=7
 fexp2.f32      fmul   R2 R1 R1 R255 dnz=0 ftz=0 pdiv=4 pnot=0 pred=7 rnd=0 sat=0
 fexp2.f32      sel    R17 R1 R2 pn=0 pnot=0 pred=7 ps=0
 fexp2.f32      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fexp2.f32      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fexp2.f32      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fsin.f32       mov    R16 #1 pnot=0 pred=7 quad=f
 fsin.f32       mufu   R17 R16 f16=0 mop=1 pnot=0 pred=7
 fsin.f32       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fsin.f32       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fsin.f32       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 idiv.i64       mov    R16 #1 pnot=0 pred=7 quad=f
 idiv.i64       mov    R17 #0 pnot=0 pred=7 quad=f
 idiv.i64       mov    R18 #1 pnot=0 pred=7 quad=f
@@ -1514,7 +1514,7 @@ idiv.i64       iadd3  R4 R4 R0 neg1 R255 pnot=0 pov0=0 pov1=7 pred=7 x0=7 x1=7 x
 idiv.i64       iadd3  R5 R5 R1 R255 abs2 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=0 xn0=1 xn1=0
 idiv.i64       iadd3  R3 R3 #ffffffff R255 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=7 xn0=1 xn1=1
 idiv.i64       isetp  R3 R255 acc=7 an=0 cmp=5 ex=0 lcmp=7 ln=1 pd=1 pd1=7 pnot=0 pred=7 setop=0 sgn=0
-idiv.i64       bra    bu=0 off=ffffffffffb4 pn=0 pnot=0 pred=7 ps=1
+idiv.i64       bra    bs=0 bu=0 off=ffffffffffb4 pn=0 pnot=0 pred=7 ps=1
 idiv.i64       iadd3  R0 R255 R6 neg1 R255 pnot=0 pov0=0 pov1=7 pred=7 x0=7 x1=7 xn0=1 xn1=1
 idiv.i64       lop3   R1 R7 R255 R255 lut=f pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 idiv.i64       iadd3  R1 R255 R1 R255 abs2 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=0 xn0=1 xn1=0
@@ -1527,7 +1527,7 @@ idiv.i64       isetp  R0 R255 acc=7 an=0 cmp=5 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=
 idiv.i64       sel    R20 R8 R255 pn=0 pnot=0 pred=7 ps=0
 idiv.i64       sel    R21 R9 R255 pn=0 pnot=0 pred=7 ps=0
 idiv.i64       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-idiv.i64       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+idiv.i64       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 irem.u64       mov    R16 #1 pnot=0 pred=7 quad=f
 irem.u64       mov    R17 #0 pnot=0 pred=7 quad=f
 irem.u64       mov    R18 #1 pnot=0 pred=7 quad=f
@@ -1557,7 +1557,7 @@ irem.u64       iadd3  R4 R4 R0 neg1 R255 pnot=0 pov0=0 pov1=7 pred=7 x0=7 x1=7 x
 irem.u64       iadd3  R5 R5 R1 R255 abs2 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=0 xn0=1 xn1=0
 irem.u64       iadd3  R3 R3 #ffffffff R255 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=7 xn0=1 xn1=1
 irem.u64       isetp  R3 R255 acc=7 an=0 cmp=5 ex=0 lcmp=7 ln=1 pd=1 pd1=7 pnot=0 pred=7 setop=0 sgn=0
-irem.u64       bra    bu=0 off=ffffffffffb4 pn=0 pnot=0 pred=7 ps=1
+irem.u64       bra    bs=0 bu=0 off=ffffffffffb4 pn=0 pnot=0 pred=7 ps=1
 irem.u64       sel    R8 R4 R255 pn=0 pnot=0 pred=7 ps=7
 irem.u64       sel    R9 R5 R255 pn=0 pnot=0 pred=7 ps=7
 irem.u64       lop3   R0 R18 R19 R255 lut=fc pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
@@ -1565,7 +1565,7 @@ irem.u64       isetp  R0 R255 acc=7 an=0 cmp=5 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=
 irem.u64       sel    R20 R8 R255 pn=0 pnot=0 pred=7 ps=0
 irem.u64       sel    R21 R9 R255 pn=0 pnot=0 pred=7 ps=0
 irem.u64       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-irem.u64       bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+irem.u64       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 redadd.u64     mov    R16 #1 pnot=0 pred=7 quad=f
 redadd.u64     mov    R17 #0 pnot=0 pred=7 quad=f
 redadd.u64     lop3   R0 R16 #ffff R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
@@ -1587,7 +1587,7 @@ redadd.u64     iadd3  R19 R5 R2 R255 abs2 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=0 
 redadd.u64     shf    R3 R3 #10 R255 hi=0 pnot=0 pred=7 right=0 ty=3 wrap=1
 redadd.u64     iadd3  R19 R19 R3 R255 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=7 xn0=1 xn1=1
 redadd.u64     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-redadd.u64     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+redadd.u64     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 redmin.i64     mov    R16 #1 pnot=0 pred=7 quad=f
 redmin.i64     mov    R17 #0 pnot=0 pred=7 quad=f
 redmin.i64     redux  UR0 pnot=0 pred=7 ra=11 rop=4 sgn=1
@@ -1599,7 +1599,7 @@ redmin.i64     mov    R1 UR0 pnot=0 pred=7 quad=f
 redmin.i64     mov    R18 R1 pnot=0 pred=7 quad=f
 redmin.i64     mov    R19 R0 pnot=0 pred=7 quad=f
 redmin.i64     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-redmin.i64     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+redmin.i64     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 bperm.b32      mov    R16 #1 pnot=0 pred=7 quad=f
 bperm.b32      mov    R17 #1 pnot=0 pred=7 quad=f
 bperm.b32      mov    R18 #1 pnot=0 pred=7 quad=f
@@ -1669,7 +1669,7 @@ bperm.b32      lop3   R6 R6 R1 R255 lut=fc pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 bperm.b32      prmt   R19 R16 R4 R17 pmod=0 pnot=0 pred=7
 bperm.b32      lop3   R19 R19 R5 R6 lut=ba pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 bperm.b32      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-bperm.b32      bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+bperm.b32      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 load.wk.sys    mov    R16 #0 pnot=0 pred=7 quad=f
 load.wk.sys    mov    R18 c0[160] pnot=0 pred=7 quad=f
 load.wk.sys    mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -1677,7 +1677,7 @@ load.wk.sys    mov    R16 #10 pnot=0 pred=7 quad=f
 load.wk.sys    mov    R17 #0 pnot=0 pred=7 quad=f
 load.wk.sys    ldg    R20 b76=0 e=1 ev=1 off=10 ord=0 pd=7 pnot=0 pred=7 ra=12 rp=0 rpn=0 ty=4 ub=1 ue=1 ur=3f
 load.wk.sys    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-load.wk.sys    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+load.wk.sys    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 load.rx.grp    mov    R16 #0 pnot=0 pred=7 quad=f
 load.rx.grp    mov    R18 c0[160] pnot=0 pred=7 quad=f
 load.rx.grp    mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -1685,7 +1685,7 @@ load.rx.grp    mov    R16 #10 pnot=0 pred=7 quad=f
 load.rx.grp    mov    R17 #0 pnot=0 pred=7 quad=f
 load.rx.grp    ldg    R20 b76=0 e=1 ev=1 off=10 ord=5 pd=7 pnot=0 pred=7 ra=12 rp=0 rpn=0 ty=4 ub=1 ue=1 ur=3f
 load.rx.grp    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-load.rx.grp    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+load.rx.grp    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 load.rx.agt    mov    R16 #0 pnot=0 pred=7 quad=f
 load.rx.agt    mov    R18 c0[160] pnot=0 pred=7 quad=f
 load.rx.agt    mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -1693,7 +1693,7 @@ load.rx.agt    mov    R16 #10 pnot=0 pred=7 quad=f
 load.rx.agt    mov    R17 #0 pnot=0 pred=7 quad=f
 load.rx.agt    ldg    R20 b76=0 e=1 ev=1 off=10 ord=7 pd=7 pnot=0 pred=7 ra=12 rp=0 rpn=0 ty=4 ub=1 ue=1 ur=3f
 load.rx.agt    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-load.rx.agt    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+load.rx.agt    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 load.rx.sys    mov    R16 #0 pnot=0 pred=7 quad=f
 load.rx.sys    mov    R18 c0[160] pnot=0 pred=7 quad=f
 load.rx.sys    mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -1701,7 +1701,7 @@ load.rx.sys    mov    R16 #10 pnot=0 pred=7 quad=f
 load.rx.sys    mov    R17 #0 pnot=0 pred=7 quad=f
 load.rx.sys    ldg    R20 b76=0 e=1 ev=1 off=10 ord=a pd=7 pnot=0 pred=7 ra=12 rp=0 rpn=0 ty=5 ub=1 ue=1 ur=3f
 load.rx.sys    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-load.rx.sys    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+load.rx.sys    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 store.rx.grp   mov    R16 #0 pnot=0 pred=7 quad=f
 store.rx.grp   mov    R18 c0[160] pnot=0 pred=7 quad=f
 store.rx.grp   mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -1710,7 +1710,7 @@ store.rx.grp   mov    R17 #0 pnot=0 pred=7 quad=f
 store.rx.grp   mov    R20 #1 pnot=0 pred=7 quad=f
 store.rx.grp   stg    b76=0 e=1 ev=1 off=10 ord=5 pnot=0 pred=7 ra=12 rb=14 ty=4 ub=1 ue=1 ur=3f
 store.rx.grp   exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-store.rx.grp   bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+store.rx.grp   bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 store.rx.sys   mov    R16 #0 pnot=0 pred=7 quad=f
 store.rx.sys   mov    R18 c0[160] pnot=0 pred=7 quad=f
 store.rx.sys   mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -1719,7 +1719,7 @@ store.rx.sys   mov    R17 #0 pnot=0 pred=7 quad=f
 store.rx.sys   mov    R20 #1 pnot=0 pred=7 quad=f
 store.rx.sys   stg    b76=0 e=1 ev=1 off=10 ord=a pnot=0 pred=7 ra=12 rb=14 ty=4 ub=1 ue=1 ur=3f
 store.rx.sys   exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-store.rx.sys   bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+store.rx.sys   bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 atadd.rx.grp   mov    R16 #0 pnot=0 pred=7 quad=f
 atadd.rx.grp   mov    R18 c0[160] pnot=0 pred=7 quad=f
 atadd.rx.grp   mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -1728,7 +1728,7 @@ atadd.rx.grp   mov    R17 #0 pnot=0 pred=7 quad=f
 atadd.rx.grp   mov    R20 #1 pnot=0 pred=7 quad=f
 atadd.rx.grp   atomg  R21 aop=0 aty=0 e=1 ev=1 off=10 ord=5 pd=7 pnot=0 pred=7 ra=12 rb=14 ub=1 ue=1 ur=3f
 atadd.rx.grp   exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-atadd.rx.grp   bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+atadd.rx.grp   bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 atadd.rx.sys   mov    R16 #0 pnot=0 pred=7 quad=f
 atadd.rx.sys   mov    R18 c0[160] pnot=0 pred=7 quad=f
 atadd.rx.sys   mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -1737,7 +1737,7 @@ atadd.rx.sys   mov    R17 #0 pnot=0 pred=7 quad=f
 atadd.rx.sys   mov    R20 #1 pnot=0 pred=7 quad=f
 atadd.rx.sys   atomg  R21 aop=0 aty=0 e=1 ev=1 off=10 ord=a pd=7 pnot=0 pred=7 ra=12 rb=14 ub=1 ue=1 ur=3f
 atadd.rx.sys   exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-atadd.rx.sys   bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+atadd.rx.sys   bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 atcas.rx.sys   mov    R16 #0 pnot=0 pred=7 quad=f
 atcas.rx.sys   mov    R18 c0[160] pnot=0 pred=7 quad=f
 atcas.rx.sys   mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -1747,7 +1747,7 @@ atcas.rx.sys   mov    R20 #1 pnot=0 pred=7 quad=f
 atcas.rx.sys   mov    R21 #1 pnot=0 pred=7 quad=f
 atcas.rx.sys   atomgc R22 aty=0 e=1 ev=1 off=10 ord=a pd=7 pnot=0 pred=7 ra=12 rb=14 rc=15
 atcas.rx.sys   exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-atcas.rx.sys   bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+atcas.rx.sys   bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 atxch.rx.agt   mov    R16 #0 pnot=0 pred=7 quad=f
 atxch.rx.agt   mov    R18 c0[160] pnot=0 pred=7 quad=f
 atxch.rx.agt   mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -1756,20 +1756,20 @@ atxch.rx.agt   mov    R17 #0 pnot=0 pred=7 quad=f
 atxch.rx.agt   mov    R20 #1 pnot=0 pred=7 quad=f
 atxch.rx.agt   atomg  R21 aop=8 aty=0 e=1 ev=1 off=10 ord=7 pd=7 pnot=0 pred=7 ra=12 rb=14 ub=1 ue=1 ur=3f
 atxch.rx.agt   exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-atxch.rx.agt   bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+atxch.rx.agt   bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 sload.rx.sys   mov    R16 #0 pnot=0 pred=7 quad=f
 sload.rx.sys   mov    R18 #10 pnot=0 pred=7 quad=f
 sload.rx.sys   mov    R19 #0 pnot=0 pred=7 quad=f
 sload.rx.sys   lds    R17 off=10 pnot=0 pred=7 ra=10 str=0 ty=4 ub=0 ur=0 zd=0
 sload.rx.sys   exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-sload.rx.sys   bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+sload.rx.sys   bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 lstore.rx.sys  mov    R16 #0 pnot=0 pred=7 quad=f
 lstore.rx.sys  mov    R18 #10 pnot=0 pred=7 quad=f
 lstore.rx.sys  mov    R19 #0 pnot=0 pred=7 quad=f
 lstore.rx.sys  mov    R17 #1 pnot=0 pred=7 quad=f
 lstore.rx.sys  stl    ev=1 off=10 pnot=0 pred=7 ra=10 rb=11 ty=4 ub=0
 lstore.rx.sys  exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-lstore.rx.sys  bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+lstore.rx.sys  bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fminnum.f32    mov    R16 #1 pnot=0 pred=7 quad=f
 fminnum.f32    mov    R17 #1 pnot=0 pred=7 quad=f
 fminnum.f32    isetp  R16 R255 acc=7 an=0 cmp=1 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=1
@@ -1798,7 +1798,7 @@ fminnum.f32    fsetp  R3 R3 acc=7 an=0 cmp=8 ftz=0 pd=0 pd1=7 pnot=0 pred=7 seto
 fminnum.f32    sel    R3 R3 #7fc00000 pn=1 pnot=0 pred=7 ps=0
 fminnum.f32    mov    R18 R3 pnot=0 pred=7 quad=f
 fminnum.f32    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fminnum.f32    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fminnum.f32    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fmaxnum.f32    mov    R16 #1 pnot=0 pred=7 quad=f
 fmaxnum.f32    mov    R17 #1 pnot=0 pred=7 quad=f
 fmaxnum.f32    isetp  R16 R255 acc=7 an=0 cmp=1 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=1
@@ -1827,7 +1827,7 @@ fmaxnum.f32    fsetp  R3 R3 acc=7 an=0 cmp=8 ftz=0 pd=0 pd1=7 pnot=0 pred=7 seto
 fmaxnum.f32    sel    R3 R3 #7fc00000 pn=1 pnot=0 pred=7 ps=0
 fmaxnum.f32    mov    R18 R3 pnot=0 pred=7 quad=f
 fmaxnum.f32    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fmaxnum.f32    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fmaxnum.f32    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fclass.f32     mov    R16 #1 pnot=0 pred=7 quad=f
 fclass.f32     mov    R17 #1 pnot=0 pred=7 quad=f
 fclass.f32     lop3   R1 R16 #7f800000 R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
@@ -1856,7 +1856,7 @@ fclass.f32     lop3   R3 R3 #1 R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 fclass.f32     isetp  R3 #0 acc=7 an=0 cmp=5 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 fclass.f32     sel    R18 R255 #1 pn=1 pnot=0 pred=7 ps=0
 fclass.f32     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fclass.f32     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fclass.f32     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fclass.f16     mov    R16 #1 pnot=0 pred=7 quad=f
 fclass.f16     mov    R17 #1 pnot=0 pred=7 quad=f
 fclass.f16     lop3   R1 R16 #7c00 R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
@@ -1885,7 +1885,7 @@ fclass.f16     lop3   R3 R3 #1 R255 lut=c0 pand=0 pd=7 pn=1 pnot=0 pred=7 ps=7
 fclass.f16     isetp  R3 #0 acc=7 an=0 cmp=5 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 fclass.f16     sel    R18 R255 #1 pn=1 pnot=0 pred=7 ps=0
 fclass.f16     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-fclass.f16     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+fclass.f16     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 lperm.quad     mov    R16 #1 pnot=0 pred=7 quad=f
 lperm.quad     mov    R17 #1 pnot=0 pred=7 quad=f
 lperm.quad     s2r    R0 idx=0 pnot=0 pred=7
@@ -1907,7 +1907,7 @@ lperm.quad     isetp  R3 R255 acc=0 an=0 cmp=5 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=
 lperm.quad     shfl   R3 ic=1f pd=7 pnot=0 pred=7 ra=10 rb=0 smod=0
 lperm.quad     sel    R18 R3 R17 pn=0 pnot=0 pred=7 ps=0
 lperm.quad     exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-lperm.quad     bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+lperm.quad     bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 lperm.rowshr   mov    R16 #1 pnot=0 pred=7 quad=f
 lperm.rowshr   mov    R17 #1 pnot=0 pred=7 quad=f
 lperm.rowshr   s2r    R0 idx=0 pnot=0 pred=7
@@ -1925,7 +1925,7 @@ lperm.rowshr   isetp  R3 R255 acc=0 an=0 cmp=5 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=
 lperm.rowshr   shfl   R3 ic=1f pd=7 pnot=0 pred=7 ra=10 rb=0 smod=0
 lperm.rowshr   sel    R18 R3 R17 pn=0 pnot=0 pred=7 ps=0
 lperm.rowshr   exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-lperm.rowshr   bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+lperm.rowshr   bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 lperm.rowmir   mov    R16 #1 pnot=0 pred=7 quad=f
 lperm.rowmir   mov    R17 #1 pnot=0 pred=7 quad=f
 lperm.rowmir   s2r    R0 idx=0 pnot=0 pred=7
@@ -1943,7 +1943,7 @@ lperm.rowmir   isetp  R3 R255 acc=0 an=0 cmp=5 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=
 lperm.rowmir   shfl   R3 ic=1f pd=7 pnot=0 pred=7 ra=10 rb=0 smod=0
 lperm.rowmir   sel    R18 R3 R17 pn=0 pnot=0 pred=7 ps=0
 lperm.rowmir   exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-lperm.rowmir   bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+lperm.rowmir   bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 lperm.bcast15  mov    R16 #1 pnot=0 pred=7 quad=f
 lperm.bcast15  mov    R17 #1 pnot=0 pred=7 quad=f
 lperm.bcast15  s2r    R0 idx=0 pnot=0 pred=7
@@ -1959,7 +1959,7 @@ lperm.bcast15  isetp  R3 R255 acc=0 an=0 cmp=5 ex=0 lcmp=7 ln=1 pd=0 pd1=7 pnot=
 lperm.bcast15  shfl   R3 ic=1f pd=7 pnot=0 pred=7 ra=10 rb=0 smod=0
 lperm.bcast15  sel    R18 R3 R17 pn=0 pnot=0 pred=7 ps=0
 lperm.bcast15  exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-lperm.bcast15  bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+lperm.bcast15  bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 hmma           mov    R16 #1 pnot=0 pred=7 quad=f wrb=7 rdb=7 wtm=0 delay=15 yld=0
 hmma           mov    R17 #1 pnot=0 pred=7 quad=f wrb=7 rdb=7 wtm=0 delay=15 yld=0
 hmma           mov    R18 #0 pnot=0 pred=7 quad=f wrb=7 rdb=7 wtm=0 delay=15 yld=0
@@ -1977,7 +1977,7 @@ hmma           hmma   R240 dty=1 mszh=0 mszl=1 pnot=0 pred=7 ra=f4 rb=f8 rc=f0 s
 hmma           mov    R255 R255 pnot=0 pred=7 quad=f wrb=7 rdb=7 wtm=0 delay=15 yld=0
 hmma           mov    R19 R240 pnot=0 pred=7 quad=f wrb=7 rdb=7 wtm=0 delay=15 yld=0
 hmma           exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7 wrb=7 rdb=7 wtm=0 delay=15 yld=0
-hmma           bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7 wrb=7 rdb=7 wtm=0 delay=15 yld=0
+hmma           bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7 wrb=7 rdb=7 wtm=0 delay=15 yld=0
 load.b32.rof   mov    R16 #0 pnot=0 pred=7 quad=f
 load.b32.rof   mov    R18 c0[160] pnot=0 pred=7 quad=f
 load.b32.rof   mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -1991,7 +1991,7 @@ load.b32.rof   iadd3  R0 R18 R22 R255 pnot=0 pov0=0 pov1=7 pred=7 x0=7 x1=7 xn0=
 load.b32.rof   iadd3  R1 R19 R23 R255 abs2 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=0 xn0=1 xn1=0
 load.b32.rof   ldg    R16 b76=0 e=1 ev=1 off=0 ord=0 pd=7 pnot=0 pred=7 ra=0 rp=0 rpn=0 ty=4 ub=1 ue=1 ur=3f
 load.b32.rof   exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-load.b32.rof   bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+load.b32.rof   bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 load.b64.rof   mov    R16 #0 pnot=0 pred=7 quad=f
 load.b64.rof   mov    R18 c0[160] pnot=0 pred=7 quad=f
 load.b64.rof   mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -2005,7 +2005,7 @@ load.b64.rof   iadd3  R0 R18 R22 R255 pnot=0 pov0=0 pov1=7 pred=7 x0=7 x1=7 xn0=
 load.b64.rof   iadd3  R1 R19 R23 R255 abs2 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=0 xn0=1 xn1=0
 load.b64.rof   ldg    R16 b76=0 e=1 ev=1 off=0 ord=0 pd=7 pnot=0 pred=7 ra=0 rp=0 rpn=0 ty=5 ub=1 ue=1 ur=3f
 load.b64.rof   exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-load.b64.rof   bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+load.b64.rof   bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 store.b32.rof  mov    R16 #0 pnot=0 pred=7 quad=f
 store.b32.rof  mov    R18 c0[160] pnot=0 pred=7 quad=f
 store.b32.rof  mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -2020,7 +2020,7 @@ store.b32.rof  iadd3  R0 R18 R22 R255 pnot=0 pov0=0 pov1=7 pred=7 x0=7 x1=7 xn0=
 store.b32.rof  iadd3  R1 R19 R23 R255 abs2 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=0 xn0=1 xn1=0
 store.b32.rof  stg    b76=0 e=1 ev=1 off=0 ord=0 pnot=0 pred=7 ra=0 rb=10 ty=4 ub=1 ue=1 ur=3f
 store.b32.rof  exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-store.b32.rof  bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+store.b32.rof  bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 sload.b32.rof  mov    R16 #0 pnot=0 pred=7 quad=f
 sload.b32.rof  mov    R18 #10 pnot=0 pred=7 quad=f
 sload.b32.rof  mov    R19 #0 pnot=0 pred=7 quad=f
@@ -2031,7 +2031,7 @@ sload.b32.rof  iadd3  R23 R19 R21 R255 abs2 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=
 sload.b32.rof  iadd3  R0 R16 R22 R255 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=7 xn0=1 xn1=1
 sload.b32.rof  lds    R17 off=0 pnot=0 pred=7 ra=0 str=0 ty=4 ub=0 ur=0 zd=0
 sload.b32.rof  exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-sload.b32.rof  bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+sload.b32.rof  bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 lstore.b32.rof mov    R16 #0 pnot=0 pred=7 quad=f
 lstore.b32.rof mov    R18 #10 pnot=0 pred=7 quad=f
 lstore.b32.rof mov    R19 #0 pnot=0 pred=7 quad=f
@@ -2043,7 +2043,7 @@ lstore.b32.rof mov    R17 #1 pnot=0 pred=7 quad=f
 lstore.b32.rof iadd3  R0 R16 R22 R255 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=7 xn0=1 xn1=1
 lstore.b32.rof stl    ev=1 off=0 pnot=0 pred=7 ra=0 rb=11 ty=4 ub=0
 lstore.b32.rof exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-lstore.b32.rof bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+lstore.b32.rof bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 atomadd.rof    mov    R16 #0 pnot=0 pred=7 quad=f
 atomadd.rof    mov    R18 c0[160] pnot=0 pred=7 quad=f
 atomadd.rof    mov    R19 c0[164] pnot=0 pred=7 quad=f
@@ -2058,4 +2058,4 @@ atomadd.rof    iadd3  R0 R18 R22 R255 pnot=0 pov0=0 pov1=7 pred=7 x0=7 x1=7 xn0=
 atomadd.rof    iadd3  R1 R19 R23 R255 abs2 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=0 xn0=1 xn1=0
 atomadd.rof    atomg  R17 aop=0 aty=0 e=1 ev=1 off=0 ord=7 pd=7 pnot=0 pred=7 ra=0 rb=10 ub=1 ue=1 ur=3f
 atomadd.rof    exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
-atomadd.rof    bra    bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
+atomadd.rof    bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7

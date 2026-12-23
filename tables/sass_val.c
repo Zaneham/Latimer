@@ -43,6 +43,7 @@ const uint8_t lt_svknd[] = {
     LT_SV_NONE,    /* bl */
     LT_SV_UNNAMED, /* bmod */
     LT_SV_UNNAMED, /* brop */
+    LT_SV_NONE,    /* bs */
     LT_SV_NONE,    /* bsy */
     LT_SV_NONE,    /* bu */
     LT_SV_NONE,    /* ca */

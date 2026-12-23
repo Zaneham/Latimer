@@ -22,6 +22,7 @@ typedef enum {
     LT_SN_BL,
     LT_SN_BMOD,
     LT_SN_BROP,
+    LT_SN_BS,
     LT_SN_BSY,
     LT_SN_BU,
     LT_SN_CA,

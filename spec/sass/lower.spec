@@ -427,6 +427,7 @@ lower cctl      none  -> nop
 lower bra       none  mod any    -> br  %off
 lower bra       none  mod cond   -> brc %ps, %off
 lower bra       none  mod whole  -> br  %off
+lower bra       none  mod split  -> nop
 
 lower mov       b32   -> mov  %dst, %1
 lower umov      b32   -> mov  %udst, %1

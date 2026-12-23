@@ -42,7 +42,7 @@ insn cs2r       op=0x805 fixed              in sm70..  dst=23:16 idx=79:72 w64=8
 insn nop        op=0x918 fixed              in sm70..
 insn exit       op=0x94d fixed              in sm70..  is exit   kr=84 na=85 ps=89:87 pn=90
 insn bar        op=0xb1d fixed              in sm70..  is wait
-insn bra        op=0x947 fixed              in sm70..  is branch rel off  bu=32 ps=89:87 pn=90 off=81:34
+insn bra        op=0x947 fixed              in sm70..  is branch rel off  bu=32 bs=33 ps=89:87 pn=90 off=81:34
 insn bra.u      op=0x547 fixed              in sm80..  is branch rel off  up=26:24 un=27 bu=32 ps=89:87 ub=91 off=81:34
 insn bssy       op=0x945 fixed              in sm70..  bar=19:16 off=63:34 ps=89:87 pn=90
 insn bsync      op=0x941 fixed              in sm70..  bar=19:16 ps=89:87 pn=90

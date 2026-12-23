@@ -2279,3 +2279,28 @@ static void ptx95(void)
     PASS();
 }
 TH_REG("ptx", 95, "mov packs a vector into a scalar and unpacks it, a sink skipped", ptx95)
+
+static void ptx96(void)
+{
+    static const char *const U[4] = {
+        "shr.u16 %rs1, %rs2, %r3;", "shr.u32 %r1, %r2, %r3;",
+        "shr.u64 %rd1, %rd2, %r3;", "shr.b32 %r1, %r2, %r3;"
+    };
+    static const char *const S[3] = {
+        "shr.s16 %rs1, %rs2, %r3;", "shr.s32 %r1, %r2, %r3;",
+        "shr.s64 %rd1, %rd2, %r3;"
+    };
+
+    for (uint32_t k = 0; k < 4u; k++) {
+        CHEQI(low1(&PB, &PVM, U[k]), LT_OK);
+        CHEQ(PB.nins, 1u);
+        CHEQ(PB.ins[0].op, (uint8_t)LT_IR_BSHR);
+    }
+    for (uint32_t k = 0; k < 3u; k++) {
+        CHEQI(low1(&PB, &PVM, S[k]), LT_OK);
+        CHEQ(PB.nins, 1u);
+        CHEQ(PB.ins[0].op, (uint8_t)LT_IR_BSAR);
+    }
+    PASS();
+}
+TH_REG("ptx", 96, "shr fills with zeros unless its type is signed", ptx96)
