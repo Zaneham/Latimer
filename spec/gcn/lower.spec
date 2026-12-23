@@ -796,6 +796,11 @@ lower global_load_b32       b32  -> load  %vdst, %base, %off
 lower global_store_dword    b32  -> store %base, %off, %vdata
 lower global_store_b32      b32  -> store %base, %off, %vdata
 
+lower scratch_load_dword    b32  -> lload  %vdst, %base, %off
+lower scratch_load_b32      b32  -> lload  %vdst, %base, %off
+lower scratch_store_dword   b32  -> lstore %base, %off, %vdata
+lower scratch_store_b32     b32  -> lstore %base, %off, %vdata
+
 lower ds_nop                none -> nop
 
 lower ds_read_b32           b32  -> sload  %vdst, %base, %off

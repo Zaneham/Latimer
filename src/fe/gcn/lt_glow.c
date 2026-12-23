@@ -274,6 +274,27 @@ static int32_t dsad(lt_glow_t *g, const lt_inst_t *i, int want, lt_itype_t ty,
     return konst(g, (int64_t)(o0 | (o1 << 8)), LT_IT_U32, line);
 }
 
+static int32_t scad(lt_glow_t *g, const lt_inst_t *i, int want, uint32_t line)
+{
+    /* per rdna3-isa 11.2 */
+    uint32_t sa = i->f[LT_GF_SADDR];
+    int      sv = (sa != snull(g->tgt));
+    int      ve = lt_ghas(i, LT_GF_SVE) ? (i->f[LT_GF_SVE] != 0u) : !sv;
+    int64_t  o  = sext(i->f[LT_GF_OFFSET], i->fw[LT_GF_OFFSET]);
+    int32_t  a[3];
+
+    assert(g != NULL && i != NULL);
+    assert(want >= 0 && want < 4);
+
+    if (want == 0)
+        return sv ? sgpr(g, sa) : konst(g, 0, LT_IT_U32, line);
+    a[2] = konst(g, o, LT_IT_U32, line);
+    if (!ve) return a[2];
+    a[0] = lt_bval(g->b);
+    a[1] = vreg(g, i->f[LT_GF_VADDR], LT_IT_U32, line);
+    return emit(g, LT_IR_IADD, LT_IT_U32, a, 3u, 0, line);
+}
+
 static int32_t addr(lt_glow_t *g, const lt_inst_t *i, int want, lt_itype_t ty,
                     uint32_t line)
 {
@@ -283,6 +304,7 @@ static int32_t addr(lt_glow_t *g, const lt_inst_t *i, int want, lt_itype_t ty,
     assert(i->fmt != NULL);
 
     if (strcmp(i->fmt, "ds") == 0) return dsad(g, i, want, ty, line);
+    if (strcmp(i->fmt, "scratch") == 0) return scad(g, i, want, line);
     if (strcmp(i->fmt, "smem") == 0) {
         uint32_t sb = i->f[LT_GF_SBASE] * 2u;
         if (want_off) return offs(g, i, line);
@@ -1653,6 +1675,7 @@ lt_gpre(lt_glow_t *g, const lt_gkd_t *kd)
     g->b->wave = (g->tgt >= LT_G_GFX1030 && (kd->kprop & 0x0400u) != 0u)
                ? 32u : 64u;
     g->b->smem = kd->groupsz;
+    g->b->lmem = kd->privsz;
 
     for (uint32_t bit = 0; bit < 7u; bit++) {
         if ((kd->kprop & (1u << bit)) == 0u) continue;
