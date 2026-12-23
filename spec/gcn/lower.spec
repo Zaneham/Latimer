@@ -770,6 +770,8 @@ lower s_and_b64             b64  mod exec -> andexec %ssrc1.lo ; cmp %scc, %m, 0
 
 lower s_andn2_b64           b64  mod exec -> cmp %t, %ssrc1.lo, 0 @eq ; andexec %t ; cmp %scc, %m, 0 @ne
 lower s_andn2_b32           b32  mod exec -> cmp %t, %ssrc1, 0 @eq ; andexec %t ; cmp %scc, %m, 0 @ne
+lower s_and_not1_b64        b64  mod exec -> cmp %t, %ssrc1.lo, 0 @eq ; andexec %t ; cmp %scc, %m, 0 @ne
+lower s_and_not1_b32        b32  mod exec -> cmp %t, %ssrc1, 0 @eq ; andexec %t ; cmp %scc, %m, 0 @ne
 lower s_mov_b64             b64  mod xall -> allexec
 lower s_mov_b64             b64  mod xpop -> popexec
 lower s_mov_b64             b64  mod xsave -> allexec ; andexec %ssrc0.lo

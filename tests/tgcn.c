@@ -2463,3 +2463,18 @@ static void gcn94(void)
     PASS();
 }
 TH_REG("gcn", 94, "a save the kernel never restores is closed at the end of the block", gcn94)
+
+static void gcn97(void)
+{
+    static const uint32_t w[1] = { 0x917E6A7Eu };
+
+    lt_wclr();
+    CHEQI(lower(w, 1u, LT_G_GFX1100), LT_OK);
+    CHEQ(lt_wn(), 0u);
+    CHEQI(count(LT_IR_ANDEXEC), 1u);
+    CHEQI(count(LT_IR_BNOT), 0u);
+    CHEQI(lower(w, 1u, LT_G_GFX1200), LT_OK);
+    CHEQI(count(LT_IR_ANDEXEC), 1u);
+    PASS();
+}
+TH_REG("gcn", 97, "s_and_not1_b32 into exec narrows the wave the way s_andn2_b32 did", gcn97)
