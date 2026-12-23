@@ -73,6 +73,9 @@ lower popc      any    -> bpopc %0, %1
 lower clz       any    -> bclz  %0, %1
 lower brev      any    -> bbrev %0, %1
 lower shl       any    -> bshl  %0, %1, %2
+lower shr       u16    -> bshr  %0, %1, %2
+lower shr       u32    -> bshr  %0, %1, %2
+lower shr       u64    -> bshr  %0, %1, %2
 lower shr       int    -> bsar  %0, %1, %2
 lower shr       any    -> bshr  %0, %1, %2
 
