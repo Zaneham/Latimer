@@ -104,6 +104,22 @@ static void wval(uint8_t *blk, uint32_t off, uint32_t siz, uint64_t v)
         blk[off + i] = (uint8_t)(v >> (i * 8u));
 }
 
+static lt_res_t hidv(uint8_t *blk, const lt_kprm_t *p, uint32_t k)
+{
+    const lt_karg_t *a = &p->a[k];
+    uint32_t         h = (uint32_t)a->hid;
+
+    assert(blk != NULL && p != NULL);
+    assert(k < LT_MAX_KPRM);
+
+    if (h >= (uint32_t)LT_KH_COUNT || a->siz > 4u)
+        return LT_WHY(LT_W_PRMKIND, LT_EBAD, NULL, k, h, a->siz);
+    if (p->grid[0] == 0u || p->grp[0] == 0u)
+        return LT_WHY(LT_W_PRMHIDE, LT_EHOLE, NULL, k, a->off, a->siz);
+    wval(blk, a->off, a->siz, (h < 3u) ? p->grid[h] : p->grp[h - 3u]);
+    return LT_OK;
+}
+
 lt_res_t
 lt_kfill(uint8_t *blk, uint32_t cap, uint32_t *used, const lt_kprm_t *p,
          uint64_t buf, uint32_t stride)
@@ -138,7 +154,9 @@ lt_kfill(uint8_t *blk, uint32_t cap, uint32_t *used, const lt_kprm_t *p,
             if (a->siz <= 8u) wval(blk, a->off, a->siz, LT_K_VALUE);
             break;
         case LT_KK_HID:
-            return LT_WHY(LT_W_PRMHIDE, LT_EHOLE, NULL, k, a->off, a->siz);
+            rc = hidv(blk, p, k);
+            if (rc != LT_OK) return rc;
+            break;
         case LT_KK_NONE:
         case LT_KK_COUNT:
         default:
