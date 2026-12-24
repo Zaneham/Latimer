@@ -776,7 +776,7 @@ lower s_mov_b64             b64  mod xall -> allexec
 lower s_mov_b64             b64  mod xpop -> popexec
 lower s_mov_b64             b64  mod xsave -> allexec ; andexec %ssrc0.lo
 refuse s_mov_b64                 mod exec  maskgap
-lower s_cbranch_execz       pred -> bnot %t, %m ; brc %t, %simm
+lower s_cbranch_execz       none -> brx %simm
 lower s_cbranch_execnz      none -> brc %m, %simm
 lower s_cbranch_vccz        pred -> vany %t, %vcc ; bnot %u, %t ; brcu %u, %simm
 lower s_cbranch_vccnz       pred -> vany %t, %vcc ; brcu %t, %simm
