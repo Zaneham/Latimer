@@ -3635,8 +3635,8 @@ let read_state path =
     | "source" :: s :: _ -> pv := s
     | "isa" :: _ | "format" :: _ -> ()
     | "state" :: n :: b :: a :: i :: sh :: m :: _ ->
-      if b <> "thd" && b <> "cfg" && b <> "rwc" && b <> "lan" then
-        die path (n ^ " names bank " ^ b ^ ", not thd, cfg, rwc or lan");
+      if b <> "thd" && b <> "cfg" && b <> "rwc" && b <> "lan" && b <> "syn" then
+        die path (n ^ " names bank " ^ b ^ ", not thd, cfg, rwc, lan or syn");
       st := { sn = n; sbk = b; sar = a; si = num i; ssh = num sh; sm = num m } :: !st
     | "dfmt" :: a :: m0 :: n :: lb :: lc :: sb :: sc :: _ ->
       df := { dar = a; dm0 = num m0; dnm = n; dlb = num lb; dlc = lc;
@@ -3681,7 +3681,7 @@ let emit_state hpath cpath archs pv st df =
   output_string out "#ifndef LT_TTX_STATE_H\n#define LT_TTX_STATE_H\n\ntypedef enum {\n";
   List.iter (fun n -> Printf.fprintf out "    %s,\n" (scname n)) names;
   output_string out "    LT_TS_COUNT\n} lt_tsid_t;\n\ntypedef enum {\n";
-  output_string out "    LT_TB_THD = 0,\n    LT_TB_CFG,\n    LT_TB_RWC,\n    LT_TB_LAN,\n    LT_TB_NONE\n} lt_tbank_t;\n\ntypedef enum {\n";
+  output_string out "    LT_TB_THD = 0,\n    LT_TB_CFG,\n    LT_TB_RWC,\n    LT_TB_LAN,\n    LT_TB_SYN,\n    LT_TB_NONE\n} lt_tbank_t;\n\ntypedef enum {\n";
   List.iter (fun c -> Printf.fprintf out "    %s,\n" (dcname c)) convs;
   output_string out "    LT_TD_COUNT\n} lt_tconv_t;\n\n#endif\n";
   close_out out;

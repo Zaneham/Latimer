@@ -854,19 +854,35 @@ refuse SFPLOADMACRO mod m13  nomacro
 refuse SFPLOADMACRO mod m14  nomacro
 refuse SFPLOADMACRO mod m15  nomacro
 
-refuse SFPENCC   mod m0      badexec
+lower  SFPENCC   none mod m0 -> allexec
 refuse SFPENCC   mod m1      badexec
+lower  SFPENCC   none mod m2 when imm12_math = 1 -> allexec
+lower  SFPENCC   none mod m2 when imm12_math = 3 -> allexec
 refuse SFPENCC   mod m2      badexec
+lower  SFPENCC   none mod m3 when imm12_math = 1 -> allexec
+lower  SFPENCC   none mod m3 when imm12_math = 3 -> allexec
 refuse SFPENCC   mod m3      badexec
-refuse SFPENCC   mod m4      badexec
+lower  SFPENCC   none mod m4 -> allexec
 refuse SFPENCC   mod m5      badexec
+lower  SFPENCC   none mod m6 when imm12_math = 1 -> allexec
+lower  SFPENCC   none mod m6 when imm12_math = 3 -> allexec
 refuse SFPENCC   mod m6      badexec
+lower  SFPENCC   none mod m7 when imm12_math = 1 -> allexec
+lower  SFPENCC   none mod m7 when imm12_math = 3 -> allexec
 refuse SFPENCC   mod m7      badexec
+lower  SFPENCC   none mod m8 when imm12_math = 2 -> allexec
+lower  SFPENCC   none mod m8 when imm12_math = 3 -> allexec
 refuse SFPENCC   mod m8      badexec
 refuse SFPENCC   mod m9      badexec
+lower  SFPENCC   none mod m10 when imm12_math = 3 -> allexec
 refuse SFPENCC   mod m10     badexec
+lower  SFPENCC   none mod m11 when imm12_math = 3 -> allexec
 refuse SFPENCC   mod m11     badexec
+lower  SFPENCC   none mod m12 when imm12_math = 2 -> allexec
+lower  SFPENCC   none mod m12 when imm12_math = 3 -> allexec
 refuse SFPENCC   mod m12     badexec
 refuse SFPENCC   mod m13     badexec
+lower  SFPENCC   none mod m14 when imm12_math = 3 -> allexec
 refuse SFPENCC   mod m14     badexec
+lower  SFPENCC   none mod m15 when imm12_math = 3 -> allexec
 refuse SFPENCC   mod m15     badexec

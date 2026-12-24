@@ -261,6 +261,91 @@ static void amod(lt_tcfg_t *c, uint32_t k)
         (void)lt_tcset(c, LT_TS_RWCXB, lt_tcval(c, LT_TS_RWCXB) ^ 1u);
 }
 
+/* ---- Semaphores ---- */
+
+static int semsel(const lt_tinst_t *i, uint32_t *m)
+{
+    uint32_t s = 0u;
+
+    assert(i != NULL && m != NULL);
+    assert(i->mnem != NULL);
+
+    if (!fld(i, "sem_sel", &s) || s > 0xFFu) return 0;
+    *m = s;
+    return 1;
+}
+
+static void semone(lt_tcfg_t *c, const lt_tinst_t *i, uint32_t k, char w)
+{
+    uint32_t f = (uint32_t)LT_TS_SEM0 + k, x = (uint32_t)LT_TS_SMAX0 + k;
+    uint32_t a = 0u, b = 0u;
+
+    assert(c != NULL && i != NULL);
+    assert(k < 8u);
+
+    /* per tt-isa TensixCoprocessor/SEMINIT.md */
+    if (w == 'I') {
+        lt_tcbad(c, f);
+        lt_tcbad(c, x);
+        if (!fld(i, "init_value", &a) || !fld(i, "max_value", &b)) return;
+        (void)lt_tcset(c, f, a);
+        (void)lt_tcset(c, x, b);
+        return;
+    }
+    if (!lt_tcgot(c, f)) return;
+    a = lt_tcval(c, f);
+    /* per tt-isa TensixCoprocessor/SEMPOST.md */
+    if (w == 'P' && a < 15u) a++;
+    /* per tt-isa TensixCoprocessor/SEMGET.md */
+    if (w == 'G' && a > 0u) a--;
+    (void)lt_tcset(c, f, a);
+}
+
+static int semop(lt_tcfg_t *c, const lt_tinst_t *i)
+{
+    uint32_t m = 0u;
+    char     w;
+
+    assert(c != NULL && i != NULL);
+    assert(i->mnem != NULL);
+
+    if (strcmp(i->mnem, "SEMINIT") == 0)      w = 'I';
+    else if (strcmp(i->mnem, "SEMPOST") == 0) w = 'P';
+    else if (strcmp(i->mnem, "SEMGET") == 0)  w = 'G';
+    else return 0;
+
+    if (!semsel(i, &m)) { bank(c, LT_TB_SYN); return 1; }
+    for (uint32_t k = 0; k < 8u; k++)
+        if (((m >> k) & 1u) != 0u) semone(c, i, k, w);
+    return 1;
+}
+
+lt_res_t lt_tcwai(const lt_tcfg_t *c, const lt_tinst_t *i, uint32_t at)
+{
+    uint32_t m = 0u, cd = 0u;
+
+    assert(c != NULL && i != NULL);
+    assert(i->mnem != NULL);
+
+    /* per tt-isa TensixCoprocessor/SEMWAIT.md */
+    if (!semsel(i, &m) || !fld(i, "wait_sem_cond", &cd) || cd == 0u)
+        return LT_WA(LT_W_NORULE, LT_EHOLE, i->mnem, at);
+    for (uint32_t k = 0; k < 8u; k++) {
+        uint32_t f = (uint32_t)LT_TS_SEM0 + k, x = (uint32_t)LT_TS_SMAX0 + k;
+
+        if (((m >> k) & 1u) == 0u) continue;
+        if (!lt_tcgot(c, f))
+            return LT_WHY(LT_W_NOSTATE, LT_EHOLE, lt_ttx_stnm[f], at, 0u, 0u);
+        if ((cd & 2u) != 0u && !lt_tcgot(c, x))
+            return LT_WHY(LT_W_NOSTATE, LT_EHOLE, lt_ttx_stnm[x], at, 0u, 0u);
+        if (((cd & 1u) != 0u && lt_tcval(c, f) == 0u)
+            || ((cd & 2u) != 0u && lt_tcval(c, f) >= lt_tcval(c, x)))
+            return LT_WHY(LT_W_HNOWAIT, LT_EHOLE, lt_ttx_stnm[f], at,
+                          lt_tcval(c, f), cd);
+    }
+    return LT_OK;
+}
+
 /* ---- One instruction against the model ---- */
 
 static int rmwof(const char *m)
@@ -304,6 +389,7 @@ int lt_tccfg(lt_tcfg_t *c, const lt_tinst_t *i)
         else bank(c, LT_TB_CFG);
         return 1;
     }
+    if (semop(c, i) != 0) return 1;
     if (strcmp(i->mnem, "SETRWC") == 0)  { setrwc(c, i); return 1; }
     if (strcmp(i->mnem, "INCRWC") == 0)  { incrwc(c, i); return 1; }
     if (strcmp(i->mnem, "RDCFG") == 0)   { return 1; }

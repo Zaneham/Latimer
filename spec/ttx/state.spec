@@ -79,6 +79,39 @@ state blkrd    lan blackhole    0  0 0x1
 state blkwr    lan blackhole    0  0 0x1
 state destidx  lan blackhole    0  0 0x1
 
+state sem0     syn wormhole     0  0 0xf
+state sem1     syn wormhole     1  0 0xf
+state sem2     syn wormhole     2  0 0xf
+state sem3     syn wormhole     3  0 0xf
+state sem4     syn wormhole     4  0 0xf
+state sem5     syn wormhole     5  0 0xf
+state sem6     syn wormhole     6  0 0xf
+state sem7     syn wormhole     7  0 0xf
+state sem0     syn blackhole    0  0 0xf
+state sem1     syn blackhole    1  0 0xf
+state sem2     syn blackhole    2  0 0xf
+state sem3     syn blackhole    3  0 0xf
+state sem4     syn blackhole    4  0 0xf
+state sem5     syn blackhole    5  0 0xf
+state sem6     syn blackhole    6  0 0xf
+state sem7     syn blackhole    7  0 0xf
+state smax0    syn wormhole     0  4 0xf0
+state smax1    syn wormhole     1  4 0xf0
+state smax2    syn wormhole     2  4 0xf0
+state smax3    syn wormhole     3  4 0xf0
+state smax4    syn wormhole     4  4 0xf0
+state smax5    syn wormhole     5  4 0xf0
+state smax6    syn wormhole     6  4 0xf0
+state smax7    syn wormhole     7  4 0xf0
+state smax0    syn blackhole    0  4 0xf0
+state smax1    syn blackhole    1  4 0xf0
+state smax2    syn blackhole    2  4 0xf0
+state smax3    syn blackhole    3  4 0xf0
+state smax4    syn blackhole    4  4 0xf0
+state smax5    syn blackhole    5  4 0xf0
+state smax6    syn blackhole    6  4 0xf0
+state smax7    syn blackhole    7  4 0xf0
+
 dfmt wormhole    0 srcb     0 srcb     0 srcb
 dfmt wormhole    1 fp16    16 fp16    16 tofp16
 dfmt wormhole    2 bf16    16 bf16    16 tobf16
