@@ -9,6 +9,10 @@ typedef enum {
     LT_G_GFX900,   /* Vega */
     LT_G_GFX90A,   /* MI250, CDNA2 */
     LT_G_GFX942,   /* MI300X, CDNA3 */
+    LT_G_GFX1010,  /* Navi 10, RDNA1 */
+    LT_G_GFX1011,  /* Navi 12, RDNA1 */
+    LT_G_GFX1012,  /* Navi 14, RDNA1 */
+    LT_G_GFX1013,  /* Cyan Skillfish, RDNA1 */
     LT_G_GFX1030,  /* Navi 21, RDNA2 */
     LT_G_GFX1100,  /* Navi 31, RDNA3 */
     LT_G_GFX1150,  /* RDNA3.5 */

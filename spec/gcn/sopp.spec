@@ -42,14 +42,14 @@ insn s_set_gpr_idx_off      op=0x1C  in gfx900..gfx942
 insn s_set_gpr_idx_mode     op=0x1D  in gfx900..gfx942
 insn s_endpgm_ordered_ps_done op=0x1E  in gfx900..gfx1030
 
-insn s_code_end             op=0x1F  in gfx1030..
-insn s_inst_prefetch        op=0x20  in gfx1030
-insn s_clause               op=0x21  in gfx1030
-insn s_wait_idle            op=0x22  in gfx1030              is wait
-insn s_waitcnt_depctr       op=0x23  in gfx1030
-insn s_round_mode           op=0x24  in gfx1030
-insn s_denorm_mode          op=0x25  in gfx1030
-insn s_ttracedata_imm       op=0x28  in gfx1030
+insn s_code_end             op=0x1F  in gfx1010..
+insn s_inst_prefetch        op=0x20  in gfx1010..gfx1030
+insn s_clause               op=0x21  in gfx1010..gfx1030
+insn s_wait_idle            op=0x22  in gfx1010..gfx1030     is wait
+insn s_waitcnt_depctr       op=0x23  in gfx1010..gfx1030
+insn s_round_mode           op=0x24  in gfx1010..gfx1030
+insn s_denorm_mode          op=0x25  in gfx1010..gfx1030
+insn s_ttracedata_imm       op=0x28  in gfx1010..gfx1030
 
 insn s_setkill              op=0x01  in gfx1100..
 insn s_sethalt              op=0x02  in gfx1100..

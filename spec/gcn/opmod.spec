@@ -16,7 +16,7 @@
 #
 # The ranges are what llvm-mc accepts, asked of all eight targets one code
 # at a time. gfx900 through gfx942 have the wavefront shifts and the two
-# broadcasts and have neither row_share nor row_xmask; gfx1030 and later
+# broadcasts and have neither row_share nor row_xmask; gfx1010 and later
 # have it the other way about. cdna3-isa 13.3.9 lists row_share at 150-15F
 # for MI300 as well, and llvm-mc refuses it there, so the range follows
 # llvm-mc.
@@ -49,8 +49,8 @@ dpp   dppctl 0x140  0x140    rowmir   0x140
 dpp   dppctl 0x141  0x141    hlfmir   0x141
 dpp   dppctl 0x142  0x142    bcast15  0x142   in gfx900..gfx942
 dpp   dppctl 0x143  0x143    bcast31  0x143   in gfx900..gfx942
-dpp   dppctl 0x150  0x15F    rowshar  0x150   in gfx1030..
-dpp   dppctl 0x160  0x16F    rowxmsk  0x160   in gfx1030..
+dpp   dppctl 0x150  0x15F    rowshar  0x150   in gfx1010..
+dpp   dppctl 0x160  0x16F    rowxmsk  0x160   in gfx1010..
 dpp   dppsel 0x000000 0xFFFFFF sel8   0x000000
 
 #     name     code  off  width

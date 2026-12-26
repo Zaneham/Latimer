@@ -22,10 +22,15 @@ lt_gtgt(uint32_t eflags)
 
     /* per gfx10-retarget EF_AMDGPU_MACH */
     /* per probe tests/kernels/tri_vadd.hsaco */
+    /* per llvm-amdgpu-usage EF_AMDGPU_MACH */
     switch (eflags & 0xFFu) {
     case 0x2Cu: t = LT_G_GFX900;  break;
     case 0x3Fu: t = LT_G_GFX90A;  break;
     case 0x4Cu: t = LT_G_GFX942;  break;
+    case 0x33u: t = LT_G_GFX1010; break;
+    case 0x34u: t = LT_G_GFX1011; break;
+    case 0x35u: t = LT_G_GFX1012; break;
+    case 0x42u: t = LT_G_GFX1013; break;
     case 0x36u: t = LT_G_GFX1030; break;
     case 0x41u: t = LT_G_GFX1100; break;
     case 0x43u: t = LT_G_GFX1150; break;

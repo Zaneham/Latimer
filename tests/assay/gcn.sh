@@ -143,7 +143,7 @@ fill() {
         vop1sdwa:*)     echo 0 0x00060600 ;;
         vop2sdwa:*|vopcsdwa:*)  echo 0 0x06060600 ;;
         mubuf:gfx1200)  echo 0 8388608 ;;
-        flat:gfx1030)   echo 0 8192000 ;;
+        flat:gfx10*)    echo 0 8192000 ;;
         flat:gfx11*)    echo 0 8126464 ;;
         # per llvm-mc flat_load_u8
         flat:gfx1200)   echo 124 0 ;;

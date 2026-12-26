@@ -5,7 +5,7 @@ isa     gcn
 format  vop3
 width   64
 match   31:26 = 0b110100         in gfx900..gfx942
-match   31:26 = 0b110101         in gfx1030..
+match   31:26 = 0b110101         in gfx1010..
 source  llvm-mc
 
 field   neg     63:61
@@ -465,415 +465,421 @@ insn v_cvt_pk_bf8_f32       op=0x2A3               in gfx942
 insn v_cvt_sr_fp8_f32       op=0x2A4               in gfx942
 insn v_cvt_sr_bf8_f32       op=0x2A5               in gfx942
 
-insn v_cmp_f_f32_e64        op=0x000               in gfx1030
-insn v_cmp_lt_f32_e64       op=0x001               in gfx1030
-insn v_cmp_eq_f32_e64       op=0x002               in gfx1030
-insn v_cmp_le_f32_e64       op=0x003               in gfx1030
-insn v_cmp_gt_f32_e64       op=0x004               in gfx1030
-insn v_cmp_lg_f32_e64       op=0x005               in gfx1030
-insn v_cmp_ge_f32_e64       op=0x006               in gfx1030
-insn v_cmp_o_f32_e64        op=0x007               in gfx1030
-insn v_cmp_u_f32_e64        op=0x008               in gfx1030
-insn v_cmp_nge_f32_e64      op=0x009               in gfx1030
-insn v_cmp_nlg_f32_e64      op=0x00A               in gfx1030
-insn v_cmp_ngt_f32_e64      op=0x00B               in gfx1030
-insn v_cmp_nle_f32_e64      op=0x00C               in gfx1030
-insn v_cmp_neq_f32_e64      op=0x00D               in gfx1030
-insn v_cmp_nlt_f32_e64      op=0x00E               in gfx1030
-insn v_cmp_tru_f32_e64      op=0x00F               in gfx1030
-insn v_cmpx_f_f32_e64       op=0x010 pin vdst=0x7E in gfx1030
-insn v_cmpx_lt_f32_e64      op=0x011 pin vdst=0x7E in gfx1030
-insn v_cmpx_eq_f32_e64      op=0x012 pin vdst=0x7E in gfx1030
-insn v_cmpx_le_f32_e64      op=0x013 pin vdst=0x7E in gfx1030
-insn v_cmpx_gt_f32_e64      op=0x014 pin vdst=0x7E in gfx1030
-insn v_cmpx_lg_f32_e64      op=0x015 pin vdst=0x7E in gfx1030
-insn v_cmpx_ge_f32_e64      op=0x016 pin vdst=0x7E in gfx1030
-insn v_cmpx_o_f32_e64       op=0x017 pin vdst=0x7E in gfx1030
-insn v_cmpx_u_f32_e64       op=0x018 pin vdst=0x7E in gfx1030
-insn v_cmpx_nge_f32_e64     op=0x019 pin vdst=0x7E in gfx1030
-insn v_cmpx_nlg_f32_e64     op=0x01A pin vdst=0x7E in gfx1030
-insn v_cmpx_ngt_f32_e64     op=0x01B pin vdst=0x7E in gfx1030
-insn v_cmpx_nle_f32_e64     op=0x01C pin vdst=0x7E in gfx1030
-insn v_cmpx_neq_f32_e64     op=0x01D pin vdst=0x7E in gfx1030
-insn v_cmpx_nlt_f32_e64     op=0x01E pin vdst=0x7E in gfx1030
-insn v_cmpx_tru_f32_e64     op=0x01F pin vdst=0x7E in gfx1030
-insn v_cmp_f_f64_e64        op=0x020               in gfx1030..gfx1151
-insn v_cmp_lt_f64_e64       op=0x021               in gfx1030..
-insn v_cmp_eq_f64_e64       op=0x022               in gfx1030..
-insn v_cmp_le_f64_e64       op=0x023               in gfx1030..
-insn v_cmp_gt_f64_e64       op=0x024               in gfx1030..
-insn v_cmp_lg_f64_e64       op=0x025               in gfx1030..
-insn v_cmp_ge_f64_e64       op=0x026               in gfx1030..
-insn v_cmp_o_f64_e64        op=0x027               in gfx1030..
-insn v_cmp_u_f64_e64        op=0x028               in gfx1030..
-insn v_cmp_nge_f64_e64      op=0x029               in gfx1030..
-insn v_cmp_nlg_f64_e64      op=0x02A               in gfx1030..
-insn v_cmp_ngt_f64_e64      op=0x02B               in gfx1030..
-insn v_cmp_nle_f64_e64      op=0x02C               in gfx1030..
-insn v_cmp_neq_f64_e64      op=0x02D               in gfx1030..
-insn v_cmp_nlt_f64_e64      op=0x02E               in gfx1030..
-insn v_cmp_tru_f64_e64      op=0x02F               in gfx1030
-insn v_cmpx_f_f64_e64       op=0x030 pin vdst=0x7E in gfx1030
-insn v_cmpx_lt_f64_e64      op=0x031 pin vdst=0x7E in gfx1030
-insn v_cmpx_eq_f64_e64      op=0x032 pin vdst=0x7E in gfx1030
-insn v_cmpx_le_f64_e64      op=0x033 pin vdst=0x7E in gfx1030
-insn v_cmpx_gt_f64_e64      op=0x034 pin vdst=0x7E in gfx1030
-insn v_cmpx_lg_f64_e64      op=0x035 pin vdst=0x7E in gfx1030
-insn v_cmpx_ge_f64_e64      op=0x036 pin vdst=0x7E in gfx1030
-insn v_cmpx_o_f64_e64       op=0x037 pin vdst=0x7E in gfx1030
-insn v_cmpx_u_f64_e64       op=0x038 pin vdst=0x7E in gfx1030
-insn v_cmpx_nge_f64_e64     op=0x039 pin vdst=0x7E in gfx1030
-insn v_cmpx_nlg_f64_e64     op=0x03A pin vdst=0x7E in gfx1030
-insn v_cmpx_ngt_f64_e64     op=0x03B pin vdst=0x7E in gfx1030
-insn v_cmpx_nle_f64_e64     op=0x03C pin vdst=0x7E in gfx1030
-insn v_cmpx_neq_f64_e64     op=0x03D pin vdst=0x7E in gfx1030
-insn v_cmpx_nlt_f64_e64     op=0x03E pin vdst=0x7E in gfx1030
-insn v_cmpx_tru_f64_e64     op=0x03F pin vdst=0x7E in gfx1030
-insn v_cmp_f_i32_e64        op=0x080               in gfx1030
-insn v_cmp_lt_i32_e64       op=0x081               in gfx1030
-insn v_cmp_eq_i32_e64       op=0x082               in gfx1030
-insn v_cmp_le_i32_e64       op=0x083               in gfx1030
-insn v_cmp_gt_i32_e64       op=0x084               in gfx1030
-insn v_cmp_ne_i32_e64       op=0x085               in gfx1030
-insn v_cmp_ge_i32_e64       op=0x086               in gfx1030
-insn v_cmp_t_i32_e64        op=0x087               in gfx1030
-insn v_cmp_class_f32_e64    op=0x088               in gfx1030
-insn v_cmp_lt_i16_e64       op=0x089               in gfx1030
-insn v_cmp_eq_i16_e64       op=0x08A               in gfx1030
-insn v_cmp_le_i16_e64       op=0x08B               in gfx1030
-insn v_cmp_gt_i16_e64       op=0x08C               in gfx1030
-insn v_cmp_ne_i16_e64       op=0x08D               in gfx1030
-insn v_cmp_ge_i16_e64       op=0x08E               in gfx1030
-insn v_cmp_class_f16_e64    op=0x08F               in gfx1030
-insn v_cmpx_f_i32_e64       op=0x090 pin vdst=0x7E in gfx1030
-insn v_cmpx_lt_i32_e64      op=0x091 pin vdst=0x7E in gfx1030
-insn v_cmpx_eq_i32_e64      op=0x092 pin vdst=0x7E in gfx1030
-insn v_cmpx_le_i32_e64      op=0x093 pin vdst=0x7E in gfx1030
-insn v_cmpx_gt_i32_e64      op=0x094 pin vdst=0x7E in gfx1030
-insn v_cmpx_ne_i32_e64      op=0x095 pin vdst=0x7E in gfx1030
-insn v_cmpx_ge_i32_e64      op=0x096 pin vdst=0x7E in gfx1030
-insn v_cmpx_t_i32_e64       op=0x097 pin vdst=0x7E in gfx1030
-insn v_cmpx_class_f32_e64   op=0x098 pin vdst=0x7E in gfx1030
-insn v_cmpx_lt_i16_e64      op=0x099 pin vdst=0x7E in gfx1030
-insn v_cmpx_eq_i16_e64      op=0x09A pin vdst=0x7E in gfx1030
-insn v_cmpx_le_i16_e64      op=0x09B pin vdst=0x7E in gfx1030
-insn v_cmpx_gt_i16_e64      op=0x09C pin vdst=0x7E in gfx1030
-insn v_cmpx_ne_i16_e64      op=0x09D pin vdst=0x7E in gfx1030
-insn v_cmpx_ge_i16_e64      op=0x09E pin vdst=0x7E in gfx1030
-insn v_cmpx_class_f16_e64   op=0x09F pin vdst=0x7E in gfx1030
-insn v_cmp_f_i64_e64        op=0x0A0               in gfx1030
-insn v_cmp_lt_i64_e64       op=0x0A1               in gfx1030
-insn v_cmp_eq_i64_e64       op=0x0A2               in gfx1030
-insn v_cmp_le_i64_e64       op=0x0A3               in gfx1030
-insn v_cmp_gt_i64_e64       op=0x0A4               in gfx1030
-insn v_cmp_ne_i64_e64       op=0x0A5               in gfx1030
-insn v_cmp_ge_i64_e64       op=0x0A6               in gfx1030
-insn v_cmp_t_i64_e64        op=0x0A7               in gfx1030
-insn v_cmp_class_f64_e64    op=0x0A8               in gfx1030
-insn v_cmpx_f_i64_e64       op=0x0B0 pin vdst=0x7E in gfx1030
-insn v_cmpx_lt_i64_e64      op=0x0B1 pin vdst=0x7E in gfx1030
-insn v_cmpx_eq_i64_e64      op=0x0B2 pin vdst=0x7E in gfx1030
-insn v_cmpx_le_i64_e64      op=0x0B3 pin vdst=0x7E in gfx1030
-insn v_cmpx_gt_i64_e64      op=0x0B4 pin vdst=0x7E in gfx1030
-insn v_cmpx_ne_i64_e64      op=0x0B5 pin vdst=0x7E in gfx1030
-insn v_cmpx_ge_i64_e64      op=0x0B6 pin vdst=0x7E in gfx1030
-insn v_cmpx_t_i64_e64       op=0x0B7 pin vdst=0x7E in gfx1030
-insn v_cmpx_class_f64_e64   op=0x0B8 pin vdst=0x7E in gfx1030
-insn v_cmpx_lt_u16_e64      op=0x0B9 pin vdst=0x7E in gfx1030..
-insn v_cmpx_eq_u16_e64      op=0x0BA pin vdst=0x7E in gfx1030..
-insn v_cmpx_le_u16_e64      op=0x0BB pin vdst=0x7E in gfx1030..
-insn v_cmpx_gt_u16_e64      op=0x0BC pin vdst=0x7E in gfx1030..
-insn v_cmpx_ne_u16_e64      op=0x0BD pin vdst=0x7E in gfx1030..
-insn v_cmpx_ge_u16_e64      op=0x0BE pin vdst=0x7E in gfx1030..
-insn v_cmp_f_u32_e64        op=0x0C0               in gfx1030
-insn v_cmp_lt_u32_e64       op=0x0C1               in gfx1030
-insn v_cmp_eq_u32_e64       op=0x0C2               in gfx1030
-insn v_cmp_le_u32_e64       op=0x0C3               in gfx1030
-insn v_cmp_gt_u32_e64       op=0x0C4               in gfx1030
-insn v_cmp_ne_u32_e64       op=0x0C5               in gfx1030
-insn v_cmp_ge_u32_e64       op=0x0C6               in gfx1030
-insn v_cmp_t_u32_e64        op=0x0C7               in gfx1030
-insn v_cmp_f_f16_e64        op=0x0C8               in gfx1030
-insn v_cmp_lt_f16_e64       op=0x0C9               in gfx1030
-insn v_cmp_eq_f16_e64       op=0x0CA               in gfx1030
-insn v_cmp_le_f16_e64       op=0x0CB               in gfx1030
-insn v_cmp_gt_f16_e64       op=0x0CC               in gfx1030
-insn v_cmp_lg_f16_e64       op=0x0CD               in gfx1030
-insn v_cmp_ge_f16_e64       op=0x0CE               in gfx1030
-insn v_cmp_o_f16_e64        op=0x0CF               in gfx1030
-insn v_cmpx_f_u32_e64       op=0x0D0 pin vdst=0x7E in gfx1030
-insn v_cmpx_lt_u32_e64      op=0x0D1 pin vdst=0x7E in gfx1030
-insn v_cmpx_eq_u32_e64      op=0x0D2 pin vdst=0x7E in gfx1030
-insn v_cmpx_le_u32_e64      op=0x0D3 pin vdst=0x7E in gfx1030
-insn v_cmpx_gt_u32_e64      op=0x0D4 pin vdst=0x7E in gfx1030
-insn v_cmpx_ne_u32_e64      op=0x0D5 pin vdst=0x7E in gfx1030
-insn v_cmpx_ge_u32_e64      op=0x0D6 pin vdst=0x7E in gfx1030
-insn v_cmpx_t_u32_e64       op=0x0D7 pin vdst=0x7E in gfx1030
-insn v_cmpx_f_f16_e64       op=0x0D8 pin vdst=0x7E in gfx1030
-insn v_cmpx_lt_f16_e64      op=0x0D9 pin vdst=0x7E in gfx1030
-insn v_cmpx_eq_f16_e64      op=0x0DA pin vdst=0x7E in gfx1030
-insn v_cmpx_le_f16_e64      op=0x0DB pin vdst=0x7E in gfx1030
-insn v_cmpx_gt_f16_e64      op=0x0DC pin vdst=0x7E in gfx1030
-insn v_cmpx_lg_f16_e64      op=0x0DD pin vdst=0x7E in gfx1030
-insn v_cmpx_ge_f16_e64      op=0x0DE pin vdst=0x7E in gfx1030
-insn v_cmpx_o_f16_e64       op=0x0DF pin vdst=0x7E in gfx1030
-insn v_cmp_f_u64_e64        op=0x0E0               in gfx1030
-insn v_cmp_lt_u64_e64       op=0x0E1               in gfx1030
-insn v_cmp_eq_u64_e64       op=0x0E2               in gfx1030
-insn v_cmp_le_u64_e64       op=0x0E3               in gfx1030
-insn v_cmp_gt_u64_e64       op=0x0E4               in gfx1030
-insn v_cmp_ne_u64_e64       op=0x0E5               in gfx1030
-insn v_cmp_ge_u64_e64       op=0x0E6               in gfx1030
-insn v_cmp_t_u64_e64        op=0x0E7               in gfx1030
-insn v_cmp_u_f16_e64        op=0x0E8               in gfx1030
-insn v_cmp_nge_f16_e64      op=0x0E9               in gfx1030
-insn v_cmp_nlg_f16_e64      op=0x0EA               in gfx1030
-insn v_cmp_ngt_f16_e64      op=0x0EB               in gfx1030
-insn v_cmp_nle_f16_e64      op=0x0EC               in gfx1030
-insn v_cmp_neq_f16_e64      op=0x0ED               in gfx1030
-insn v_cmp_nlt_f16_e64      op=0x0EE               in gfx1030
-insn v_cmp_tru_f16_e64      op=0x0EF               in gfx1030
-insn v_cmpx_f_u64_e64       op=0x0F0 pin vdst=0x7E in gfx1030
-insn v_cmpx_lt_u64_e64      op=0x0F1 pin vdst=0x7E in gfx1030
-insn v_cmpx_eq_u64_e64      op=0x0F2 pin vdst=0x7E in gfx1030
-insn v_cmpx_le_u64_e64      op=0x0F3 pin vdst=0x7E in gfx1030
-insn v_cmpx_gt_u64_e64      op=0x0F4 pin vdst=0x7E in gfx1030
-insn v_cmpx_ne_u64_e64      op=0x0F5 pin vdst=0x7E in gfx1030
-insn v_cmpx_ge_u64_e64      op=0x0F6 pin vdst=0x7E in gfx1030
-insn v_cmpx_t_u64_e64       op=0x0F7 pin vdst=0x7E in gfx1030
-insn v_cmpx_u_f16_e64       op=0x0F8 pin vdst=0x7E in gfx1030
-insn v_cmpx_nge_f16_e64     op=0x0F9 pin vdst=0x7E in gfx1030
-insn v_cmpx_nlg_f16_e64     op=0x0FA pin vdst=0x7E in gfx1030
-insn v_cmpx_ngt_f16_e64     op=0x0FB pin vdst=0x7E in gfx1030
-insn v_cmpx_nle_f16_e64     op=0x0FC pin vdst=0x7E in gfx1030
-insn v_cmpx_neq_f16_e64     op=0x0FD pin vdst=0x7E in gfx1030
-insn v_cmpx_nlt_f16_e64     op=0x0FE pin vdst=0x7E in gfx1030
-insn v_cmpx_tru_f16_e64     op=0x0FF pin vdst=0x7E in gfx1030
-insn v_cndmask_b32_e64      op=0x101               in gfx1030..
-insn v_add_f32_e64          op=0x103               in gfx1030..
-insn v_sub_f32_e64          op=0x104               in gfx1030..
-insn v_subrev_f32_e64       op=0x105               in gfx1030..
+insn v_cmp_f_f32_e64        op=0x000               in gfx1010..gfx1030
+insn v_cmp_lt_f32_e64       op=0x001               in gfx1010..gfx1030
+insn v_cmp_eq_f32_e64       op=0x002               in gfx1010..gfx1030
+insn v_cmp_le_f32_e64       op=0x003               in gfx1010..gfx1030
+insn v_cmp_gt_f32_e64       op=0x004               in gfx1010..gfx1030
+insn v_cmp_lg_f32_e64       op=0x005               in gfx1010..gfx1030
+insn v_cmp_ge_f32_e64       op=0x006               in gfx1010..gfx1030
+insn v_cmp_o_f32_e64        op=0x007               in gfx1010..gfx1030
+insn v_cmp_u_f32_e64        op=0x008               in gfx1010..gfx1030
+insn v_cmp_nge_f32_e64      op=0x009               in gfx1010..gfx1030
+insn v_cmp_nlg_f32_e64      op=0x00A               in gfx1010..gfx1030
+insn v_cmp_ngt_f32_e64      op=0x00B               in gfx1010..gfx1030
+insn v_cmp_nle_f32_e64      op=0x00C               in gfx1010..gfx1030
+insn v_cmp_neq_f32_e64      op=0x00D               in gfx1010..gfx1030
+insn v_cmp_nlt_f32_e64      op=0x00E               in gfx1010..gfx1030
+insn v_cmp_tru_f32_e64      op=0x00F               in gfx1010..gfx1030
+insn v_cmpx_f_f32_e64       op=0x010 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_lt_f32_e64      op=0x011 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_eq_f32_e64      op=0x012 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_le_f32_e64      op=0x013 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_gt_f32_e64      op=0x014 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_lg_f32_e64      op=0x015 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_ge_f32_e64      op=0x016 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_o_f32_e64       op=0x017 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_u_f32_e64       op=0x018 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_nge_f32_e64     op=0x019 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_nlg_f32_e64     op=0x01A pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_ngt_f32_e64     op=0x01B pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_nle_f32_e64     op=0x01C pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_neq_f32_e64     op=0x01D pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_nlt_f32_e64     op=0x01E pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_tru_f32_e64     op=0x01F pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmp_f_f64_e64        op=0x020               in gfx1010..gfx1151
+insn v_cmp_lt_f64_e64       op=0x021               in gfx1010..
+insn v_cmp_eq_f64_e64       op=0x022               in gfx1010..
+insn v_cmp_le_f64_e64       op=0x023               in gfx1010..
+insn v_cmp_gt_f64_e64       op=0x024               in gfx1010..
+insn v_cmp_lg_f64_e64       op=0x025               in gfx1010..
+insn v_cmp_ge_f64_e64       op=0x026               in gfx1010..
+insn v_cmp_o_f64_e64        op=0x027               in gfx1010..
+insn v_cmp_u_f64_e64        op=0x028               in gfx1010..
+insn v_cmp_nge_f64_e64      op=0x029               in gfx1010..
+insn v_cmp_nlg_f64_e64      op=0x02A               in gfx1010..
+insn v_cmp_ngt_f64_e64      op=0x02B               in gfx1010..
+insn v_cmp_nle_f64_e64      op=0x02C               in gfx1010..
+insn v_cmp_neq_f64_e64      op=0x02D               in gfx1010..
+insn v_cmp_nlt_f64_e64      op=0x02E               in gfx1010..
+insn v_cmp_tru_f64_e64      op=0x02F               in gfx1010..gfx1030
+insn v_cmpx_f_f64_e64       op=0x030 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_lt_f64_e64      op=0x031 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_eq_f64_e64      op=0x032 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_le_f64_e64      op=0x033 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_gt_f64_e64      op=0x034 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_lg_f64_e64      op=0x035 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_ge_f64_e64      op=0x036 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_o_f64_e64       op=0x037 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_u_f64_e64       op=0x038 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_nge_f64_e64     op=0x039 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_nlg_f64_e64     op=0x03A pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_ngt_f64_e64     op=0x03B pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_nle_f64_e64     op=0x03C pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_neq_f64_e64     op=0x03D pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_nlt_f64_e64     op=0x03E pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_tru_f64_e64     op=0x03F pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmp_f_i32_e64        op=0x080               in gfx1010..gfx1030
+insn v_cmp_lt_i32_e64       op=0x081               in gfx1010..gfx1030
+insn v_cmp_eq_i32_e64       op=0x082               in gfx1010..gfx1030
+insn v_cmp_le_i32_e64       op=0x083               in gfx1010..gfx1030
+insn v_cmp_gt_i32_e64       op=0x084               in gfx1010..gfx1030
+insn v_cmp_ne_i32_e64       op=0x085               in gfx1010..gfx1030
+insn v_cmp_ge_i32_e64       op=0x086               in gfx1010..gfx1030
+insn v_cmp_t_i32_e64        op=0x087               in gfx1010..gfx1030
+insn v_cmp_class_f32_e64    op=0x088               in gfx1010..gfx1030
+insn v_cmp_lt_i16_e64       op=0x089               in gfx1010..gfx1030
+insn v_cmp_eq_i16_e64       op=0x08A               in gfx1010..gfx1030
+insn v_cmp_le_i16_e64       op=0x08B               in gfx1010..gfx1030
+insn v_cmp_gt_i16_e64       op=0x08C               in gfx1010..gfx1030
+insn v_cmp_ne_i16_e64       op=0x08D               in gfx1010..gfx1030
+insn v_cmp_ge_i16_e64       op=0x08E               in gfx1010..gfx1030
+insn v_cmp_class_f16_e64    op=0x08F               in gfx1010..gfx1030
+insn v_cmpx_f_i32_e64       op=0x090 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_lt_i32_e64      op=0x091 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_eq_i32_e64      op=0x092 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_le_i32_e64      op=0x093 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_gt_i32_e64      op=0x094 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_ne_i32_e64      op=0x095 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_ge_i32_e64      op=0x096 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_t_i32_e64       op=0x097 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_class_f32_e64   op=0x098 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_lt_i16_e64      op=0x099 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_eq_i16_e64      op=0x09A pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_le_i16_e64      op=0x09B pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_gt_i16_e64      op=0x09C pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_ne_i16_e64      op=0x09D pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_ge_i16_e64      op=0x09E pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_class_f16_e64   op=0x09F pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmp_f_i64_e64        op=0x0A0               in gfx1010..gfx1030
+insn v_cmp_lt_i64_e64       op=0x0A1               in gfx1010..gfx1030
+insn v_cmp_eq_i64_e64       op=0x0A2               in gfx1010..gfx1030
+insn v_cmp_le_i64_e64       op=0x0A3               in gfx1010..gfx1030
+insn v_cmp_gt_i64_e64       op=0x0A4               in gfx1010..gfx1030
+insn v_cmp_ne_i64_e64       op=0x0A5               in gfx1010..gfx1030
+insn v_cmp_ge_i64_e64       op=0x0A6               in gfx1010..gfx1030
+insn v_cmp_t_i64_e64        op=0x0A7               in gfx1010..gfx1030
+insn v_cmp_class_f64_e64    op=0x0A8               in gfx1010..gfx1030
+insn v_cmpx_f_i64_e64       op=0x0B0 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_lt_i64_e64      op=0x0B1 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_eq_i64_e64      op=0x0B2 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_le_i64_e64      op=0x0B3 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_gt_i64_e64      op=0x0B4 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_ne_i64_e64      op=0x0B5 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_ge_i64_e64      op=0x0B6 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_t_i64_e64       op=0x0B7 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_class_f64_e64   op=0x0B8 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_lt_u16_e64      op=0x0B9 pin vdst=0x7E in gfx1010..
+insn v_cmpx_eq_u16_e64      op=0x0BA pin vdst=0x7E in gfx1010..
+insn v_cmpx_le_u16_e64      op=0x0BB pin vdst=0x7E in gfx1010..
+insn v_cmpx_gt_u16_e64      op=0x0BC pin vdst=0x7E in gfx1010..
+insn v_cmpx_ne_u16_e64      op=0x0BD pin vdst=0x7E in gfx1010..
+insn v_cmpx_ge_u16_e64      op=0x0BE pin vdst=0x7E in gfx1010..
+insn v_cmp_f_u32_e64        op=0x0C0               in gfx1010..gfx1030
+insn v_cmp_lt_u32_e64       op=0x0C1               in gfx1010..gfx1030
+insn v_cmp_eq_u32_e64       op=0x0C2               in gfx1010..gfx1030
+insn v_cmp_le_u32_e64       op=0x0C3               in gfx1010..gfx1030
+insn v_cmp_gt_u32_e64       op=0x0C4               in gfx1010..gfx1030
+insn v_cmp_ne_u32_e64       op=0x0C5               in gfx1010..gfx1030
+insn v_cmp_ge_u32_e64       op=0x0C6               in gfx1010..gfx1030
+insn v_cmp_t_u32_e64        op=0x0C7               in gfx1010..gfx1030
+insn v_cmp_f_f16_e64        op=0x0C8               in gfx1010..gfx1030
+insn v_cmp_lt_f16_e64       op=0x0C9               in gfx1010..gfx1030
+insn v_cmp_eq_f16_e64       op=0x0CA               in gfx1010..gfx1030
+insn v_cmp_le_f16_e64       op=0x0CB               in gfx1010..gfx1030
+insn v_cmp_gt_f16_e64       op=0x0CC               in gfx1010..gfx1030
+insn v_cmp_lg_f16_e64       op=0x0CD               in gfx1010..gfx1030
+insn v_cmp_ge_f16_e64       op=0x0CE               in gfx1010..gfx1030
+insn v_cmp_o_f16_e64        op=0x0CF               in gfx1010..gfx1030
+insn v_cmpx_f_u32_e64       op=0x0D0 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_lt_u32_e64      op=0x0D1 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_eq_u32_e64      op=0x0D2 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_le_u32_e64      op=0x0D3 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_gt_u32_e64      op=0x0D4 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_ne_u32_e64      op=0x0D5 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_ge_u32_e64      op=0x0D6 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_t_u32_e64       op=0x0D7 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_f_f16_e64       op=0x0D8 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_lt_f16_e64      op=0x0D9 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_eq_f16_e64      op=0x0DA pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_le_f16_e64      op=0x0DB pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_gt_f16_e64      op=0x0DC pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_lg_f16_e64      op=0x0DD pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_ge_f16_e64      op=0x0DE pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_o_f16_e64       op=0x0DF pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmp_f_u64_e64        op=0x0E0               in gfx1010..gfx1030
+insn v_cmp_lt_u64_e64       op=0x0E1               in gfx1010..gfx1030
+insn v_cmp_eq_u64_e64       op=0x0E2               in gfx1010..gfx1030
+insn v_cmp_le_u64_e64       op=0x0E3               in gfx1010..gfx1030
+insn v_cmp_gt_u64_e64       op=0x0E4               in gfx1010..gfx1030
+insn v_cmp_ne_u64_e64       op=0x0E5               in gfx1010..gfx1030
+insn v_cmp_ge_u64_e64       op=0x0E6               in gfx1010..gfx1030
+insn v_cmp_t_u64_e64        op=0x0E7               in gfx1010..gfx1030
+insn v_cmp_u_f16_e64        op=0x0E8               in gfx1010..gfx1030
+insn v_cmp_nge_f16_e64      op=0x0E9               in gfx1010..gfx1030
+insn v_cmp_nlg_f16_e64      op=0x0EA               in gfx1010..gfx1030
+insn v_cmp_ngt_f16_e64      op=0x0EB               in gfx1010..gfx1030
+insn v_cmp_nle_f16_e64      op=0x0EC               in gfx1010..gfx1030
+insn v_cmp_neq_f16_e64      op=0x0ED               in gfx1010..gfx1030
+insn v_cmp_nlt_f16_e64      op=0x0EE               in gfx1010..gfx1030
+insn v_cmp_tru_f16_e64      op=0x0EF               in gfx1010..gfx1030
+insn v_cmpx_f_u64_e64       op=0x0F0 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_lt_u64_e64      op=0x0F1 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_eq_u64_e64      op=0x0F2 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_le_u64_e64      op=0x0F3 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_gt_u64_e64      op=0x0F4 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_ne_u64_e64      op=0x0F5 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_ge_u64_e64      op=0x0F6 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_t_u64_e64       op=0x0F7 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_u_f16_e64       op=0x0F8 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_nge_f16_e64     op=0x0F9 pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_nlg_f16_e64     op=0x0FA pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_ngt_f16_e64     op=0x0FB pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_nle_f16_e64     op=0x0FC pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_neq_f16_e64     op=0x0FD pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_nlt_f16_e64     op=0x0FE pin vdst=0x7E in gfx1010..gfx1030
+insn v_cmpx_tru_f16_e64     op=0x0FF pin vdst=0x7E in gfx1010..gfx1030
+insn v_cndmask_b32_e64      op=0x101               in gfx1010..
+insn v_add_f32_e64          op=0x103               in gfx1010..
+insn v_sub_f32_e64          op=0x104               in gfx1010..
+insn v_subrev_f32_e64       op=0x105               in gfx1010..
+insn v_mac_legacy_f32_e64   op=0x106               in gfx1010..gfx1013
+insn v_mul_legacy_f32_e64   op=0x107               in gfx1010..gfx1030
+insn v_mul_f32_e64          op=0x108               in gfx1010..
+insn v_mul_i32_i24_e64      op=0x109               in gfx1010..
+insn v_mul_hi_i32_i24_e64   op=0x10A               in gfx1010..
+insn v_mul_u32_u24_e64      op=0x10B               in gfx1010..
+insn v_mul_hi_u32_u24_e64   op=0x10C               in gfx1010..
+insn v_min_f32_e64          op=0x10F               in gfx1010..gfx1151
+insn v_max_f32_e64          op=0x110               in gfx1010..gfx1151
+insn v_min_i32_e64          op=0x111               in gfx1010..
+insn v_max_i32_e64          op=0x112               in gfx1010..
+insn v_min_u32_e64          op=0x113               in gfx1010..
+insn v_max_u32_e64          op=0x114               in gfx1010..
+insn v_lshrrev_b32_e64      op=0x116               in gfx1010..gfx1030
+insn v_ashrrev_i32_e64      op=0x118               in gfx1010..gfx1030
+insn v_lshlrev_b32_e64      op=0x11A               in gfx1010..gfx1030
+insn v_and_b32_e64          op=0x11B               in gfx1010..
+insn v_or_b32_e64           op=0x11C               in gfx1010..
+insn v_xor_b32_e64          op=0x11D               in gfx1010..
+insn v_xnor_b32_e64         op=0x11E               in gfx1010..
+insn v_mac_f32_e64          op=0x11F               in gfx1010..gfx1013
+insn v_add_nc_u32_e64       op=0x125               in gfx1010..
+insn v_sub_nc_u32_e64       op=0x126               in gfx1010..
+insn v_subrev_nc_u32_e64    op=0x127               in gfx1010..
+insn v_fmac_f32_e64         op=0x12B               in gfx1010..
+insn v_cvt_pkrtz_f16_f32_e64 op=0x12F               in gfx1010..gfx1030
+insn v_add_f16_e64          op=0x132               in gfx1010..
+insn v_sub_f16_e64          op=0x133               in gfx1010..
+insn v_subrev_f16_e64       op=0x134               in gfx1010..
+insn v_mul_f16_e64          op=0x135               in gfx1010..
+insn v_fmac_f16_e64         op=0x136               in gfx1010..
+insn v_max_f16_e64          op=0x139               in gfx1010..gfx1151
+insn v_min_f16_e64          op=0x13A               in gfx1010..gfx1151
+insn v_ldexp_f16_e64        op=0x13B               in gfx1010..
+insn v_mad_legacy_f32       op=0x140               in gfx1010..gfx1013
+insn v_mad_f32              op=0x141               in gfx1010..gfx1013
+insn v_mad_i32_i24          op=0x142               in gfx1010..gfx1030
+insn v_mad_u32_u24          op=0x143               in gfx1010..gfx1030
+insn v_cubeid_f32           op=0x144               in gfx1010..gfx1030
+insn v_cubesc_f32           op=0x145               in gfx1010..gfx1030
+insn v_cubetc_f32           op=0x146               in gfx1010..gfx1030
+insn v_cubema_f32           op=0x147               in gfx1010..gfx1030
+insn v_bfe_u32              op=0x148               in gfx1010..gfx1030
+insn v_bfe_i32              op=0x149               in gfx1010..gfx1030
+insn v_bfi_b32              op=0x14A               in gfx1010..gfx1030
+insn v_fma_f32              op=0x14B               in gfx1010..gfx1030
+insn v_fma_f64              op=0x14C               in gfx1010..gfx1030
+insn v_lerp_u8              op=0x14D               in gfx1010..gfx1030
+insn v_alignbit_b32         op=0x14E               in gfx1010..gfx1030
+insn v_alignbyte_b32        op=0x14F               in gfx1010..gfx1030
+insn v_mullit_f32           op=0x150               in gfx1010..gfx1030
+insn v_min3_f32             op=0x151               in gfx1010..gfx1030
+insn v_min3_i32             op=0x152               in gfx1010..gfx1030
+insn v_min3_u32             op=0x153               in gfx1010..gfx1030
+insn v_max3_f32             op=0x154               in gfx1010..gfx1030
+insn v_max3_i32             op=0x155               in gfx1010..gfx1030
+insn v_max3_u32             op=0x156               in gfx1010..gfx1030
+insn v_med3_f32             op=0x157               in gfx1010..gfx1030
+insn v_med3_i32             op=0x158               in gfx1010..gfx1030
+insn v_med3_u32             op=0x159               in gfx1010..gfx1030
+insn v_sad_u8               op=0x15A               in gfx1010..gfx1030
+insn v_sad_hi_u8            op=0x15B               in gfx1010..gfx1030
+insn v_sad_u16              op=0x15C               in gfx1010..gfx1030
+insn v_sad_u32              op=0x15D               in gfx1010..gfx1030
+insn v_cvt_pk_u8_f32        op=0x15E               in gfx1010..gfx1030
+insn v_div_fixup_f32        op=0x15F               in gfx1010..gfx1030
+insn v_div_fixup_f64        op=0x160               in gfx1010..gfx1030
+insn v_add_f64              op=0x164               in gfx1010..gfx1030
+insn v_mul_f64              op=0x165               in gfx1010..gfx1030
+insn v_min_f64              op=0x166               in gfx1010..gfx1030
+insn v_max_f64              op=0x167               in gfx1010..gfx1030
+insn v_ldexp_f64            op=0x168               in gfx1010..gfx1030
+insn v_mul_lo_u32           op=0x169               in gfx1010..gfx1030
+insn v_mul_hi_u32           op=0x16A               in gfx1010..gfx1030
+insn v_mul_lo_i32           op=0x16B               in gfx1010..gfx1013
+insn v_mul_hi_i32           op=0x16C               in gfx1010..gfx1030
+insn v_div_fmas_f32         op=0x16F               in gfx1010..gfx1030
+insn v_div_fmas_f64         op=0x170               in gfx1010..gfx1030
+insn v_msad_u8              op=0x171               in gfx1010..gfx1030
+insn v_qsad_pk_u16_u8       op=0x172               in gfx1010..gfx1030
+insn v_mqsad_pk_u16_u8      op=0x173               in gfx1010..gfx1030
+insn v_trig_preop_f64       op=0x174               in gfx1010..gfx1030
+insn v_mqsad_u32_u8         op=0x175               in gfx1010..gfx1030
+insn v_xor3_b32             op=0x178               in gfx1010..gfx1030
+insn v_nop                  op=0x180               in gfx1010..
+insn v_mov_b32_e64          op=0x181               in gfx1010..
+insn v_cvt_i32_f64_e64      op=0x183               in gfx1010..
+insn v_cvt_f64_i32_e64      op=0x184               in gfx1010..
+insn v_cvt_f32_i32_e64      op=0x185               in gfx1010..
+insn v_cvt_f32_u32_e64      op=0x186               in gfx1010..
+insn v_cvt_u32_f32_e64      op=0x187               in gfx1010..
+insn v_cvt_i32_f32_e64      op=0x188               in gfx1010..
+insn v_cvt_f16_f32_e64      op=0x18A               in gfx1010..
+insn v_cvt_f32_f16_e64      op=0x18B               in gfx1010..
+insn v_cvt_rpi_i32_f32_e64  op=0x18C               in gfx1010..gfx1030
+insn v_cvt_flr_i32_f32_e64  op=0x18D               in gfx1010..gfx1030
+insn v_cvt_off_f32_i4_e64   op=0x18E               in gfx1010..
+insn v_cvt_f32_f64_e64      op=0x18F               in gfx1010..
+insn v_cvt_f64_f32_e64      op=0x190               in gfx1010..
+insn v_cvt_f32_ubyte0_e64   op=0x191               in gfx1010..
+insn v_cvt_f32_ubyte1_e64   op=0x192               in gfx1010..
+insn v_cvt_f32_ubyte2_e64   op=0x193               in gfx1010..
+insn v_cvt_f32_ubyte3_e64   op=0x194               in gfx1010..
+insn v_cvt_u32_f64_e64      op=0x195               in gfx1010..
+insn v_cvt_f64_u32_e64      op=0x196               in gfx1010..
+insn v_trunc_f64_e64        op=0x197               in gfx1010..
+insn v_ceil_f64_e64         op=0x198               in gfx1010..
+insn v_rndne_f64_e64        op=0x199               in gfx1010..
+insn v_floor_f64_e64        op=0x19A               in gfx1010..
+insn v_pipeflush            op=0x19B               in gfx1010..
+insn v_fract_f32_e64        op=0x1A0               in gfx1010..
+insn v_trunc_f32_e64        op=0x1A1               in gfx1010..
+insn v_ceil_f32_e64         op=0x1A2               in gfx1010..
+insn v_rndne_f32_e64        op=0x1A3               in gfx1010..
+insn v_floor_f32_e64        op=0x1A4               in gfx1010..
+insn v_exp_f32_e64          op=0x1A5               in gfx1010..
+insn v_log_f32_e64          op=0x1A7               in gfx1010..
+insn v_rcp_f32_e64          op=0x1AA               in gfx1010..
+insn v_rcp_iflag_f32_e64    op=0x1AB               in gfx1010..
+insn v_rsq_f32_e64          op=0x1AE               in gfx1010..
+insn v_rcp_f64_e64          op=0x1AF               in gfx1010..
+insn v_rsq_f64_e64          op=0x1B1               in gfx1010..
+insn v_sqrt_f32_e64         op=0x1B3               in gfx1010..
+insn v_sqrt_f64_e64         op=0x1B4               in gfx1010..
+insn v_sin_f32_e64          op=0x1B5               in gfx1010..
+insn v_cos_f32_e64          op=0x1B6               in gfx1010..
+insn v_not_b32_e64          op=0x1B7               in gfx1010..
+insn v_bfrev_b32_e64        op=0x1B8               in gfx1010..
+insn v_ffbh_u32_e64         op=0x1B9               in gfx1010..gfx1030
+insn v_ffbl_b32_e64         op=0x1BA               in gfx1010..gfx1030
+insn v_ffbh_i32_e64         op=0x1BB               in gfx1010..gfx1030
+insn v_frexp_exp_i32_f64_e64 op=0x1BC               in gfx1010..
+insn v_frexp_mant_f64_e64   op=0x1BD               in gfx1010..
+insn v_fract_f64_e64        op=0x1BE               in gfx1010..
+insn v_frexp_exp_i32_f32_e64 op=0x1BF               in gfx1010..
+insn v_frexp_mant_f32_e64   op=0x1C0               in gfx1010..
+insn v_clrexcp              op=0x1C1               in gfx1010..gfx1030
+insn v_movreld_b32_e64      op=0x1C2               in gfx1010..
+insn v_movrels_b32_e64      op=0x1C3               in gfx1010..
+insn v_movrelsd_b32_e64     op=0x1C4               in gfx1010..
+insn v_movrelsd_2_b32_e64   op=0x1C8               in gfx1010..
+insn v_cvt_f16_u16_e64      op=0x1D0               in gfx1010..
+insn v_cvt_f16_i16_e64      op=0x1D1               in gfx1010..
+insn v_cvt_u16_f16_e64      op=0x1D2               in gfx1010..
+insn v_cvt_i16_f16_e64      op=0x1D3               in gfx1010..
+insn v_rcp_f16_e64          op=0x1D4               in gfx1010..
+insn v_sqrt_f16_e64         op=0x1D5               in gfx1010..
+insn v_rsq_f16_e64          op=0x1D6               in gfx1010..
+insn v_log_f16_e64          op=0x1D7               in gfx1010..
+insn v_exp_f16_e64          op=0x1D8               in gfx1010..
+insn v_frexp_mant_f16_e64   op=0x1D9               in gfx1010..
+insn v_frexp_exp_i16_f16_e64 op=0x1DA               in gfx1010..
+insn v_floor_f16_e64        op=0x1DB               in gfx1010..
+insn v_ceil_f16_e64         op=0x1DC               in gfx1010..
+insn v_trunc_f16_e64        op=0x1DD               in gfx1010..
+insn v_rndne_f16_e64        op=0x1DE               in gfx1010..
+insn v_fract_f16_e64        op=0x1DF               in gfx1010..
+insn v_sin_f16_e64          op=0x1E0               in gfx1010..
+insn v_cos_f16_e64          op=0x1E1               in gfx1010..
+insn v_sat_pk_u8_i16_e64    op=0x1E2               in gfx1010..
+insn v_cvt_norm_i16_f16_e64 op=0x1E3               in gfx1010..
+insn v_cvt_norm_u16_f16_e64 op=0x1E4               in gfx1010..
+insn v_interp_p1_f32_e64    op=0x200               in gfx1010..gfx1030
+insn v_interp_p2_f32_e64    op=0x201               in gfx1010..gfx1030
+insn v_interp_mov_f32_e64   op=0x202               in gfx1010..gfx1030
+insn v_lshlrev_b64          op=0x2FF               in gfx1010..gfx1030
+insn v_lshrrev_b64          op=0x300               in gfx1010..gfx1030
+insn v_ashrrev_i64          op=0x301               in gfx1010..gfx1030
+insn v_add_nc_u16           op=0x303               in gfx1010..
+insn v_sub_nc_u16           op=0x304               in gfx1010..
+insn v_mul_lo_u16           op=0x305               in gfx1010..
+insn v_lshrrev_b16          op=0x307               in gfx1010..gfx1030
+insn v_ashrrev_i16          op=0x308               in gfx1010..gfx1030
+insn v_max_u16              op=0x309               in gfx1010..
+insn v_max_i16              op=0x30A               in gfx1010..
+insn v_min_u16              op=0x30B               in gfx1010..
+insn v_min_i16              op=0x30C               in gfx1010..
+insn v_add_nc_i16           op=0x30D               in gfx1010..
+insn v_sub_nc_i16           op=0x30E               in gfx1010..
+insn v_pack_b32_f16         op=0x311               in gfx1010..
+insn v_cvt_pknorm_i16_f16   op=0x312               in gfx1010..gfx1030
+insn v_cvt_pknorm_u16_f16   op=0x313               in gfx1010..gfx1030
+insn v_lshlrev_b16          op=0x314               in gfx1010..gfx1030
+insn v_mad_u16              op=0x340               in gfx1010..gfx1030
+insn v_interp_p1ll_f16      op=0x342               in gfx1010..gfx1030
+insn v_interp_p1lv_f16      op=0x343               in gfx1010..gfx1030
+insn v_perm_b32             op=0x344               in gfx1010..gfx1030
+insn v_xad_u32              op=0x345               in gfx1010..gfx1030
+insn v_lshl_add_u32         op=0x346               in gfx1010..gfx1030
+insn v_add_lshl_u32         op=0x347               in gfx1010..gfx1030
+insn v_fma_f16              op=0x34B               in gfx1010..gfx1030
+insn v_min3_f16             op=0x351               in gfx1010..gfx1030
+insn v_min3_i16             op=0x352               in gfx1010..gfx1030
+insn v_min3_u16             op=0x353               in gfx1010..gfx1030
+insn v_max3_f16             op=0x354               in gfx1010..gfx1030
+insn v_max3_i16             op=0x355               in gfx1010..gfx1030
+insn v_max3_u16             op=0x356               in gfx1010..gfx1030
+insn v_med3_f16             op=0x357               in gfx1010..gfx1030
+insn v_med3_i16             op=0x358               in gfx1010..gfx1030
+insn v_med3_u16             op=0x359               in gfx1010..gfx1030
+insn v_interp_p2_f16        op=0x35A               in gfx1010..gfx1030
+insn v_mad_i16              op=0x35E               in gfx1010..gfx1030
+insn v_div_fixup_f16        op=0x35F               in gfx1010..gfx1030
+insn v_readlane_b32         op=0x360               in gfx1010..
+insn v_writelane_b32        op=0x361               in gfx1010..
+insn v_ldexp_f32            op=0x362               in gfx1010..gfx1030
+insn v_bfm_b32              op=0x363               in gfx1010..gfx1030
+insn v_bcnt_u32_b32         op=0x364               in gfx1010..gfx1030
+insn v_mbcnt_lo_u32_b32     op=0x365               in gfx1010..gfx1030
+insn v_mbcnt_hi_u32_b32     op=0x366               in gfx1010..gfx1030
+insn v_cvt_pknorm_i16_f32   op=0x368               in gfx1010..gfx1030
+insn v_cvt_pknorm_u16_f32   op=0x369               in gfx1010..gfx1030
+insn v_cvt_pk_u16_u32       op=0x36A               in gfx1010..gfx1030
+insn v_cvt_pk_i16_i32       op=0x36B               in gfx1010..gfx1030
+insn v_add3_u32             op=0x36D               in gfx1010..gfx1030
+insn v_lshl_or_b32          op=0x36F               in gfx1010..gfx1030
+insn v_and_or_b32           op=0x371               in gfx1010..gfx1030
+insn v_or3_b32              op=0x372               in gfx1010..gfx1030
+insn v_mad_u32_u16          op=0x373               in gfx1010..gfx1030
+insn v_mad_i32_i16          op=0x375               in gfx1010..gfx1030
+insn v_sub_nc_i32           op=0x376               in gfx1010..gfx1030
+insn v_permlane16_b32       op=0x377               in gfx1010..gfx1030
+insn v_permlanex16_b32      op=0x378               in gfx1010..gfx1030
+insn v_add_nc_i32           op=0x37F               in gfx1010..gfx1030
+
 insn v_fmac_legacy_f32_e64  op=0x106               in gfx1030
-insn v_mul_legacy_f32_e64   op=0x107               in gfx1030
-insn v_mul_f32_e64          op=0x108               in gfx1030..
-insn v_mul_i32_i24_e64      op=0x109               in gfx1030..
-insn v_mul_hi_i32_i24_e64   op=0x10A               in gfx1030..
-insn v_mul_u32_u24_e64      op=0x10B               in gfx1030..
-insn v_mul_hi_u32_u24_e64   op=0x10C               in gfx1030..
-insn v_min_f32_e64          op=0x10F               in gfx1030..gfx1151
-insn v_max_f32_e64          op=0x110               in gfx1030..gfx1151
-insn v_min_i32_e64          op=0x111               in gfx1030..
-insn v_max_i32_e64          op=0x112               in gfx1030..
-insn v_min_u32_e64          op=0x113               in gfx1030..
-insn v_max_u32_e64          op=0x114               in gfx1030..
-insn v_lshrrev_b32_e64      op=0x116               in gfx1030
-insn v_ashrrev_i32_e64      op=0x118               in gfx1030
-insn v_lshlrev_b32_e64      op=0x11A               in gfx1030
-insn v_and_b32_e64          op=0x11B               in gfx1030..
-insn v_or_b32_e64           op=0x11C               in gfx1030..
-insn v_xor_b32_e64          op=0x11D               in gfx1030..
-insn v_xnor_b32_e64         op=0x11E               in gfx1030..
-insn v_add_nc_u32_e64       op=0x125               in gfx1030..
-insn v_sub_nc_u32_e64       op=0x126               in gfx1030..
-insn v_subrev_nc_u32_e64    op=0x127               in gfx1030..
-insn v_fmac_f32_e64         op=0x12B               in gfx1030..
-insn v_cvt_pkrtz_f16_f32_e64 op=0x12F               in gfx1030
-insn v_add_f16_e64          op=0x132               in gfx1030..
-insn v_sub_f16_e64          op=0x133               in gfx1030..
-insn v_subrev_f16_e64       op=0x134               in gfx1030..
-insn v_mul_f16_e64          op=0x135               in gfx1030..
-insn v_fmac_f16_e64         op=0x136               in gfx1030..
-insn v_max_f16_e64          op=0x139               in gfx1030..gfx1151
-insn v_min_f16_e64          op=0x13A               in gfx1030..gfx1151
-insn v_ldexp_f16_e64        op=0x13B               in gfx1030..
 insn v_fma_legacy_f32       op=0x140               in gfx1030
-insn v_mad_i32_i24          op=0x142               in gfx1030
-insn v_mad_u32_u24          op=0x143               in gfx1030
-insn v_cubeid_f32           op=0x144               in gfx1030
-insn v_cubesc_f32           op=0x145               in gfx1030
-insn v_cubetc_f32           op=0x146               in gfx1030
-insn v_cubema_f32           op=0x147               in gfx1030
-insn v_bfe_u32              op=0x148               in gfx1030
-insn v_bfe_i32              op=0x149               in gfx1030
-insn v_bfi_b32              op=0x14A               in gfx1030
-insn v_fma_f32              op=0x14B               in gfx1030
-insn v_fma_f64              op=0x14C               in gfx1030
-insn v_lerp_u8              op=0x14D               in gfx1030
-insn v_alignbit_b32         op=0x14E               in gfx1030
-insn v_alignbyte_b32        op=0x14F               in gfx1030
-insn v_mullit_f32           op=0x150               in gfx1030
-insn v_min3_f32             op=0x151               in gfx1030
-insn v_min3_i32             op=0x152               in gfx1030
-insn v_min3_u32             op=0x153               in gfx1030
-insn v_max3_f32             op=0x154               in gfx1030
-insn v_max3_i32             op=0x155               in gfx1030
-insn v_max3_u32             op=0x156               in gfx1030
-insn v_med3_f32             op=0x157               in gfx1030
-insn v_med3_i32             op=0x158               in gfx1030
-insn v_med3_u32             op=0x159               in gfx1030
-insn v_sad_u8               op=0x15A               in gfx1030
-insn v_sad_hi_u8            op=0x15B               in gfx1030
-insn v_sad_u16              op=0x15C               in gfx1030
-insn v_sad_u32              op=0x15D               in gfx1030
-insn v_cvt_pk_u8_f32        op=0x15E               in gfx1030
-insn v_div_fixup_f32        op=0x15F               in gfx1030
-insn v_div_fixup_f64        op=0x160               in gfx1030
-insn v_add_f64              op=0x164               in gfx1030
-insn v_mul_f64              op=0x165               in gfx1030
-insn v_min_f64              op=0x166               in gfx1030
-insn v_max_f64              op=0x167               in gfx1030
-insn v_ldexp_f64            op=0x168               in gfx1030
-insn v_mul_lo_u32           op=0x169               in gfx1030
-insn v_mul_hi_u32           op=0x16A               in gfx1030
-insn v_mul_hi_i32           op=0x16C               in gfx1030
-insn v_div_fmas_f32         op=0x16F               in gfx1030
-insn v_div_fmas_f64         op=0x170               in gfx1030
-insn v_msad_u8              op=0x171               in gfx1030
-insn v_qsad_pk_u16_u8       op=0x172               in gfx1030
-insn v_mqsad_pk_u16_u8      op=0x173               in gfx1030
-insn v_trig_preop_f64       op=0x174               in gfx1030
-insn v_mqsad_u32_u8         op=0x175               in gfx1030
-insn v_xor3_b32             op=0x178               in gfx1030
-insn v_nop                  op=0x180               in gfx1030..
-insn v_mov_b32_e64          op=0x181               in gfx1030..
-insn v_cvt_i32_f64_e64      op=0x183               in gfx1030..
-insn v_cvt_f64_i32_e64      op=0x184               in gfx1030..
-insn v_cvt_f32_i32_e64      op=0x185               in gfx1030..
-insn v_cvt_f32_u32_e64      op=0x186               in gfx1030..
-insn v_cvt_u32_f32_e64      op=0x187               in gfx1030..
-insn v_cvt_i32_f32_e64      op=0x188               in gfx1030..
-insn v_cvt_f16_f32_e64      op=0x18A               in gfx1030..
-insn v_cvt_f32_f16_e64      op=0x18B               in gfx1030..
-insn v_cvt_rpi_i32_f32_e64  op=0x18C               in gfx1030
-insn v_cvt_flr_i32_f32_e64  op=0x18D               in gfx1030
-insn v_cvt_off_f32_i4_e64   op=0x18E               in gfx1030..
-insn v_cvt_f32_f64_e64      op=0x18F               in gfx1030..
-insn v_cvt_f64_f32_e64      op=0x190               in gfx1030..
-insn v_cvt_f32_ubyte0_e64   op=0x191               in gfx1030..
-insn v_cvt_f32_ubyte1_e64   op=0x192               in gfx1030..
-insn v_cvt_f32_ubyte2_e64   op=0x193               in gfx1030..
-insn v_cvt_f32_ubyte3_e64   op=0x194               in gfx1030..
-insn v_cvt_u32_f64_e64      op=0x195               in gfx1030..
-insn v_cvt_f64_u32_e64      op=0x196               in gfx1030..
-insn v_trunc_f64_e64        op=0x197               in gfx1030..
-insn v_ceil_f64_e64         op=0x198               in gfx1030..
-insn v_rndne_f64_e64        op=0x199               in gfx1030..
-insn v_floor_f64_e64        op=0x19A               in gfx1030..
-insn v_pipeflush            op=0x19B               in gfx1030..
-insn v_fract_f32_e64        op=0x1A0               in gfx1030..
-insn v_trunc_f32_e64        op=0x1A1               in gfx1030..
-insn v_ceil_f32_e64         op=0x1A2               in gfx1030..
-insn v_rndne_f32_e64        op=0x1A3               in gfx1030..
-insn v_floor_f32_e64        op=0x1A4               in gfx1030..
-insn v_exp_f32_e64          op=0x1A5               in gfx1030..
-insn v_log_f32_e64          op=0x1A7               in gfx1030..
-insn v_rcp_f32_e64          op=0x1AA               in gfx1030..
-insn v_rcp_iflag_f32_e64    op=0x1AB               in gfx1030..
-insn v_rsq_f32_e64          op=0x1AE               in gfx1030..
-insn v_rcp_f64_e64          op=0x1AF               in gfx1030..
-insn v_rsq_f64_e64          op=0x1B1               in gfx1030..
-insn v_sqrt_f32_e64         op=0x1B3               in gfx1030..
-insn v_sqrt_f64_e64         op=0x1B4               in gfx1030..
-insn v_sin_f32_e64          op=0x1B5               in gfx1030..
-insn v_cos_f32_e64          op=0x1B6               in gfx1030..
-insn v_not_b32_e64          op=0x1B7               in gfx1030..
-insn v_bfrev_b32_e64        op=0x1B8               in gfx1030..
-insn v_ffbh_u32_e64         op=0x1B9               in gfx1030
-insn v_ffbl_b32_e64         op=0x1BA               in gfx1030
-insn v_ffbh_i32_e64         op=0x1BB               in gfx1030
-insn v_frexp_exp_i32_f64_e64 op=0x1BC               in gfx1030..
-insn v_frexp_mant_f64_e64   op=0x1BD               in gfx1030..
-insn v_fract_f64_e64        op=0x1BE               in gfx1030..
-insn v_frexp_exp_i32_f32_e64 op=0x1BF               in gfx1030..
-insn v_frexp_mant_f32_e64   op=0x1C0               in gfx1030..
-insn v_clrexcp              op=0x1C1               in gfx1030
-insn v_movreld_b32_e64      op=0x1C2               in gfx1030..
-insn v_movrels_b32_e64      op=0x1C3               in gfx1030..
-insn v_movrelsd_b32_e64     op=0x1C4               in gfx1030..
-insn v_movrelsd_2_b32_e64   op=0x1C8               in gfx1030..
-insn v_cvt_f16_u16_e64      op=0x1D0               in gfx1030..
-insn v_cvt_f16_i16_e64      op=0x1D1               in gfx1030..
-insn v_cvt_u16_f16_e64      op=0x1D2               in gfx1030..
-insn v_cvt_i16_f16_e64      op=0x1D3               in gfx1030..
-insn v_rcp_f16_e64          op=0x1D4               in gfx1030..
-insn v_sqrt_f16_e64         op=0x1D5               in gfx1030..
-insn v_rsq_f16_e64          op=0x1D6               in gfx1030..
-insn v_log_f16_e64          op=0x1D7               in gfx1030..
-insn v_exp_f16_e64          op=0x1D8               in gfx1030..
-insn v_frexp_mant_f16_e64   op=0x1D9               in gfx1030..
-insn v_frexp_exp_i16_f16_e64 op=0x1DA               in gfx1030..
-insn v_floor_f16_e64        op=0x1DB               in gfx1030..
-insn v_ceil_f16_e64         op=0x1DC               in gfx1030..
-insn v_trunc_f16_e64        op=0x1DD               in gfx1030..
-insn v_rndne_f16_e64        op=0x1DE               in gfx1030..
-insn v_fract_f16_e64        op=0x1DF               in gfx1030..
-insn v_sin_f16_e64          op=0x1E0               in gfx1030..
-insn v_cos_f16_e64          op=0x1E1               in gfx1030..
-insn v_sat_pk_u8_i16_e64    op=0x1E2               in gfx1030..
-insn v_cvt_norm_i16_f16_e64 op=0x1E3               in gfx1030..
-insn v_cvt_norm_u16_f16_e64 op=0x1E4               in gfx1030..
-insn v_interp_p1_f32_e64    op=0x200               in gfx1030
-insn v_interp_p2_f32_e64    op=0x201               in gfx1030
-insn v_interp_mov_f32_e64   op=0x202               in gfx1030
-insn v_lshlrev_b64          op=0x2FF               in gfx1030
-insn v_lshrrev_b64          op=0x300               in gfx1030
-insn v_ashrrev_i64          op=0x301               in gfx1030
-insn v_add_nc_u16           op=0x303               in gfx1030..
-insn v_sub_nc_u16           op=0x304               in gfx1030..
-insn v_mul_lo_u16           op=0x305               in gfx1030..
-insn v_lshrrev_b16          op=0x307               in gfx1030
-insn v_ashrrev_i16          op=0x308               in gfx1030
-insn v_max_u16              op=0x309               in gfx1030..
-insn v_max_i16              op=0x30A               in gfx1030..
-insn v_min_u16              op=0x30B               in gfx1030..
-insn v_min_i16              op=0x30C               in gfx1030..
-insn v_add_nc_i16           op=0x30D               in gfx1030..
-insn v_sub_nc_i16           op=0x30E               in gfx1030..
-insn v_pack_b32_f16         op=0x311               in gfx1030..
-insn v_cvt_pknorm_i16_f16   op=0x312               in gfx1030
-insn v_cvt_pknorm_u16_f16   op=0x313               in gfx1030
-insn v_lshlrev_b16          op=0x314               in gfx1030
-insn v_mad_u16              op=0x340               in gfx1030
-insn v_interp_p1ll_f16      op=0x342               in gfx1030
-insn v_interp_p1lv_f16      op=0x343               in gfx1030
-insn v_perm_b32             op=0x344               in gfx1030
-insn v_xad_u32              op=0x345               in gfx1030
-insn v_lshl_add_u32         op=0x346               in gfx1030
-insn v_add_lshl_u32         op=0x347               in gfx1030
-insn v_fma_f16              op=0x34B               in gfx1030
-insn v_min3_f16             op=0x351               in gfx1030
-insn v_min3_i16             op=0x352               in gfx1030
-insn v_min3_u16             op=0x353               in gfx1030
-insn v_max3_f16             op=0x354               in gfx1030
-insn v_max3_i16             op=0x355               in gfx1030
-insn v_max3_u16             op=0x356               in gfx1030
-insn v_med3_f16             op=0x357               in gfx1030
-insn v_med3_i16             op=0x358               in gfx1030
-insn v_med3_u16             op=0x359               in gfx1030
-insn v_interp_p2_f16        op=0x35A               in gfx1030
-insn v_mad_i16              op=0x35E               in gfx1030
-insn v_div_fixup_f16        op=0x35F               in gfx1030
-insn v_readlane_b32         op=0x360               in gfx1030..
-insn v_writelane_b32        op=0x361               in gfx1030..
-insn v_ldexp_f32            op=0x362               in gfx1030
-insn v_bfm_b32              op=0x363               in gfx1030
-insn v_bcnt_u32_b32         op=0x364               in gfx1030
-insn v_mbcnt_lo_u32_b32     op=0x365               in gfx1030
-insn v_mbcnt_hi_u32_b32     op=0x366               in gfx1030
-insn v_cvt_pknorm_i16_f32   op=0x368               in gfx1030
-insn v_cvt_pknorm_u16_f32   op=0x369               in gfx1030
-insn v_cvt_pk_u16_u32       op=0x36A               in gfx1030
-insn v_cvt_pk_i16_i32       op=0x36B               in gfx1030
-insn v_add3_u32             op=0x36D               in gfx1030
-insn v_lshl_or_b32          op=0x36F               in gfx1030
-insn v_and_or_b32           op=0x371               in gfx1030
-insn v_or3_b32              op=0x372               in gfx1030
-insn v_mad_u32_u16          op=0x373               in gfx1030
-insn v_mad_i32_i16          op=0x375               in gfx1030
-insn v_sub_nc_i32           op=0x376               in gfx1030
-insn v_permlane16_b32       op=0x377               in gfx1030
-insn v_permlanex16_b32      op=0x378               in gfx1030
-insn v_add_nc_i32           op=0x37F               in gfx1030
 
 insn v_cmp_f_f16_e64        op=0x000               in gfx1100..gfx1151
 insn v_cmp_lt_f16_e64       op=0x001               in gfx1100..
