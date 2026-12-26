@@ -28,7 +28,7 @@ static uint32_t snull(lt_gtgt_t t)
 {
     /* per llvm-mc flat_load_u8 */
     if (t <= LT_G_GFX942) return 127u;
-    if (t == LT_G_GFX1030) return 125u;
+    if (t <= LT_G_GFX1030) return 125u;
     return 124u;
 }
 
@@ -1605,7 +1605,7 @@ static lt_res_t tseed(lt_glow_t *g)
 static lt_res_t vseed(lt_glow_t *g, uint32_t n)
 {
     static const int64_t id[3] = { LT_SR_LID_X, LT_SR_LID_Y, LT_SR_LID_Z };
-    int     packed = g->tgt >= LT_G_GFX90A && g->tgt != LT_G_GFX1030;
+    int     packed = g->tgt >= LT_G_GFX1100 || g->tgt == LT_G_GFX90A || g->tgt == LT_G_GFX942;
     int32_t acc = LT_V_NONE;
     int32_t a[3];
 
@@ -1672,7 +1672,7 @@ lt_gpre(lt_glow_t *g, const lt_gkd_t *kd)
     g->ieee = (kd->rsrc1 & 0x00800000u) != 0u ? 1u : 0u;
 
     /* per gfx10-retarget kernel_code_properties */
-    g->b->wave = (g->tgt >= LT_G_GFX1030 && (kd->kprop & 0x0400u) != 0u)
+    g->b->wave = (g->tgt >= LT_G_GFX1010 && (kd->kprop & 0x0400u) != 0u)
                ? 32u : 64u;
     g->b->smem = kd->groupsz;
     g->b->lmem = kd->privsz;

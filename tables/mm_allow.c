@@ -1648,6 +1648,10 @@ const lt_mgen_t lt_lm_gen[] = {
     { "gcn", "gfx900", "gfx6-gfx9" },
     { "gcn", "gfx90a", "gfx90a" },
     { "gcn", "gfx942", "gfx942" },
+    { "gcn", "gfx1010", "gfx10-gfx11" },
+    { "gcn", "gfx1011", "gfx10-gfx11" },
+    { "gcn", "gfx1012", "gfx10-gfx11" },
+    { "gcn", "gfx1013", "gfx10-gfx11" },
     { "gcn", "gfx1030", "gfx10-gfx11" },
     { "gcn", "gfx1100", "gfx10-gfx11" },
     { "gcn", "gfx1150", "gfx10-gfx11" },
@@ -1659,4 +1663,4 @@ const uint32_t lt_lm_allown = 84u;
 const uint32_t lt_lm_lown = 324u;
 const uint32_t lt_lm_astaten = 1215u;
 const uint32_t lt_lm_nmodel = 6u;
-const uint32_t lt_lm_ngen = 8u;
+const uint32_t lt_lm_ngen = 12u;

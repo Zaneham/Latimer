@@ -7,7 +7,7 @@ isa     gcn
 format  corpus
 source  latimer
 
-target  gfx900 gfx90a gfx942 gfx1030 gfx1100 gfx1150 gfx1151 gfx1200
+target  gfx900 gfx90a gfx942 gfx1010 gfx1011 gfx1012 gfx1013 gfx1030 gfx1100 gfx1150 gfx1151 gfx1200
 
 op  i32,u32,i64,u64,f32,f64  add    c[i] = a[i] + b[i];
 op  i32,u32,i64,u64,f32,f64  sub    c[i] = a[i] - b[i];

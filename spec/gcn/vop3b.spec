@@ -5,7 +5,7 @@ isa     gcn
 format  vop3b
 width   64
 match   31:26 = 0b110100         in gfx900..gfx942
-match   31:26 = 0b110101         in gfx1030..
+match   31:26 = 0b110101         in gfx1010..
 source  llvm-mc
 
 field   neg     63:61
@@ -29,16 +29,16 @@ insn v_div_scale_f64        op=0x1E1  in gfx900..gfx942
 insn v_mad_u64_u32          op=0x1E8  in gfx900..gfx942
 insn v_mad_i64_i32          op=0x1E9  in gfx900..gfx942
 
-insn v_add_co_ci_u32_e64    op=0x128  in gfx1030
-insn v_sub_co_ci_u32_e64    op=0x129  in gfx1030
-insn v_subrev_co_ci_u32_e64 op=0x12A  in gfx1030
-insn v_div_scale_f32        op=0x16D  in gfx1030
-insn v_div_scale_f64        op=0x16E  in gfx1030
-insn v_mad_u64_u32          op=0x176  in gfx1030
-insn v_mad_i64_i32          op=0x177  in gfx1030
-insn v_add_co_u32           op=0x30F  in gfx1030
-insn v_sub_co_u32           op=0x310  in gfx1030
-insn v_subrev_co_u32        op=0x319  in gfx1030
+insn v_add_co_ci_u32_e64    op=0x128  in gfx1010..gfx1030
+insn v_sub_co_ci_u32_e64    op=0x129  in gfx1010..gfx1030
+insn v_subrev_co_ci_u32_e64 op=0x12A  in gfx1010..gfx1030
+insn v_div_scale_f32        op=0x16D  in gfx1010..gfx1030
+insn v_div_scale_f64        op=0x16E  in gfx1010..gfx1030
+insn v_mad_u64_u32          op=0x176  in gfx1010..gfx1030
+insn v_mad_i64_i32          op=0x177  in gfx1010..gfx1030
+insn v_add_co_u32           op=0x30F  in gfx1010..gfx1030
+insn v_sub_co_u32           op=0x310  in gfx1010..gfx1030
+insn v_subrev_co_u32        op=0x319  in gfx1010..gfx1030
 
 insn v_add_co_ci_u32_e64    op=0x120  in gfx1100..
 insn v_sub_co_ci_u32_e64    op=0x121  in gfx1100..

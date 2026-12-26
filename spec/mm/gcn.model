@@ -24,6 +24,10 @@ source  llvm-amdgpu-usage@b72f1f9f6b02d31c415beec1bc6d3689aacd68d6
 target  gfx900    gfx6-gfx9
 target  gfx90a    gfx90a
 target  gfx942    gfx942
+target  gfx1010   gfx10-gfx11
+target  gfx1011   gfx10-gfx11
+target  gfx1012   gfx10-gfx11
+target  gfx1013   gfx10-gfx11
 target  gfx1030   gfx10-gfx11
 target  gfx1100   gfx10-gfx11
 target  gfx1150   gfx10-gfx11
