@@ -1859,6 +1859,9 @@ static lt_res_t pshfl(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn,
 static lt_res_t pldp(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn,
                      const lt_pel_t *e);
 static uint32_t pwide(const lt_pfn_t *fn, const lt_pop_t *o);
+static lt_res_t pldo(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn,
+                     const lt_pel_t *e);
+static uint32_t pmid(const lt_pfn_t *fn, const lt_pop_t *o);
 
 static int pspec(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn,
                  const lt_pel_t *e, lt_res_t *rc)
@@ -1872,6 +1875,11 @@ static int pspec(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn,
     if (e->namen > 8u && memcmp(e->name, "ld.param", 8u) == 0 && e->nop == 2u
         && fn != NULL && pwide(fn, &e->ops[1]) < fn->nparam) {
         *rc = pldp(b, vm, fn, e);
+        return 1;
+    }
+    if (e->namen > 8u && memcmp(e->name, "ld.param", 8u) == 0 && e->nop == 2u
+        && fn != NULL && pmid(fn, &e->ops[1]) < fn->nparam) {
+        *rc = pldo(b, vm, fn, e);
         return 1;
     }
     return 0;
@@ -2485,6 +2493,55 @@ static lt_res_t pldp(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn,
            != LT_OK)
         return LT_EFULL;
     a[1] = a[0];
+    a[0] = named(b, vm, &e->ops[0], e->line);
+    if (a[0] == LT_V_NONE
+        || lt_bemit(b, LT_IR_MOV, it_of(d.types[0]), a, 2u, 0, e->line)
+           != LT_OK)
+        return LT_EFULL;
+    return LT_OK;
+}
+
+/* ---- ld.param into the middle of a parameter a slot holds ---- */
+
+static uint32_t pmid(const lt_pfn_t *fn, const lt_pop_t *o)
+{
+    assert(o != NULL);
+    assert(fn != NULL);
+
+    if (o->kind != LT_PO_MEM || o->s == NULL || o->off <= 0) return fn->nparam;
+    for (uint32_t i = 0; i < fn->nparam; i++)
+        if (fn->pnn[i] == o->n && memcmp(fn->pnm[i], o->s, o->n) == 0)
+            return (fn->psz[i] <= 8u && (uint64_t)o->off < fn->psz[i])
+                ? i : fn->nparam;
+    return fn->nparam;
+}
+
+static lt_res_t pldo(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn,
+                     const lt_pel_t *e)
+{
+    lt_pdec_t d;
+    uint32_t  i;
+    int32_t   a[2], v;
+
+    assert(b != NULL && vm != NULL && e != NULL);
+
+    i = pmid(fn, &e->ops[1]);
+    assert(i < fn->nparam);
+    if (e->pred != NULL || e->vec != 0u || e->ops[0].kind != LT_PO_REG)
+        return LT_WHY(LT_W_VECOPND, LT_EHOLE, nmof(e->name, e->namen),
+                      e->line, e->nop, 2u);
+    if (lt_pdec(e->name, e->namen, &d) != LT_OK || d.ntype != 1u)
+        return LT_W1(LT_W_BADSYN, LT_EBAD, nmof(e->name, e->namen));
+
+    a[0] = lt_bval(b);
+    a[1] = konst(b, (int64_t)i, LT_IT_U32, e->line);
+    if (a[0] == LT_V_NONE || a[1] == LT_V_NONE
+        || lt_bemit(b, LT_IR_ARG, LT_IT_U64, a, 2u, 0, e->line) != LT_OK)
+        return LT_EFULL;
+    v = bop(b, LT_IR_BSHR, LT_IT_U64, a[0],
+            konst(b, e->ops[1].off * 8, LT_IT_U64, e->line), e->line);
+    if (v == LT_V_NONE) return LT_EFULL;
+    a[1] = v;
     a[0] = named(b, vm, &e->ops[0], e->line);
     if (a[0] == LT_V_NONE
         || lt_bemit(b, LT_IR_MOV, it_of(d.types[0]), a, 2u, 0, e->line)
