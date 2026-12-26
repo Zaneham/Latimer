@@ -81,7 +81,7 @@ atomcas        ok    ok    ok    ok    ok    ok
 br             ok    ok    ok    ok    ok    ok
 brc            ok    ok    ok    ok    ok    ok
 brcu           ok    ok    ok    ok    ok    ok
-brx            ok    bad   hole  hole  hole  bad
+brx            ok    ok    hole  hole  hole  ok
 call           bad   bad   hole  hole  bad   bad
 ret            ok    ok    ok    ok    ok    ok
 exit           ok    ok    ok    ok    ok    ok

@@ -2041,6 +2041,11 @@ static void brctl(lt_rmod_t *m, const lt_bin_t *n)
     case LT_IR_BR: jmp(m, n->a[0]); break;
     case LT_IR_RET: case LT_IR_EXIT: lexit(m); jmp(m, S_TAIL); break;
     case LT_IR_TRAP: trap(m, n); break;
+    case LT_IR_BRX:
+        if (m->nexec == 0u) break;
+        ldm(m, X_0, X_LB, m->execo);
+        jfix(m, BEQ, X_0, X_Z, n->a[0]);
+        break;
     default:
         if (n->op == LT_IR_BRCU && m->rdv != 0u) { ubr(m, n); break; }
         ldv(m, X_0, n->a[0]);
@@ -2098,7 +2103,7 @@ static void step(lt_rmod_t *m, const lt_blk_t *b, const lt_bin_t *n)
         alu(m, n); break;
     case LT_IR_BSHL: case LT_IR_BSHR: case LT_IR_BSAR:
         shift(m, n); break;
-    case LT_IR_BR: case LT_IR_BRC: case LT_IR_BRCU:
+    case LT_IR_BR: case LT_IR_BRC: case LT_IR_BRCU: case LT_IR_BRX:
     case LT_IR_RET: case LT_IR_EXIT: case LT_IR_TRAP: brctl(m, n); break;
     default:
         lt_wput(LT_W_NOOP, LT_EHOLE, lt_irnm(n->op), n->line, n->op, n->ty);
