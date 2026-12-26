@@ -76,6 +76,7 @@ const lt_iri_t lt_ir_ops[] = {
     { "br",       1u, LT_IC_CTRL,   LT_IF_TERM | LT_IF_LABEL | LT_IF_SINK | LT_IF_UNIF },
     { "brc",      2u, LT_IC_CTRL,   LT_IF_TERM | LT_IF_LABEL | LT_IF_SINK },
     { "brcu",     2u, LT_IC_CTRL,   LT_IF_TERM | LT_IF_LABEL | LT_IF_SINK | LT_IF_UNIF },
+    { "brx",      1u, LT_IC_CTRL,   LT_IF_TERM | LT_IF_LABEL | LT_IF_SINK },
     { "call",     1u, LT_IC_CTRL,   LT_IF_LABEL | LT_IF_SINK },
     { "ret",      0u, LT_IC_CTRL,   LT_IF_TERM },
     { "exit",     0u, LT_IC_CTRL,   LT_IF_TERM },

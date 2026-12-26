@@ -3532,6 +3532,8 @@ static void step(lt_amod_t *a, const lt_blk_t *b, uint32_t i)
     case LT_IC_CTRL:
         if (n->op == (uint8_t)LT_IR_BR || n->op == (uint8_t)LT_IR_BRC
             || n->op == (uint8_t)LT_IR_BRCU) ctrl(a, b, i, n);
+        else if (n->op == (uint8_t)LT_IR_BRX)
+            nope(a, LT_W_NOOP, LT_EHOLE, lt_irnm(n->op), n->line);
         else if (n->op == (uint8_t)LT_IR_CALL)
             nope(a, LT_W_NOCALL, LT_EHOLE, lt_irnm(n->op), n->line);
         else if (n->op == (uint8_t)LT_IR_TRAP) stop(a, b, i, n);

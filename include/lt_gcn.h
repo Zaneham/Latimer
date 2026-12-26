@@ -24,6 +24,7 @@
 
 #define LT_MAX_GDW    3u
 #define LT_MAX_GMASK  16u
+#define LT_MAX_GFWD   32u
 #define LT_GS_WORDS   4u
 #define LT_GF_WORDS   (((uint32_t)LT_GF_COUNT + 63u) / 64u)
 #define LT_MAX_GNAME  16u
@@ -284,6 +285,14 @@ typedef struct {
 /* ---- Lowering state ---- */
 
 typedef struct {
+    uint32_t    at;
+    uint32_t    nmask;
+    uint32_t    ndep;
+    int32_t     mask[LT_MAX_GMASK];
+    uint8_t     pdep[LT_MAX_GMASK];
+} lt_gfwd_t;
+
+typedef struct {
     lt_blk_t   *b;
     lt_vmap_t  *vm;
     lt_gtgt_t   tgt;
@@ -293,6 +302,9 @@ typedef struct {
     uint32_t    ndep;
     uint32_t    sm[LT_GS_WORDS];
     lt_xtg_t    tg;
+    lt_gfwd_t   fw[LT_MAX_GFWD];
+    uint32_t    nfw;
+    uint8_t     dead;
     uint8_t     ieee;
 } lt_glow_t;
 

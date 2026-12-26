@@ -1298,6 +1298,11 @@ ctrl1(const lt_ivm_t *m, lt_lnch_t *l, uint32_t lane, uint32_t pc,
         ST.pc[lane] = m->lat[(uint32_t)n->a[0]];
         return;
     }
+    if (n->op == (uint8_t)LT_IR_BRX) {
+        ST.pc[lane] = (rdsl(m, l, lane, m->xexo) == 0u)
+                    ? m->lat[(uint32_t)n->a[0]] : pc + 1u;
+        return;
+    }
     if (n->op == (uint8_t)LT_IR_BRC || n->op == (uint8_t)LT_IR_BRCU) {
         if (rdv(m, l, lane, n->a[0]) != 0u)
             ST.pc[lane] = m->lat[(uint32_t)n->a[1]];

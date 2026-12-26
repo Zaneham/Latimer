@@ -77,6 +77,7 @@ typedef enum {
     LT_IR_BR,
     LT_IR_BRC,
     LT_IR_BRCU,
+    LT_IR_BRX,
     LT_IR_CALL,
     LT_IR_RET,
     LT_IR_EXIT,

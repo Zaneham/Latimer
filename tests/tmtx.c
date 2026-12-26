@@ -642,7 +642,7 @@ static void mkctrl(lt_blk_t *b, uint32_t op, lt_itype_t ty)
     int32_t a[2], l;
 
     if (op == LT_IR_BR || op == LT_IR_CALL || op == LT_IR_BRC
-        || op == LT_IR_BRCU) {
+        || op == LT_IR_BRCU || op == LT_IR_BRX) {
         uint32_t na = lt_ir_ops[op].arity;
 
         l = lt_bget(b, "$e", 2u);

@@ -870,6 +870,7 @@ op  atomcas    arity 5   class atom   is memord
 op  br         arity 1   class ctrl   is term label sink uniform
 op  brc        arity 2   class ctrl   is term label sink
 op  brcu       arity 2   class ctrl   is term label sink uniform
+op  brx        arity 1   class ctrl   is term label sink
 op  call       arity 1   class ctrl   is label sink
 op  ret        arity 0   class ctrl   is term
 op  exit       arity 0   class ctrl   is term

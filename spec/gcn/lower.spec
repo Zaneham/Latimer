@@ -770,11 +770,13 @@ lower s_and_b64             b64  mod exec -> andexec %ssrc1.lo ; cmp %scc, %m, 0
 
 lower s_andn2_b64           b64  mod exec -> cmp %t, %ssrc1.lo, 0 @eq ; andexec %t ; cmp %scc, %m, 0 @ne
 lower s_andn2_b32           b32  mod exec -> cmp %t, %ssrc1, 0 @eq ; andexec %t ; cmp %scc, %m, 0 @ne
+lower s_and_not1_b64        b64  mod exec -> cmp %t, %ssrc1.lo, 0 @eq ; andexec %t ; cmp %scc, %m, 0 @ne
+lower s_and_not1_b32        b32  mod exec -> cmp %t, %ssrc1, 0 @eq ; andexec %t ; cmp %scc, %m, 0 @ne
 lower s_mov_b64             b64  mod xall -> allexec
 lower s_mov_b64             b64  mod xpop -> popexec
 lower s_mov_b64             b64  mod xsave -> allexec ; andexec %ssrc0.lo
 refuse s_mov_b64                 mod exec  maskgap
-lower s_cbranch_execz       pred -> bnot %t, %m ; brc %t, %simm
+lower s_cbranch_execz       none -> brx %simm
 lower s_cbranch_execnz      none -> brc %m, %simm
 lower s_cbranch_vccz        pred -> vany %t, %vcc ; bnot %u, %t ; brcu %u, %simm
 lower s_cbranch_vccnz       pred -> vany %t, %vcc ; brcu %t, %simm
@@ -802,6 +804,7 @@ lower scratch_store_dword   b32  -> lstore %base, %off, %vdata
 lower scratch_store_b32     b32  -> lstore %base, %off, %vdata
 
 lower ds_nop                none -> nop
+lower ds_bpermute_b32       b32  when offset1 = 0 -> shuffle %vdst, %data0, %base
 
 lower ds_read_b32           b32  -> sload  %vdst, %base, %off
 lower ds_load_b32           b32  -> sload  %vdst, %base, %off
