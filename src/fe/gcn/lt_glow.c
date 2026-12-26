@@ -1219,6 +1219,72 @@ static lt_res_t mfma(lt_glow_t *g, const lt_inst_t *i, const lt_lstep_t *s,
     return LT_OK;
 }
 
+/* ---- Lane permute ---- */
+
+static int32_t op3(lt_glow_t *g, uint32_t op, lt_itype_t ty, int32_t x,
+                   int32_t y, uint32_t at)
+{
+    int32_t a[3];
+
+    assert(g != NULL);
+    assert(ty < LT_IT_COUNT);
+
+    a[0] = lt_bval(g->b); a[1] = x; a[2] = y;
+    return emit(g, op, ty, a, 3u, 0, at);
+}
+
+static int32_t bpidx(lt_glow_t *g, const lt_inst_t *i, uint32_t at)
+{
+    int     old = g->tgt < LT_G_GFX1030;
+    int32_t x, l;
+
+    assert(g != NULL && i != NULL);
+    assert(lt_ghas(i, LT_GF_ADDR) && lt_ghas(i, LT_GF_OFFSET0));
+
+    /* per cdna3-isa 12.12 */
+    x = op3(g, LT_IR_IADD, LT_IT_U32, vreg(g, i->f[LT_GF_ADDR], LT_IT_U32, at),
+            konst(g, (int64_t)i->f[LT_GF_OFFSET0], LT_IT_U32, at), at);
+    x = shift(g, LT_IR_BSHR, LT_IT_U32, x, 2u, at);
+    x = op3(g, LT_IR_BAND, LT_IT_U32, x,
+            konst(g, old ? 63 : 31, LT_IT_U32, at), at);
+    /* per rdna3-isa 12.5.2 */
+    if (old || g->b->wave != 64u) return x;
+    l = lt_bval(g->b);
+    l = emit(g, LT_IR_SREG, LT_IT_U32, &l, 1u, LT_SR_LANE, at);
+    l = op3(g, LT_IR_BAND, LT_IT_U32, l, konst(g, 32, LT_IT_U32, at), at);
+    return op3(g, LT_IR_BOR, LT_IT_U32, x, l, at);
+}
+
+static lt_res_t bperm(lt_glow_t *g, const lt_inst_t *i, uint32_t at)
+{
+    int32_t a[4], x, v, e;
+
+    assert(g != NULL && i != NULL);
+    assert(i->mnem != NULL);
+
+    if (!lt_ghas(i, LT_GF_ADDR) || !lt_ghas(i, LT_GF_OFFSET0)
+        || !lt_ghas(i, LT_GF_DATA0) || !lt_ghas(i, LT_GF_VDST))
+        return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+    x = bpidx(g, i, at);
+    a[0] = lt_bval(g->b);
+    a[1] = vreg(g, i->f[LT_GF_DATA0], LT_IT_B32, at);
+    a[2] = x;
+    v = emit(g, LT_IR_SHUFFLE, LT_IT_B32, a, 3u, 0, at);
+    if (g->nmask != 0u) {
+        e = op3(g, LT_IR_BSHR, LT_IT_B64, xmask(g, at), x, at);
+        e = op3(g, LT_IR_BAND, LT_IT_B64, e, konst(g, 1, LT_IT_B64, at), at);
+        a[0] = lt_bval(g->b); a[1] = e; a[2] = konst(g, 0, LT_IT_B64, at);
+        a[3] = emit(g, LT_IR_CMP, LT_IT_B64, a, 3u, LT_CM_NE, at);
+        a[0] = lt_bval(g->b); a[1] = v; a[2] = konst(g, 0, LT_IT_B32, at);
+        v = emit(g, LT_IR_SEL, LT_IT_B32, a, 4u, 0, at);
+    }
+    a[0] = vreg(g, i->f[LT_GF_VDST], LT_IT_B32, at);
+    a[1] = v;
+    if (emit(g, LT_IR_MOV, LT_IT_B32, a, 2u, 0, at) == LT_V_NONE)
+        return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+    return LT_OK;
+}
+
 static uint32_t cbits(const lt_inst_t *i)
 {
     static const uint8_t SC[4] = { LT_GM_NONE, LT_GM_SC0, LT_GM_SC1,
@@ -1348,6 +1414,7 @@ static lt_res_t step(lt_glow_t *g, const lt_inst_t *i, const lt_lstep_t *s,
     assert(s->na <= LT_MAX_LARG);
 
     if (s->op == (uint8_t)LT_IR_MATMUL) return mfma(g, i, s, at);
+    if (s->op == (uint8_t)LT_IR_SHUFFLE) return bperm(g, i, at);
 
     for (uint32_t j = 0; j < s->na; j++) {
         if ((fl & LT_IF_LABEL) != 0u && j + 1u == s->na) a[j] = label(g, i, at);
@@ -1507,6 +1574,86 @@ static lt_res_t sdok(const lt_inst_t *i, uint32_t at)
     return LT_OK;
 }
 
+/* ---- Exec depth at a join ---- */
+
+static lt_res_t fsave(lt_glow_t *g, const lt_inst_t *i, uint32_t at)
+{
+    int64_t    tgt = (int64_t)at + (int64_t)i->len * 4 + (int64_t)i->simm * 4;
+    lt_gfwd_t *f;
+
+    assert(g != NULL && i != NULL);
+    assert(g->nfw <= LT_MAX_GFWD);
+
+    for (uint32_t k = 0u; k < g->nfw; k++) {
+        if (g->fw[k].at != (uint32_t)tgt) continue;
+        return g->fw[k].ndep == g->ndep
+             ? LT_OK : LT_WHY(LT_W_BADEXEC, LT_EHOLE, NULL, at, 0u, 0u);
+    }
+    if (g->nfw >= LT_MAX_GFWD) return LT_EFULL;
+    f = &g->fw[g->nfw++];
+    f->at    = (uint32_t)tgt;
+    f->nmask = g->nmask;
+    f->ndep  = g->ndep;
+    memcpy(f->mask, g->mask, sizeof f->mask);
+    memcpy(f->pdep, g->pdep, sizeof f->pdep);
+    return LT_OK;
+}
+
+static lt_res_t fjoin(lt_glow_t *g, uint32_t at)
+{
+    lt_gfwd_t f;
+    uint32_t  k = 0u;
+
+    assert(g != NULL);
+    assert(g->nfw <= LT_MAX_GFWD);
+
+    while (k < g->nfw && g->fw[k].at != at) k++;
+    if (k == g->nfw) return LT_OK;
+    f = g->fw[k];
+    g->fw[k] = g->fw[--g->nfw];
+    if (g->dead == 0u)
+        return f.ndep == g->ndep
+             ? LT_OK : LT_WHY(LT_W_BADEXEC, LT_EHOLE, NULL, at, 0u, 0u);
+
+    for (uint32_t n = 0u; n < LT_MAX_GMASK && g->ndep != f.ndep; n++) {
+        lt_irop_t op = g->ndep < f.ndep ? LT_IR_PUSHEXEC : LT_IR_POPEXEC;
+
+        if (lt_bemit(g->b, op, LT_IT_NONE, NULL, 0u, 0, at) != LT_OK)
+            return LT_EFULL;
+        g->ndep += g->ndep < f.ndep ? 1u : 0u - 1u;
+    }
+    g->nmask = f.nmask;
+    memcpy(g->mask, f.mask, sizeof g->mask);
+    memcpy(g->pdep, f.pdep, sizeof g->pdep);
+    return LT_OK;
+}
+
+static lt_res_t place(lt_glow_t *g, uint32_t at)
+{
+    char nm[LT_MAX_GNAME];
+    int  k;
+
+    assert(g != NULL);
+    assert(lt_xthas(&g->tg, at));
+
+    k = snprintf(nm, sizeof nm, "L%x", at);
+    if (k <= 0 || (size_t)k >= sizeof nm) return LT_EBAD;
+    memset(g->sm, 0, sizeof g->sm);
+    return lt_bmark(g->b, nm, (uint32_t)k);
+}
+
+static lt_res_t enter(lt_glow_t *g, uint32_t at)
+{
+    lt_res_t rc;
+
+    assert(g != NULL);
+    assert(g->nfw <= LT_MAX_GFWD);
+
+    rc = fjoin(g, at);
+    if (rc != LT_OK || !lt_xthas(&g->tg, at)) return rc;
+    return place(g, at);
+}
+
 lt_res_t
 lt_gemit(lt_glow_t *g, const lt_inst_t *i, uint32_t at)
 {
@@ -1523,6 +1670,10 @@ lt_gemit(lt_glow_t *g, const lt_inst_t *i, uint32_t at)
     tmp[0] = LT_V_NONE;
     tmp[1] = LT_V_NONE;
 
+    {
+        lt_res_t rc = enter(g, at);
+        if (rc != LT_OK) return rc;
+    }
     if (!plain(i)) return LT_WA(LT_W_NOMOD, LT_EHOLE, i->mnem, at);
     if (lt_glowx(g, i, &r) != LT_OK)
         return LT_WA(LT_W_NORULE, LT_EHOLE, i->mnem, at);
@@ -1544,10 +1695,13 @@ lt_gemit(lt_glow_t *g, const lt_inst_t *i, uint32_t at)
     if ((use & 2u) != 0u && (tmp[1] = lt_bval(g->b)) == LT_V_NONE) return LT_EFULL;
 
     for (uint32_t k = 0; k < r.nstep; k++) {
-        lt_res_t rc = step(g, i, &lt_gcn_lstep[r.step + k], (lt_itype_t)r.ity,
-                           tmp, at, &sd);
+        const lt_lstep_t *s = &lt_gcn_lstep[r.step + k];
+        lt_res_t rc = step(g, i, s, (lt_itype_t)r.ity, tmp, at, &sd);
         if (rc != LT_OK) return rc;
+        g->dead = (uint8_t)(s->op == (uint8_t)LT_IR_BR
+                            || s->op == (uint8_t)LT_IR_EXIT);
     }
+    if ((i->flags & LT_F_REL) != 0u && i->simm >= 0) return fsave(g, i, at);
     return LT_OK;
 }
 
@@ -1714,20 +1868,6 @@ static lt_res_t note(lt_glow_t *g, const lt_inst_t *i, uint32_t at, uint32_t siz
     return label(g, i, at) == LT_L_NONE ? LT_EFULL : LT_OK;
 }
 
-static lt_res_t place(lt_glow_t *g, uint32_t at)
-{
-    char nm[LT_MAX_GNAME];
-    int  k;
-
-    assert(g != NULL);
-    assert(lt_xthas(&g->tg, at));
-
-    k = snprintf(nm, sizeof nm, "L%x", at);
-    if (k <= 0 || (size_t)k >= sizeof nm) return LT_EBAD;
-    memset(g->sm, 0, sizeof g->sm);
-    return lt_bmark(g->b, nm, (uint32_t)k);
-}
-
 static lt_res_t walk(lt_glow_t *g, const uint8_t *code, uint32_t size, int pass)
 {
     uint32_t  at = 0u;
@@ -1751,10 +1891,6 @@ static lt_res_t walk(lt_glow_t *g, const uint8_t *code, uint32_t size, int pass)
             if (rc != LT_OK) return rc;
         }
         if (pass == 1) {
-            if (lt_xthas(&g->tg, at)) {
-                rc = place(g, at);
-                if (rc != LT_OK) return rc;
-            }
             rc = lt_gemit(g, &i, at);
             if (rc != LT_OK) return rc;
         }

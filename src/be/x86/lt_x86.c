@@ -2235,6 +2235,13 @@ static void brnch(lt_xmod_t *x, const lt_bin_t *n)
 
     rflsh(x);
     if (n->op == (uint8_t)LT_IR_BR) { jmp(x, n->a[0]); return; }
+    if (n->op == (uint8_t)LT_IR_BRX) {
+        if (x->nexec == 0u) return;
+        rexw(x, 0, R_14); eb(x, 0x83u); mrm(x, 2, 7, R_14);
+        e32(x, x->execo); eb(x, 0u);
+        jcc(x, CC_E, n->a[0]);
+        return;
+    }
     ldv(x, R_AX, n->a[0]);
     rexw(x, R_AX, R_AX); eb(x, 0x85u); mrm(x, 3, R_AX, R_AX);
     jcc(x, CC_NE, n->a[1]);
@@ -2329,7 +2336,7 @@ static void step(lt_xmod_t *x, const lt_blk_t *b, const lt_bin_t *n)
         alu(x, n); break;
     case LT_IR_BSHL: case LT_IR_BSHR: case LT_IR_BSAR:
         shift(x, n); break;
-    case LT_IR_BR: case LT_IR_BRC: case LT_IR_BRCU:
+    case LT_IR_BR: case LT_IR_BRC: case LT_IR_BRCU: case LT_IR_BRX:
     case LT_IR_RET: case LT_IR_EXIT: case LT_IR_TRAP: brctl(x, n); break;
     default:
         lt_wput(LT_W_NOOP, LT_EHOLE, lt_irnm(n->op), n->line, n->op, n->ty);
@@ -2775,7 +2782,7 @@ static int wideok(const lt_blk_t *b)
         if (lt_ir_ops[op].cls == LT_IC_LANE) return 0;
         switch (op) {
         case LT_IR_BAR: case LT_IR_BR: case LT_IR_BRC: case LT_IR_BRCU:
-        case LT_IR_CALL: case LT_IR_TRAP:
+        case LT_IR_BRX: case LT_IR_CALL: case LT_IR_TRAP:
             return 0;
         case LT_IR_RET: case LT_IR_EXIT:
             if (i + 1u != b->nins) return 0;

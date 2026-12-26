@@ -542,8 +542,7 @@ static void gcn30(void)
     CHEQI(count(LT_IR_PUSHEXEC), 1u);
     CHEQI(count(LT_IR_ANDEXEC), 1u);
     CHEQI(count(LT_IR_POPEXEC), 1u);
-    CHEQI(count(LT_IR_BNOT), 1u);
-    CHEQI(count(LT_IR_BRC), 1u);
+    CHEQI(count(LT_IR_BRX), 1u);
     CHEQI(count(LT_IR_EXIT), 1u);
     CHEQI(B.nlbl, 1u);
     CHEQI(G.nmask, 0u);
@@ -589,7 +588,7 @@ static void gcn32(void)
     };
 
     CHEQI(lowa(w, 3u, LT_G_GFX1100), LT_OK);
-    CHEQI(count(LT_IR_BRC), 1u);
+    CHEQI(count(LT_IR_BRX), 1u);
     CHEQI(B.nlbl, 1u);
     CHEQI(B.lbl[0].at, (int32_t)B.nins - 1);
     PASS();
@@ -790,7 +789,7 @@ static void gcn39(void)
     CHEQI(lowa(w, 5u, LT_G_GFX1100), LT_OK);
     CHEQI(count(LT_IR_PUSHEXEC), 1u);
     CHEQI(count(LT_IR_ANDEXEC), 1u);
-    CHEQI(count(LT_IR_BRC), 1u);
+    CHEQI(count(LT_IR_BRX), 1u);
     CHEQI(count(LT_IR_POPEXEC), 1u);
     CHEQI(G.nmask, 0u);
     PASS();
@@ -2469,3 +2468,78 @@ static void gcn94(void)
     PASS();
 }
 TH_REG("gcn", 94, "a save the kernel never restores is closed at the end of the block", gcn94)
+
+static void gcn97(void)
+{
+    static const uint32_t w[1] = { 0x917E6A7Eu };
+
+    lt_wclr();
+    CHEQI(lower(w, 1u, LT_G_GFX1100), LT_OK);
+    CHEQ(lt_wn(), 0u);
+    CHEQI(count(LT_IR_ANDEXEC), 1u);
+    CHEQI(count(LT_IR_BNOT), 0u);
+    CHEQI(lower(w, 1u, LT_G_GFX1200), LT_OK);
+    CHEQI(count(LT_IR_ANDEXEC), 1u);
+    PASS();
+}
+TH_REG("gcn", 97, "s_and_not1_b32 into exec narrows the wave the way s_andn2_b32 did", gcn97)
+
+static void gcn98(void)
+{
+    static const uint32_t w[22] = {
+        0xF4080100u, 0xF8000000u, 0x30020082u, 0xBF89FC07u,
+        0xDC520000u, 0x02040001u, 0xDC520040u, 0x03040001u,
+        0xBF8903F7u, 0xDACC0000u, 0x04000203u, 0xBF89FC07u,
+        0xDC6A0000u, 0x00060401u, 0x7C960088u, 0x917E6A7Eu,
+        0xDACC0010u, 0x05000203u, 0xBF89FC07u, 0xDC6A0040u,
+        0x00060501u, 0xBFB00000u
+    };
+    static int32_t in[32], out[32];
+
+    TH_NEEDHOST();
+    for (int32_t k = 0; k < 16; k++) {
+        in[k]       = 100 + k;
+        in[k + 16]  = ((k + 1) % 16) * 4 + 0x80;
+        out[k]      = 0x5A;
+        out[k + 16] = 0x5A;
+    }
+    in[31] = 20 * 4;
+    run32(w, 22u, (const float *)(void *)in, (float *)(void *)out);
+    CHEQI(count(LT_IR_SHUFFLE), 2u);
+    CHEQI(count(LT_IR_READEXEC), 1u);
+    for (int32_t k = 0; k < 15; k++) CHEQ(out[k], 101 + k);
+    CHEQ(out[15], 0);
+    for (int32_t k = 0; k < 3; k++)  CHEQ(out[16 + k], 105 + k);
+    for (int32_t k = 3; k < 8; k++)  CHEQ(out[16 + k], 0);
+    for (int32_t k = 8; k < 16; k++) CHEQ(out[16 + k], 0x5A);
+    PASS();
+}
+TH_REG("gcn", 98, "a backward permute wraps its index and reads nought from a lane that is off", gcn98)
+
+static void gcn99(void)
+{
+    static const uint32_t w[27] = {
+        0xF4080100u, 0xF8000000u, 0x30020082u, 0x36040083u,
+        0x7E080280u, 0x7C98008Cu, 0xBF89FC07u, 0xBE89206Au,
+        0xBFA50010u, 0xBE880080u, 0x7E060208u, 0x7C860503u,
+        0xBE8A206Au, 0xBFA50008u, 0x300A0682u, 0xDC520000u,
+        0x06040005u, 0x81088108u, 0xBF8903F7u, 0x4A080D04u,
+        0x8C7E0A7Eu, 0xBFA0FFF4u, 0x8C7E0A7Eu, 0xDC6A0000u,
+        0x00060401u, 0x8C7E097Eu, 0xBFB00000u
+    };
+    static const int32_t sum[4] = { 10, 30, 60, 100 };
+    static int32_t in[16], out[16];
+
+    TH_NEEDHOST();
+    for (int32_t k = 0; k < 16; k++) {
+        in[k]  = (k + 1) * 10;
+        out[k] = 0x5A;
+    }
+    run32(w, 27u, (const float *)(void *)in, (float *)(void *)out);
+    CHEQI(count(LT_IR_BRX), 2u);
+    CHEQI(count(LT_IR_PUSHEXEC), count(LT_IR_POPEXEC));
+    for (int32_t k = 0; k < 12; k++)  CHEQ(out[k], sum[k & 3]);
+    for (int32_t k = 12; k < 16; k++) CHEQ(out[k], 0x5A);
+    PASS();
+}
+TH_REG("gcn", 99, "a loop tested at the top lets each lane out when its own EXEC bit clears", gcn99)
