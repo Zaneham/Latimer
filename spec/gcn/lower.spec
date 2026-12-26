@@ -1614,6 +1614,8 @@ lower v_bfe_u32             u32  -> bshl %u, 1, %src2 ; isub %u, %u, 1 ; bshr %t
 lower v_bfe_i32             i32  -> bshl %u, 1, %src2 ; bsar %t, %src0, %src1 ; bshr %vdst, %u, 1 ; isub %u, %u, 1 ; band %t, %t, %u ; bxor %t, %t, %vdst ; isub %vdst, %t, %vdst
 lower v_bfi_b32             b32  -> band %t, %src0, %src1 ; bnot %u, %src0 ; band %u, %u, %src2 ; bor %vdst, %t, %u
 lower v_bfm_b32             u32  -> bshl %t, 1, %src0 ; isub %t, %t, 1 ; bshl %vdst, %t, %src1
+lower s_bfe_u32             u32  -> bshl %u, %ssrc1, 9 :u32 ; bshr %u, %u, 25 :u32 ; imin %u, %u, 32 ; bshl %u, 1, %u :u64 ; isub %u, %u, 1 :u64 ; bshr %t, %ssrc0, %ssrc1 ; band %sdst, %t, %u ; cmp %scc, %sdst, 0 @ne
+lower s_bfe_i32             i32  -> bshl %u, %ssrc1, 9 :u32 ; bshr %u, %u, 25 :u32 ; imin %u, %u, 32 ; bshl %u, 1, %u :u64 ; isub %u, %u, 1 :u64 ; bshr %t, %ssrc0, %ssrc1 ; band %t, %t, %u ; iadd %u, %u, 1 :u64 ; bshr %u, %u, 1 :u64 ; bxor %t, %t, %u ; isub %sdst, %t, %u ; cmp %scc, %sdst, 0 @ne
 lower s_bfm_b32             u32  -> bshl %t, 1, %ssrc0 ; isub %t, %t, 1 ; bshl %sdst, %t, %ssrc1
 lower s_bfm_b64             u64  -> bshl %t, 1, %ssrc0.lo ; isub %t, %t, 1 ; bshl %sdst, %t, %ssrc1.lo
 
