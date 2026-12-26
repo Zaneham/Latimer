@@ -2304,3 +2304,41 @@ static void ptx96(void)
     PASS();
 }
 TH_REG("ptx", 96, "shr fills with zeros unless its type is signed", ptx96)
+
+static const char MPSRC[] =
+    ".version 8.0\n.target sm_89\n.address_size 64\n"
+    ".visible .entry k (\n"
+    "\t.param .align 4 .b8 pv[8],\n"
+    "\t.param .u64 po\n)\n{\n"
+    "\t.reg .b32 %r<3>;\n\t.reg .u64 %rd<2>;\n"
+    "\tld.param.u32 %r1, [pv];\n"
+    "\tld.param.u32 %r2, [pv+4];\n"
+    "\tld.param.u64 %rd1, [po];\n"
+    "\tst.global.u32 [%rd1], %r1;\n"
+    "\tst.global.u32 [%rd1+4], %r2;\n"
+    "\texit;\n}\n";
+
+static void ptx97(void)
+{
+    static uint32_t out[2];
+
+    TH_NEEDX86();
+
+    CHEQI(lt_pmod(&M, MPSRC, L(MPSRC)), LT_OK);
+    CHEQ(M.fns[0].nparam, 2u);
+    CHEQ(M.fns[0].psz[0], 8u);
+    CHEQI(lt_pkern(&PB, &PVM, &M, 0u), LT_OK);
+    CHEQ(wcnt(&PB, LT_IR_BSHR), 1u);
+    CHEQ(wcnt(&PB, LT_IR_LOAD), 0u);
+    lt_xini(&XM);
+    CHEQI(lt_xemit(&XM, &PB), LT_OK);
+    memset(&XL, 0, sizeof XL);
+    XL.arg[0] = 0x4000000030000000ull;
+    XL.arg[1] = (uint64_t)(uintptr_t)out;
+    for (uint32_t k = 0; k < 3u; k++) { XL.lsz[k] = 1u; XL.gsz[k] = 1u; }
+    CHEQI(lt_xrun(&XM, &XL), LT_OK);
+    CHEQX(out[0], 0x30000000u);
+    CHEQX(out[1], 0x40000000u);
+    PASS();
+}
+TH_REG("ptx", 97, "a parameter a slot holds is read at the offset asked", ptx97)

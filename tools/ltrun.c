@@ -477,6 +477,8 @@ static int launch(const char *name, int64_t bud)
 
     LN.lsz[0] = LANES;
     LN.gsz[0] = BLOCKS;
+    LN.lsz[1] = LN.lsz[2] = 1u;
+    LN.gsz[1] = LN.gsz[2] = 1u;
     if (bud >= 0) lt_dbbud(bud);
     lt_wclr();
     for (uint32_t g = 0; g < BLOCKS; g++) {
@@ -1255,6 +1257,22 @@ static uint32_t finds(uint32_t g)
     return EM.nfnd + EM.lost;
 }
 
+static void emwhy(void)
+{
+    static char what[96];
+    uint32_t    at = lt_dbop();
+
+    assert(what[sizeof what - 1u] == '\0');
+    assert(B.nins <= LT_MAX_BINS);
+
+    if (!lt_dbhit() || !lt_dbwld() || at >= B.nins) return;
+    lt_wclr();
+    (void)snprintf(what, sizeof what, "lane %u before operation %u, %s.%s",
+                   lt_dblan(), at, lt_irnm(B.ins[at].op),
+                   lt_itnm(B.ins[at].ty));
+    lt_wput(LT_W_EMWILD, LT_EBAD, what, B.ins[at].line, 0u, 0u);
+}
+
 static int runemu(const char *name, uint32_t fn)
 {
     uint32_t nf = 0u;
@@ -1279,6 +1297,8 @@ static int runemu(const char *name, uint32_t fn)
     if (args1(name, fn)) return 1;
     LN.lsz[0] = LANES;
     LN.gsz[0] = BLOCKS;
+    LN.lsz[1] = LN.lsz[2] = 1u;
+    LN.gsz[1] = LN.gsz[2] = 1u;
     lt_dbarm(1);
     lt_dbbud(INT64_MAX);
     lt_dbfnc(0u, (uint64_t)(uintptr_t)SCR, (uint64_t)(uintptr_t)SCR + RN_SCR);
@@ -1291,6 +1311,7 @@ static int runemu(const char *name, uint32_t fn)
         rc = lt_emrun(&EM, &IV, &LN);
         nf += finds(g);
         if (rc != LT_OK && EM.nfnd == 0u) {
+            emwhy();
             lt_dbarm(0);
             refuse("the emulator", name);
             return 1;
@@ -1777,6 +1798,7 @@ static int runall(const char *self, const char *file, const char *want)
 
         if (s == NULL || s[0] == '\0') continue;
         if (want != NULL && strcmp(s, want) != 0) continue;
+        if (want == NULL && ISA == LT_ISA_PTX && !PM.fns[i].entry) continue;
         hit = 1;
         if (!INPROC) {
             (void)fflush(stdout);
