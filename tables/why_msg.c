@@ -333,6 +333,7 @@ const lt_wmsg_t lt_why_msg[] = {
     { 412u, "emlate",   "read a two-cycle result one cycle early" },
     { 413u, "emrace",   "read memory another thread wrote, with no barrier between" },
     { 414u, "emwwr",    "two threads wrote the same memory with no barrier between" },
+    { 415u, "emwild",   "the emulator stopped a lane before an operation that reaches outside every region of the launch" },
 };
 
 const uint32_t lt_why_msgn =

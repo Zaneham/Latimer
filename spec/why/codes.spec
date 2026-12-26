@@ -361,3 +361,4 @@ code 411 emfn     the kernel calls other functions, and the emulator follows one
 code 412 emlate   read a two-cycle result one cycle early
 code 413 emrace   read memory another thread wrote, with no barrier between
 code 414 emwwr    two threads wrote the same memory with no barrier between
+code 415 emwild   the emulator stopped a lane before an operation that reaches outside every region of the launch
