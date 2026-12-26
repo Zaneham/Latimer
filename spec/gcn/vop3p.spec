@@ -5,7 +5,7 @@ isa     gcn
 format  vop3p
 width   64
 match   31:23 = 0b110100111      in gfx900..gfx942
-match   31:23 = 0b110011000      in gfx1030..
+match   31:23 = 0b110011000      in gfx1010..
 source  llvm-mc
 
 field   neglo   63:61
@@ -59,6 +59,14 @@ insn v_pk_add_f32           op=0x32  in gfx90a..gfx942
 insn v_pk_mov_b32           op=0x33  in gfx90a..gfx942
 insn v_accvgpr_read_b32     op=0x58  in gfx90a..gfx942
 insn v_accvgpr_write_b32    op=0x59  in gfx90a..gfx942
+
+insn v_dot2_f32_f16         op=0x13  in gfx1011..gfx1012
+insn v_dot2_i32_i16         op=0x14  in gfx1011..gfx1012
+insn v_dot2_u32_u16         op=0x15  in gfx1011..gfx1012
+insn v_dot4_i32_i8          op=0x16  in gfx1011..gfx1012
+insn v_dot4_u32_u8          op=0x17  in gfx1011..gfx1012
+insn v_dot8_i32_i4          op=0x18  in gfx1011..gfx1012
+insn v_dot8_u32_u4          op=0x19  in gfx1011..gfx1012
 
 insn v_dot2_f32_f16         op=0x13  in gfx1030..
 insn v_dot2_i32_i16         op=0x14  in gfx1030

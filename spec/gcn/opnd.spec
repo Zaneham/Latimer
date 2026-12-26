@@ -7,7 +7,7 @@ source  llvm-mc
 
 lit     255
 sgpr    102   in ..gfx942
-sgpr    106   in gfx1030..
+sgpr    106   in gfx1010..
 vbase   256
 vgpr    256
 

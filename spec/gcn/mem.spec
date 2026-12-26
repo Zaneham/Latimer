@@ -66,23 +66,23 @@ mem s_waitcnt           any     acqrel  group   in gfx942
 # is a release for LDS and nothing wider.
 #                                     AMDHSA Memory Model Code Sequences GFX10-GFX11
 
-mem s_waitcnt           any     acqrel  group   in gfx1030..
-mem s_waitcnt_vmcnt     any     acqrel  group   in gfx1030..gfx1151
-mem s_waitcnt_expcnt    any     acqrel  group   in gfx1030..gfx1151
-mem s_waitcnt_lgkmcnt   any     acqrel  group   in gfx1030..gfx1151
+mem s_waitcnt           any     acqrel  group   in gfx1010..
+mem s_waitcnt_vmcnt     any     acqrel  group   in gfx1010..gfx1151
+mem s_waitcnt_expcnt    any     acqrel  group   in gfx1010..gfx1151
+mem s_waitcnt_lgkmcnt   any     acqrel  group   in gfx1010..gfx1151
 
 # The vector store counter is the release half, and on gfx10-gfx11 it is the
 # whole of a release at every scope because those sequences name no cache
 # instruction.                        AMDHSA Memory Model Code Sequences GFX10-GFX11
 
-mem s_waitcnt_vscnt     any     release system  in gfx1030..gfx1151
+mem s_waitcnt_vscnt     any     release system  in gfx1010..gfx1151
 
 # s_wait_idle waits every counter, vscnt included, which on gfx10-gfx11 is
 # the whole of a release at system. gfx12 puts global_wb in that sequence, so
 # there it stops where the other waits do.
 #                                     AMDHSA Memory Model Code Sequences GFX12
 
-mem s_wait_idle         any     acqrel  system  in gfx1030..gfx1151
+mem s_wait_idle         any     acqrel  system  in gfx1010..gfx1151
 mem s_wait_idle         any     acqrel  group   in gfx1200
 
 mem s_wait_loadcnt      any     acqrel  group   in gfx1200
@@ -139,8 +139,8 @@ mem buffer_wbl2         sc0sc1  release system  in gfx942
 # the acquire at agent and system.
 #                                     AMDHSA Memory Model Code Sequences GFX10-GFX11
 
-mem buffer_gl0_inv      any     acquire group   in gfx1030..gfx1151
-mem buffer_gl1_inv      any     acquire system  in gfx1030..gfx1151
+mem buffer_gl0_inv      any     acquire group   in gfx1010..gfx1151
+mem buffer_gl1_inv      any     acquire system  in gfx1010..gfx1151
 
 # ---- Accesses ----
 #
@@ -214,12 +214,12 @@ acc atom  vmem  sc0sc1  relaxed system  in gfx942
 # alone is emitted nowhere and takes the widest reach.
 #                                     AMDHSA Memory Model Code Sequences GFX10-GFX11
 
-acc load  vmem  none    relaxed group   in gfx1030
-acc load  vmem  glc     relaxed group   in gfx1030
-acc load  vmem  dlc     relaxed system  in gfx1030
-acc load  vmem  glcdlc  relaxed system  in gfx1030
-acc store vmem  any     relaxed system  in gfx1030
-acc atom  vmem  any     relaxed system  in gfx1030
+acc load  vmem  none    relaxed group   in gfx1010..gfx1030
+acc load  vmem  glc     relaxed group   in gfx1010..gfx1030
+acc load  vmem  dlc     relaxed system  in gfx1010..gfx1030
+acc load  vmem  glcdlc  relaxed system  in gfx1010..gfx1030
+acc store vmem  any     relaxed system  in gfx1010..gfx1030
+acc atom  vmem  any     relaxed system  in gfx1010..gfx1030
 
 # gfx11 omits dlc from the same sequence, so on these targets glc alone is
 # already the agent and the system load.

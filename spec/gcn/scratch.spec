@@ -35,9 +35,9 @@ field   seg     15:14           in gfx900..gfx1030
 field   slc     15              in gfx1100..gfx1151
 field   glc     14              in gfx1100..gfx1151
 field   dlc     13              in gfx1100..gfx1151
-field   dlc     12              in gfx1030
+field   dlc     12              in gfx1010..gfx1030
 field   offset  12:0            in gfx900..gfx942
-field   offset  11:0            in gfx1030
+field   offset  11:0            in gfx1010..gfx1030
 field   offset  12:0            in gfx1100..gfx1151
 
 insn scratch_load_ubyte     op=0x10  in gfx900..gfx942
@@ -69,16 +69,16 @@ insn scratch_load_lds_ushort op=0x28  in gfx942
 insn scratch_load_lds_sshort op=0x29  in gfx942
 insn scratch_load_lds_dword op=0x2A  in gfx942
 
-insn scratch_load_ubyte     op=0x08  in gfx1030
-insn scratch_load_sbyte     op=0x09  in gfx1030
-insn scratch_load_ushort    op=0x0A  in gfx1030
-insn scratch_load_sshort    op=0x0B  in gfx1030
-insn scratch_load_dword     op=0x0C  in gfx1030
-insn scratch_load_dwordx2   op=0x0D  in gfx1030
-insn scratch_load_dwordx4   op=0x0E  in gfx1030
-insn scratch_load_dwordx3   op=0x0F  in gfx1030
-insn scratch_store_dwordx4  op=0x1E  in gfx1030
-insn scratch_store_dwordx3  op=0x1F  in gfx1030
+insn scratch_load_ubyte     op=0x08  in gfx1010..gfx1030
+insn scratch_load_sbyte     op=0x09  in gfx1010..gfx1030
+insn scratch_load_ushort    op=0x0A  in gfx1010..gfx1030
+insn scratch_load_sshort    op=0x0B  in gfx1010..gfx1030
+insn scratch_load_dword     op=0x0C  in gfx1010..gfx1030
+insn scratch_load_dwordx2   op=0x0D  in gfx1010..gfx1030
+insn scratch_load_dwordx4   op=0x0E  in gfx1010..gfx1030
+insn scratch_load_dwordx3   op=0x0F  in gfx1010..gfx1030
+insn scratch_store_dwordx4  op=0x1E  in gfx1010..gfx1030
+insn scratch_store_dwordx3  op=0x1F  in gfx1010..gfx1030
 
 insn scratch_load_u8        op=0x10  in gfx1100..gfx1151
 insn scratch_load_i8        op=0x11  in gfx1100..gfx1151

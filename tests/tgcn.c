@@ -23,6 +23,11 @@ static void gcn01(void)
 {
     CHEQ(lt_gtgt(0x41u),   LT_G_GFX1100);
     CHEQ(lt_gtgt(0x054Cu), LT_G_GFX942);
+    CHEQ(lt_gtgt(0x33u),   LT_G_GFX1010);
+    CHEQ(lt_gtgt(0x34u),   LT_G_GFX1011);
+    CHEQ(lt_gtgt(0x35u),   LT_G_GFX1012);
+    CHEQ(lt_gtgt(0x42u),   LT_G_GFX1013);
+    CHEQ(lt_gtgt(0x36u),   LT_G_GFX1030);
     CHEQ(lt_gtgt(0x00u),   LT_G_UNK);
     PASS();
 }
@@ -868,7 +873,7 @@ static void gcn42(void)
     }
     PASS();
 }
-TH_REG("gcn", 42, "v_cmpx narrows exec, and before gfx1030 it names the sgpr too", gcn42)
+TH_REG("gcn", 42, "v_cmpx narrows exec, and before gfx1010 it names the sgpr too", gcn42)
 
 static void gcn43(void)
 {
@@ -1591,14 +1596,15 @@ TH_REG("gcn", 57, "an atomic returns the value it found, and drops it when the e
 
 static void gcn58(void)
 {
-    static const struct { uint32_t tgt; uint32_t kprop; uint32_t want; } C[6] = {
+    static const struct { uint32_t tgt; uint32_t kprop; uint32_t want; } C[8] = {
         { LT_G_GFX900,  0x0009u, 64u }, { LT_G_GFX942,  0x0008u, 64u },
         { LT_G_GFX900,  0x0409u, 64u }, { LT_G_GFX1030, 0x0409u, 32u },
-        { LT_G_GFX1100, 0x0408u, 32u }, { LT_G_GFX1100, 0x0008u, 64u }
+        { LT_G_GFX1100, 0x0408u, 32u }, { LT_G_GFX1100, 0x0008u, 64u },
+        { LT_G_GFX1010, 0x0409u, 32u }, { LT_G_GFX1013, 0x0009u, 64u }
     };
     lt_gkd_t kd;
 
-    for (uint32_t k = 0; k < 6u; k++) {
+    for (uint32_t k = 0; k < 8u; k++) {
         memset(&kd, 0, sizeof kd);
         kd.kprop = C[k].kprop;
         kd.rsrc2 = 8u << 1;
@@ -1610,7 +1616,7 @@ static void gcn58(void)
     }
     PASS();
 }
-TH_REG("gcn", 58, "the wave is 64 before gfx1030 and the descriptor's bit 10 after", gcn58)
+TH_REG("gcn", 58, "the wave is 64 before gfx1010 and the descriptor's bit 10 after", gcn58)
 
 static void gcn59(void)
 {

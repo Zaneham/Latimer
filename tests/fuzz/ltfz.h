@@ -52,9 +52,9 @@ typedef struct {
 
 /* ---- The front end fuzzer's ceilings ---- */
 
-#define FG_PAIR  16384u
+#define FG_PAIR  32768u
 #define FG_ENT   8192u
-#define FG_FMTR  256u
+#define FG_FMTR  512u
 #define FG_RUL   2048u
 #define FG_WHY   512u
 

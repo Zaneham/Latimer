@@ -384,7 +384,8 @@ static uint32_t G_SIL, G_KID, G_LNCH;
 static uint32_t TK[LT_G_COUNT], TC[LT_G_COUNT];
 
 static const char *const GTNM[LT_G_COUNT] = {
-    "unknown", "gfx900", "gfx90a", "gfx942", "gfx1030",
+    "unknown", "gfx900", "gfx90a", "gfx942", "gfx1010",
+    "gfx1011", "gfx1012", "gfx1013", "gfx1030",
     "gfx1100", "gfx1150", "gfx1151", "gfx1200"
 };
 

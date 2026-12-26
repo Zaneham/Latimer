@@ -13,9 +13,9 @@ field   data0   47:40
 field   addr    39:32
 field   acc     25              in gfx90a..gfx942
 field   op      24:17           in gfx900..gfx942
-field   op      25:18           in gfx1030..
+field   op      25:18           in gfx1010..
 field   gds     16              in gfx900..gfx942
-field   gds     17              in gfx1030..gfx1151
+field   gds     17              in gfx1010..gfx1151
 field   offset1 15:8
 field   offset0 7:0
 
@@ -175,22 +175,53 @@ insn ds_pk_add_bf16         op=0x18  in gfx942
 insn ds_pk_add_rtn_f16      op=0xB7  in gfx942
 insn ds_pk_add_rtn_bf16     op=0xB8  in gfx942
 
-insn ds_swizzle_b32         op=0x35  in gfx1030..
-insn ds_consume             op=0x3D  in gfx1030..
-insn ds_append              op=0x3E  in gfx1030..
-insn ds_add_rtn_f32         op=0x55  in gfx1030
-insn ds_write_b8_d16_hi     op=0xA0  in gfx1030
-insn ds_write_b16_d16_hi    op=0xA1  in gfx1030
-insn ds_read_u8_d16         op=0xA2  in gfx1030
-insn ds_read_u8_d16_hi      op=0xA3  in gfx1030
-insn ds_read_i8_d16         op=0xA4  in gfx1030
-insn ds_read_i8_d16_hi      op=0xA5  in gfx1030
-insn ds_read_u16_d16        op=0xA6  in gfx1030
-insn ds_read_u16_d16_hi     op=0xA7  in gfx1030
-insn ds_write_addtid_b32    op=0xB0  in gfx1030
-insn ds_read_addtid_b32     op=0xB1  in gfx1030
-insn ds_permute_b32         op=0xB2  in gfx1030..
-insn ds_bpermute_b32        op=0xB3  in gfx1030..
+insn ds_swizzle_b32         op=0x35  in gfx1010..
+insn ds_consume             op=0x3D  in gfx1010..
+insn ds_append              op=0x3E  in gfx1010..
+insn ds_add_rtn_f32         op=0x55  in gfx1010..gfx1030
+insn ds_add_src2_u32        op=0x80  in gfx1010..gfx1013
+insn ds_sub_src2_u32        op=0x81  in gfx1010..gfx1013
+insn ds_rsub_src2_u32       op=0x82  in gfx1010..gfx1013
+insn ds_inc_src2_u32        op=0x83  in gfx1010..gfx1013
+insn ds_dec_src2_u32        op=0x84  in gfx1010..gfx1013
+insn ds_min_src2_i32        op=0x85  in gfx1010..gfx1013
+insn ds_max_src2_i32        op=0x86  in gfx1010..gfx1013
+insn ds_min_src2_u32        op=0x87  in gfx1010..gfx1013
+insn ds_max_src2_u32        op=0x88  in gfx1010..gfx1013
+insn ds_and_src2_b32        op=0x89  in gfx1010..gfx1013
+insn ds_or_src2_b32         op=0x8A  in gfx1010..gfx1013
+insn ds_xor_src2_b32        op=0x8B  in gfx1010..gfx1013
+insn ds_write_src2_b32      op=0x8D  in gfx1010..gfx1013
+insn ds_min_src2_f32        op=0x92  in gfx1010..gfx1013
+insn ds_max_src2_f32        op=0x93  in gfx1010..gfx1013
+insn ds_add_src2_f32        op=0x95  in gfx1010..gfx1013
+insn ds_write_b8_d16_hi     op=0xA0  in gfx1010..gfx1030
+insn ds_write_b16_d16_hi    op=0xA1  in gfx1010..gfx1030
+insn ds_read_u8_d16         op=0xA2  in gfx1010..gfx1030
+insn ds_read_u8_d16_hi      op=0xA3  in gfx1010..gfx1030
+insn ds_read_i8_d16         op=0xA4  in gfx1010..gfx1030
+insn ds_read_i8_d16_hi      op=0xA5  in gfx1010..gfx1030
+insn ds_read_u16_d16        op=0xA6  in gfx1010..gfx1030
+insn ds_read_u16_d16_hi     op=0xA7  in gfx1010..gfx1030
+insn ds_write_addtid_b32    op=0xB0  in gfx1010..gfx1030
+insn ds_read_addtid_b32     op=0xB1  in gfx1010..gfx1030
+insn ds_permute_b32         op=0xB2  in gfx1010..
+insn ds_bpermute_b32        op=0xB3  in gfx1010..
+insn ds_add_src2_u64        op=0xC0  in gfx1010..gfx1013
+insn ds_sub_src2_u64        op=0xC1  in gfx1010..gfx1013
+insn ds_rsub_src2_u64       op=0xC2  in gfx1010..gfx1013
+insn ds_inc_src2_u64        op=0xC3  in gfx1010..gfx1013
+insn ds_dec_src2_u64        op=0xC4  in gfx1010..gfx1013
+insn ds_min_src2_i64        op=0xC5  in gfx1010..gfx1013
+insn ds_max_src2_i64        op=0xC6  in gfx1010..gfx1013
+insn ds_min_src2_u64        op=0xC7  in gfx1010..gfx1013
+insn ds_max_src2_u64        op=0xC8  in gfx1010..gfx1013
+insn ds_and_src2_b64        op=0xC9  in gfx1010..gfx1013
+insn ds_or_src2_b64         op=0xCA  in gfx1010..gfx1013
+insn ds_xor_src2_b64        op=0xCB  in gfx1010..gfx1013
+insn ds_write_src2_b64      op=0xCD  in gfx1010..gfx1013
+insn ds_min_src2_f64        op=0xD2  in gfx1010..gfx1013
+insn ds_max_src2_f64        op=0xD3  in gfx1010..gfx1013
 
 insn ds_store_b32           op=0x0D  in gfx1100..
 insn ds_store_2addr_b32     op=0x0E  in gfx1100..

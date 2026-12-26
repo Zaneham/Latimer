@@ -134,7 +134,7 @@ static uint32_t agwave(const lt_dvst_t *d)
     assert(t < (uint32_t)LT_G_COUNT);
 
     /* per llvm-amdgpu-usage amdgpu-processors */
-    return (t >= (uint32_t)LT_G_GFX1030) ? 32u : 64u;
+    return (t >= (uint32_t)LT_G_GFX1010) ? 32u : 64u;
 }
 
 /* ---- Handles ---- */

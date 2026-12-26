@@ -8,8 +8,8 @@
 import subprocess
 import sys
 
-G9, G10, G11, G12 = "gfx900..gfx942", "gfx1030", "gfx1100..gfx1151", "gfx1200"
-G9_10, G9_11, G10_UP, G11_UP = "gfx900..gfx1030", "gfx900..gfx1151", "gfx1030..", "gfx1100.."
+G9, G10, G11, G12 = "gfx900..gfx942", "gfx1010..gfx1030", "gfx1100..gfx1151", "gfx1200"
+G9_10, G9_11, G10_UP, G11_UP = "gfx900..gfx1030", "gfx900..gfx1151", "gfx1010..", "gfx1100.."
 CDNA2, CDNA3 = "gfx90a", "gfx942"
 CDNA = "gfx90a..gfx942"
 
@@ -111,7 +111,7 @@ FMT = {
            # per llvm-mc ds_add_u32
            ("acc", "25", "gfx90a..gfx942"),
            ("op", "24:17", G9), ("op", "25:18", G10_UP),
-           ("gds", "16", G9), ("gds", "17", "gfx1030..gfx1151"),
+           ("gds", "16", G9), ("gds", "17", "gfx1010..gfx1151"),
            ("offset1", "15:8", ""), ("offset0", "7:0", "")]),
  "mubuf": ("MUBUF: untyped buffer memory.",
           [(64, G9_11), (96, G12)],

@@ -280,7 +280,9 @@ static lt_res_t shape(const char *name)
 
 static int aprm(const char *name)
 {
-    uint32_t used = 0u;
+    uint32_t used = 0u, ka = 0u;
+    uint32_t u[LT_GU_COUNT];
+    lt_gkd_t kd;
 
     assert(name != NULL);
     assert(GAP == 0u);
@@ -307,7 +309,13 @@ static int aprm(const char *name)
         refuse("the parameter block", "to be filled");
         return -1;
     }
-    LN.arg[0] = (uint64_t)(uintptr_t)PBLK;
+    if (ISA == LT_ISA_GCN && lt_gkd(&kd, &M, name) == LT_OK) {
+        lt_gusr(&kd, u);
+        if (u[LT_GU_KARG] != LT_GU_NONE && u[LT_GU_KARG] < LT_MAX_KARG)
+            ka = u[LT_GU_KARG];
+    }
+    memset(LN.arg, 0, sizeof LN.arg);
+    LN.arg[ka] = (uint64_t)(uintptr_t)PBLK;
     return 0;
 }
 

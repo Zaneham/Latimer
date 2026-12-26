@@ -15,9 +15,9 @@ field   rowmsk  63:60
 field   bankmsk 59:56
 field   dppmod  55:52
 field   bc      51
-field   fi      50              in gfx1030..
+field   fi      50              in gfx1010..
 field   rsv     50:49           in gfx900..gfx942
-field   rsv     49              in gfx1030..
+field   rsv     49              in gfx1010..
 field   dppctl  48:40
 field   vsrc0   39:32
 
@@ -81,47 +81,52 @@ insn v_dot8c_i32_i4_dpp     op=0x3A  in gfx90a..gfx942
 insn v_fmac_f32_dpp         op=0x3B  in gfx90a..gfx942
 insn v_xnor_b32_dpp         op=0x3D  in gfx90a..gfx942
 
-insn v_cndmask_b32_dpp      op=0x01  in gfx1030..
+insn v_cndmask_b32_dpp      op=0x01  in gfx1010..
+insn v_add_f32_dpp          op=0x03  in gfx1010..
+insn v_sub_f32_dpp          op=0x04  in gfx1010..
+insn v_subrev_f32_dpp       op=0x05  in gfx1010..
+insn v_mul_legacy_f32_dpp   op=0x07  in gfx1010..gfx1030
+insn v_mul_f32_dpp          op=0x08  in gfx1010..
+insn v_mul_i32_i24_dpp      op=0x09  in gfx1010..
+insn v_mul_hi_i32_i24_dpp   op=0x0A  in gfx1010..
+insn v_mul_u32_u24_dpp      op=0x0B  in gfx1010..
+insn v_mul_hi_u32_u24_dpp   op=0x0C  in gfx1010..
+insn v_min_f32_dpp          op=0x0F  in gfx1010..gfx1151
+insn v_max_f32_dpp          op=0x10  in gfx1010..gfx1151
+insn v_min_i32_dpp          op=0x11  in gfx1010..
+insn v_max_i32_dpp          op=0x12  in gfx1010..
+insn v_min_u32_dpp          op=0x13  in gfx1010..
+insn v_max_u32_dpp          op=0x14  in gfx1010..
+insn v_lshrrev_b32_dpp      op=0x16  in gfx1010..gfx1030
+insn v_ashrrev_i32_dpp      op=0x18  in gfx1010..gfx1030
+insn v_lshlrev_b32_dpp      op=0x1A  in gfx1010..gfx1030
+insn v_and_b32_dpp          op=0x1B  in gfx1010..
+insn v_or_b32_dpp           op=0x1C  in gfx1010..
+insn v_xor_b32_dpp          op=0x1D  in gfx1010..
+insn v_xnor_b32_dpp         op=0x1E  in gfx1010..
+insn v_mac_f32_dpp          op=0x1F  in gfx1010..gfx1013
+insn v_add_nc_u32_dpp       op=0x25  in gfx1010..
+insn v_sub_nc_u32_dpp       op=0x26  in gfx1010..
+insn v_subrev_nc_u32_dpp    op=0x27  in gfx1010..
+insn v_add_co_ci_u32_dpp    op=0x28  in gfx1010..gfx1030
+insn v_sub_co_ci_u32_dpp    op=0x29  in gfx1010..gfx1030
+insn v_subrev_co_ci_u32_dpp op=0x2A  in gfx1010..gfx1030
+insn v_fmac_f32_dpp         op=0x2B  in gfx1010..
+insn v_cvt_pkrtz_f16_f32_dpp op=0x2F  in gfx1010..gfx1030
+insn v_add_f16_dpp          op=0x32  in gfx1010..
+insn v_sub_f16_dpp          op=0x33  in gfx1010..
+insn v_subrev_f16_dpp       op=0x34  in gfx1010..
+insn v_mul_f16_dpp          op=0x35  in gfx1010..
+insn v_fmac_f16_dpp         op=0x36  in gfx1010..
+insn v_max_f16_dpp          op=0x39  in gfx1010..gfx1151
+insn v_min_f16_dpp          op=0x3A  in gfx1010..gfx1151
+insn v_ldexp_f16_dpp        op=0x3B  in gfx1010..
+
+insn v_dot2c_f32_f16_dpp    op=0x02  in gfx1011..gfx1012
+insn v_dot4c_i32_i8_dpp     op=0x0D  in gfx1011..gfx1012
+
 insn v_dot2c_f32_f16_dpp    op=0x02  in gfx1030
-insn v_add_f32_dpp          op=0x03  in gfx1030..
-insn v_sub_f32_dpp          op=0x04  in gfx1030..
-insn v_subrev_f32_dpp       op=0x05  in gfx1030..
-insn v_mul_legacy_f32_dpp   op=0x07  in gfx1030
-insn v_mul_f32_dpp          op=0x08  in gfx1030..
-insn v_mul_i32_i24_dpp      op=0x09  in gfx1030..
-insn v_mul_hi_i32_i24_dpp   op=0x0A  in gfx1030..
-insn v_mul_u32_u24_dpp      op=0x0B  in gfx1030..
-insn v_mul_hi_u32_u24_dpp   op=0x0C  in gfx1030..
 insn v_dot4c_i32_i8_dpp     op=0x0D  in gfx1030
-insn v_min_f32_dpp          op=0x0F  in gfx1030..gfx1151
-insn v_max_f32_dpp          op=0x10  in gfx1030..gfx1151
-insn v_min_i32_dpp          op=0x11  in gfx1030..
-insn v_max_i32_dpp          op=0x12  in gfx1030..
-insn v_min_u32_dpp          op=0x13  in gfx1030..
-insn v_max_u32_dpp          op=0x14  in gfx1030..
-insn v_lshrrev_b32_dpp      op=0x16  in gfx1030
-insn v_ashrrev_i32_dpp      op=0x18  in gfx1030
-insn v_lshlrev_b32_dpp      op=0x1A  in gfx1030
-insn v_and_b32_dpp          op=0x1B  in gfx1030..
-insn v_or_b32_dpp           op=0x1C  in gfx1030..
-insn v_xor_b32_dpp          op=0x1D  in gfx1030..
-insn v_xnor_b32_dpp         op=0x1E  in gfx1030..
-insn v_add_nc_u32_dpp       op=0x25  in gfx1030..
-insn v_sub_nc_u32_dpp       op=0x26  in gfx1030..
-insn v_subrev_nc_u32_dpp    op=0x27  in gfx1030..
-insn v_add_co_ci_u32_dpp    op=0x28  in gfx1030
-insn v_sub_co_ci_u32_dpp    op=0x29  in gfx1030
-insn v_subrev_co_ci_u32_dpp op=0x2A  in gfx1030
-insn v_fmac_f32_dpp         op=0x2B  in gfx1030..
-insn v_cvt_pkrtz_f16_f32_dpp op=0x2F  in gfx1030
-insn v_add_f16_dpp          op=0x32  in gfx1030..
-insn v_sub_f16_dpp          op=0x33  in gfx1030..
-insn v_subrev_f16_dpp       op=0x34  in gfx1030..
-insn v_mul_f16_dpp          op=0x35  in gfx1030..
-insn v_fmac_f16_dpp         op=0x36  in gfx1030..
-insn v_max_f16_dpp          op=0x39  in gfx1030..gfx1151
-insn v_min_f16_dpp          op=0x3A  in gfx1030..gfx1151
-insn v_ldexp_f16_dpp        op=0x3B  in gfx1030..
 
 insn v_dot2acc_f32_f16_dpp  op=0x02  in gfx1100..gfx1151
 insn v_mul_dx9_zero_f32_dpp op=0x07  in gfx1100..

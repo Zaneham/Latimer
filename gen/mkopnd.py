@@ -5,7 +5,7 @@
 # Two probes. s_mov_b32 varies the 8-bit ssrc0 of SOP1 over 0..255, and
 # v_mov_b32_e64 varies the 9-bit src0 of VOP3 over 0..511. The second is
 # what says where the VGPR file starts; the first is what says where the
-# SGPR file ends, which moves at gfx1030.
+# SGPR file ends, which moves at gfx1010.
 #
 #   python gen/mkopnd.py
 #
@@ -21,12 +21,15 @@ MARK = 0xBF800007
 ALT = 0xBF800001
 
 # s_mov_b32 in SOP1 and v_mov_b32_e64 in VOP3, per target.
-SMOV = {"gfx900": 0x00, "gfx90a": 0x00, "gfx942": 0x00, "gfx1030": 0x03,
+SMOV = {"gfx900": 0x00, "gfx90a": 0x00, "gfx942": 0x00,
+        "gfx1010": 0x03, "gfx1011": 0x03, "gfx1012": 0x03, "gfx1013": 0x03, "gfx1030": 0x03,
         "gfx1100": 0x00, "gfx1150": 0x00, "gfx1151": 0x00, "gfx1200": 0x00}
-VMOV = {"gfx900": 0x141, "gfx90a": 0x141, "gfx942": 0x141, "gfx1030": 0x181,
+VMOV = {"gfx900": 0x141, "gfx90a": 0x141, "gfx942": 0x141,
+        "gfx1010": 0x181, "gfx1011": 0x181, "gfx1012": 0x181, "gfx1013": 0x181, "gfx1030": 0x181,
         "gfx1100": 0x181, "gfx1150": 0x181, "gfx1151": 0x181, "gfx1200": 0x181}
 VSIG = {"gfx900": 0xD0000000, "gfx90a": 0xD0000000, "gfx942": 0xD0000000,
-        "gfx1030": 0xD4000000, "gfx1100": 0xD4000000, "gfx1150": 0xD4000000,
+        "gfx1010": 0xD4000000, "gfx1011": 0xD4000000, "gfx1012": 0xD4000000,
+        "gfx1013": 0xD4000000, "gfx1030": 0xD4000000, "gfx1100": 0xD4000000, "gfx1150": 0xD4000000,
         "gfx1151": 0xD4000000, "gfx1200": 0xD4000000}
 
 

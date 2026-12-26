@@ -14,9 +14,9 @@ field   rowmsk  63:60
 field   bankmsk 59:56
 field   dppmod  55:52
 field   bc      51
-field   fi      50              in gfx1030..
+field   fi      50              in gfx1010..
 field   rsv     50:49           in gfx900..gfx942
-field   rsv     49              in gfx1030..
+field   rsv     49              in gfx1010..
 field   dppctl  48:40
 field   vsrc0   39:32
 
