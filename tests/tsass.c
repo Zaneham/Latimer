@@ -688,7 +688,8 @@ static void sass18(void)
     put(73, 72, 1);
     put(83, 81, 7);
     put(89, 87, 7);
-    CHEQI(dec(LT_S_SM80), LT_EHOLE);
+    CHEQI(dec(LT_S_SM75), LT_EHOLE);
+    CHEQI(dec(LT_S_SM80), LT_OK);
     CHEQI(dec(LT_S_SM89), LT_OK);
     CHSTR(I.mnem, "voteu");
     CHEQI(I.f[LT_SN_UDST], 4);
