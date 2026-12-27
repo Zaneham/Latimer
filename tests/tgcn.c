@@ -2543,3 +2543,29 @@ static void gcn99(void)
     PASS();
 }
 TH_REG("gcn", 99, "a loop tested at the top lets each lane out when its own EXEC bit clears", gcn99)
+
+static uint32_t kseen(int64_t v)
+{
+    uint32_t n = 0;
+
+    for (uint32_t i = 0; i < B.nins; i++)
+        if (B.ins[i].op == (uint8_t)LT_IR_CONST && B.ins[i].imm == v) n++;
+    return n;
+}
+
+static void gcn100(void)
+{
+    static const uint32_t r1[2] = { 0xDACC0000u, 0x01000302u }; /* per llvm-mc gfx1010 */
+    static const uint32_t g9[2] = { 0xD87E0000u, 0x01000302u }; /* per llvm-mc gfx900 */
+
+    CHEQI(lower(r1, 2u, LT_G_GFX1010), LT_OK);
+    CHEQ(count(LT_IR_SHUFFLE), 1u);
+    CHEQ(kseen(31), 1u);
+    CHEQ(kseen(63), 0u);
+    CHEQI(lower(r1, 2u, LT_G_GFX1013), LT_OK);
+    CHEQ(kseen(31), 1u);
+    CHEQI(lower(g9, 2u, LT_G_GFX900), LT_OK);
+    CHEQ(kseen(63), 1u);
+    PASS();
+}
+TH_REG("gcn", 100, "a backward permute on RDNA 1 keeps five bits of its index, the way RDNA 2 does", gcn100)
