@@ -66,7 +66,24 @@ else
     bad=1
 fi
 
-rm -f "$T" "$L"
+echo "[quick] a Tensix wait runs once the state it starts from has met it"
+W=/tmp/lt_quickw.$$.ttx
+{ printf '\005\000\200\246'; cat tests/kernels/tri_sfpu.ttx; } > "$W"
+latimer run "$W" wormhole > "$T" 2>&1
+if grep -q '^  scratch  ' "$T"; then
+    echo "  it ran with sem0 at nought"
+    bad=1
+fi
+latimer run "$W" wormhole sem0=1 > "$T" 2>&1
+if grep -q '^  scratch  ' "$T"; then
+    echo "  clean, refused at nought and ran with sem0=1"
+else
+    echo "  it did not run with sem0=1"
+    sed 's/^/  | /' "$T"
+    bad=1
+fi
+
+rm -f "$T" "$L" "$W"
 rm -rf "$P"
 if [ "$bad" -ne 0 ]; then
     echo "quick: failed"
