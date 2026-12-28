@@ -90,6 +90,7 @@ static sreg_t         STR[LT_MAX_ESTR];
 static wstep_t        WS[LT_MAX_EWAV];
 static uint64_t       OLD[LT_MAX_EWAV][LT_MAX_ELAN][LT_MAX_EDST];
 static uint32_t       SEQ;
+static uint32_t       NSTR;
 static uint32_t       NWAV;
 static uint32_t       WID;
 static uint32_t       NLAN;
@@ -526,8 +527,8 @@ stale(lt_emu_t *e)
 {
     uint32_t n = lt_ivjn();
 
-    assert(e != NULL);
-    assert(WID != 0u);
+    assert(e != NULL && WID != 0u);
+    assert(NSTR <= LT_MAX_ESTR);
 
     for (uint32_t k = 0u; k < n; k++) {
         const lt_ivjr_t *j = lt_ivjr(k);
@@ -535,7 +536,7 @@ stale(lt_emu_t *e)
 
         if (j == NULL || j->wr == 1u) continue;
         w = j->lane / WID;
-        for (uint32_t r = 0u; r < LT_MAX_ESTR; r++) {
+        for (uint32_t r = 0u; r < NSTR; r++) {
             const sreg_t *s = &STR[r];
 
             if (!sheld(s) || s->wave == w || s->shr != j->shr) continue;
@@ -572,6 +573,7 @@ stores(lt_emu_t *e, const lt_ivm_t *m, lt_lnch_t *l, uint32_t w, int p)
         STR[r].seq  = PND[p].seq;
         STR[r].at   = WS[w].at;
         STR[r].ad   = j->ad;
+        if (r >= NSTR) NSTR = r + 1u;
     }
 }
 
@@ -1204,6 +1206,7 @@ lt_emrun(lt_emu_t *e, const lt_ivm_t *m, lt_lnch_t *l)
 
     memset(PND, 0, sizeof PND);
     memset(STR, 0, sizeof STR);
+    NSTR = 0u;
     memset(SHD, 0, sizeof SHD);
     memset(EPO, 0, sizeof EPO);
     SEQ = 0u;

@@ -406,7 +406,7 @@ static void vk07(void)
 
     CHEQI(r, LT_EISA);
     CHNE(lt_wn(), 0u);
-    CHEQI(lt_wat(0)->code, LT_W_NOVKDEV);
+    CHEQI(lt_wat(lt_wn() - 1u)->code, LT_W_NOVKDEV);
     PASS();
 }
 TH_REG("vk", 7, "a device name nothing answers to refuses rather than falling back", vk07)

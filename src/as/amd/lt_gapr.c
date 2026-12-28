@@ -60,8 +60,8 @@ lt_gansm(const char *mnem, lt_gtgt_t t)
     for (uint32_t k = 0; k < lt_gcn_insn; k++) {
         const lt_gi_t *g = &lt_gcn_ins[k];
 
-        if (strcmp(g->mnem, mnem) != 0) continue;
         if ((uint32_t)t < g->lo || (uint32_t)t > g->hi) continue;
+        if (strcmp(g->mnem, mnem) != 0) continue;
         n++;
     }
     return n;

@@ -2146,7 +2146,8 @@ lt_rini(lt_rmod_t *m)
 
     assert(m != NULL);
     g = m->gen;
-    memset(m, 0, sizeof(*m));
+    memset(&m->clen, 0, offsetof(lt_rmod_t, fix) - offsetof(lt_rmod_t, clen));
+    memset(&m->nfix, 0, sizeof *m - offsetof(lt_rmod_t, nfix));
     m->gen = g + 1u;
 }
 
