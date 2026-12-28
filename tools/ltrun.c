@@ -2174,7 +2174,7 @@ int main(int argc, char **argv)
     if (rc == -3) return LT_RN_EARG;
     if (rc != 0)  return usage(stderr);
 
-    if (chk || !(INPROC && HOSTSET && HOST == HD_CPU)) hdet(&HD);
+    if (chk || !(EMU || (INPROC && HOSTSET && HOST == HD_CPU))) hdet(&HD);
     if (chk) return doctor();
     if (!HOSTSET) HOST = hpick(&HD);
     if (BUDG < -1) BUDG = -1;
