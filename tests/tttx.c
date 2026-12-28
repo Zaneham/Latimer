@@ -578,7 +578,8 @@ static void ttx19(void)
     CHEQI(lstep(s1(0x88, 0, 0, 0, 0), LT_T_BLACKHOLE), LT_OK);
     CHSTR(I.mnem, "SFPPOPC");
     CHEQI(B.ins[10].op, LT_IR_POPEXEC);
-    CHEQI(G.nmask, 1);
+    CHEQI(G.nmask, 0);
+    CHEQI(G.cur, LT_V_NONE);
     PASS();
 }
 TH_REG("ttx", 19, "setcc is andexec, pushc and popc are the exec stack", ttx19)
@@ -894,7 +895,8 @@ static void ttx29(void)
     CHEQI(B.ins[B.nins - 1u].op, LT_IR_ANDEXEC);
     CHEQI(B.ins[B.nins - 2u].op, LT_IR_CMP);
     CHEQI(B.ins[B.nins - 2u].imm, LT_CM_GE);
-    CHEQI(G.nmask, 1);
+    CHEQI(G.nmask, 0);
+    CHEQI(G.cur, B.ins[B.nins - 1u].a[0]);
 
     CHEQI(low(s1(0x77, 0, 0, 2, 2), LT_T_WORMHOLE), LT_OK);
     CHEQI(B.ins[B.nins - 2u].imm, LT_CM_LT);
@@ -1008,14 +1010,14 @@ static void ttx32(void)
     CHSTR(I.mnem, "SFPSETCC");
     CHEQI(lstep(s1(0x87, 0, 0, 0, 0), LT_T_BLACKHOLE), LT_OK);
     CHEQI(lstep(s1(0x7b, 0, 3, 0, 2), LT_T_BLACKHOLE), LT_OK);
-    CHEQI(G.nmask, 2);
-    CHEQI(lstep(s1(0x8a, 0, 0, 0, 0), LT_T_BLACKHOLE), LT_OK);
-    CHEQI(G.nmask, 2);
-    CHEQI(B.ins[B.nins - 2u].op, LT_IR_ALLEXEC);
-    CHEQI(B.ins[B.nins - 1u].op, LT_IR_CONST);
-    CHEQI(B.ins[B.nins - 1u].a[0], G.mask[1]);
-    CHEQI(lstep(s1(0x88, 0, 0, 0, 0), LT_T_BLACKHOLE), LT_OK);
     CHEQI(G.nmask, 1);
+    CHEQI(lstep(s1(0x8a, 0, 0, 0, 0), LT_T_BLACKHOLE), LT_OK);
+    CHEQI(G.nmask, 1);
+    CHEQI(B.ins[B.nins - 1u].op, LT_IR_ALLEXEC);
+    CHEQI(G.cur, LT_V_NONE);
+    CHEQI(lstep(s1(0x88, 0, 0, 0, 0), LT_T_BLACKHOLE), LT_OK);
+    CHEQI(G.nmask, 0);
+    CHEQI(G.cur, G.mask[0]);
     PASS();
 }
 TH_REG("ttx", 32, "SFPENCC is allexec when it leaves the lane flags in charge and sets them", ttx32)
@@ -1067,3 +1069,54 @@ static void ttx33(void)
     PASS();
 }
 TH_REG("ttx", 33, "a semaphore wait lowers to nothing once it is already met, and refuses when nothing here can meet it", ttx33)
+
+static void ttx34(void)
+{
+    int32_t was;
+
+    lini(LT_T_BLACKHOLE);
+    for (uint32_t k = 0u; k < 12u; k++)
+        CHEQI(lstep(s1(0x7b, 0, 3, 0, 0), LT_T_BLACKHOLE), LT_OK);
+    CHEQI(G.nmask, 0);
+    was = G.cur;
+
+    CHEQI(lstep(s1(0x87, 0, 0, 0, 0), LT_T_BLACKHOLE), LT_OK);
+    CHEQI(lstep(s1(0x7b, 0, 3, 0, 2), LT_T_BLACKHOLE), LT_OK);
+    CHEQI(lstep(s1(0x7b, 0, 3, 0, 4), LT_T_BLACKHOLE), LT_OK);
+    CHEQI(G.nmask, 1);
+    CHEQI(lstep(s1(0x88, 0, 0, 0, 0), LT_T_BLACKHOLE), LT_OK);
+    CHEQI(G.nmask, 0);
+    CHEQI(G.cur, was);
+
+    lini(LT_T_BLACKHOLE);
+    for (uint32_t k = 0u; k < LT_MAX_TMASK; k++)
+        CHEQI(lstep(s1(0x87, 0, 0, 0, 0), LT_T_BLACKHOLE), LT_OK);
+    CHEQI(lstep(s1(0x87, 0, 0, 0, 0), LT_T_BLACKHOLE), LT_EFULL);
+    CHEQI(code(), LT_W_EXECFULL);
+    PASS();
+}
+TH_REG("ttx", 34, "the flag stack is eight pushes deep, and a setcc narrows without taking one", ttx34)
+
+static void ttx35(void)
+{
+    static const lt_tarch_t A[2] = { LT_T_WORMHOLE, LT_T_BLACKHOLE };
+
+    for (uint32_t a = 0u; a < 2u; a++) {
+        for (uint32_t r = 8u; r < 16u; r++) {
+            lini(A[a]);
+            for (uint32_t f = 0u; f < (uint32_t)LT_TS_COUNT; f++)
+                (void)lt_tcset(&G.cfg, f, 0u);
+            CHEQI(lstep(TT_OP(0x72, (r << 20) + (3u << 16)), A[a]),
+                  r < 11u ? LT_OK : LT_EHOLE);
+            if (r >= 11u) CHEQI(code(), LT_W_NOREG);
+
+            lini(A[a]);
+            for (uint32_t f = 0u; f < (uint32_t)LT_TS_COUNT; f++)
+                (void)lt_tcset(&G.cfg, f, 0u);
+            CHEQI(lstep(TT_OP(0x70, (r << 20) + (3u << 16)), A[a]), LT_EHOLE);
+            CHEQI(code(), LT_W_NOREG);
+        }
+    }
+    PASS();
+}
+TH_REG("ttx", 35, "a store reads the three constant registers, and a load writes none of them", ttx35)
