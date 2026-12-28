@@ -205,6 +205,83 @@ static void loops(lt_amod_t *a, const lt_blk_t *b)
     }
 }
 
+/* ---- Off lanes ---- */
+
+static uint32_t lbat(const lt_blk_t *b, uint32_t i)
+{
+    const lt_bin_t *n = &b->ins[i];
+    int32_t         l;
+
+    assert(b != NULL);
+    assert(i < b->nins);
+
+    if ((lt_ir_ops[n->op].flags & LT_IF_LABEL) == 0u || n->na == 0u)
+        return UINT32_MAX;
+    l = n->a[n->na - 1u];
+    if (l < 0 || (uint32_t)l >= b->nlbl || b->lbl[l].at < 0) return UINT32_MAX;
+    return (uint32_t)b->lbl[l].at;
+}
+
+static uint32_t first(const lt_blk_t *b, uint32_t i, uint32_t at)
+{
+    uint32_t lo = i;
+
+    assert(b != NULL);
+    assert(i < at && at <= b->nins);
+
+    for (uint32_t g = 0; g <= b->nins; g++) {
+        uint32_t was = lo;
+
+        for (uint32_t j = was; j < at; j++) {
+            uint32_t t = lbat(b, j);
+
+            if (t < lo) lo = t;
+        }
+        if (lo == was) break;
+    }
+    return lo;
+}
+
+static uint32_t xdep(const lt_blk_t *b, uint32_t i)
+{
+    uint32_t d = 0u;
+
+    assert(b != NULL);
+    assert(i <= b->nins);
+
+    for (uint32_t j = 0; j < i; j++) {
+        if (b->ins[j].op == (uint8_t)LT_IR_PUSHEXEC) d++;
+        if (b->ins[j].op == (uint8_t)LT_IR_POPEXEC && d > 0u) d--;
+    }
+    return d;
+}
+
+int
+lt_axok(const lt_blk_t *b, uint32_t i, uint32_t *lo, uint32_t *hi)
+{
+    uint32_t at = lbat(b, i), dp = xdep(b, i), d;
+
+    assert(b != NULL && lo != NULL && hi != NULL);
+    assert(b->ins[i].op == (uint8_t)LT_IR_BRX);
+
+    if (at <= i || at > b->nins) return 0;
+    *lo = first(b, i, at);
+    *hi = at;
+    d   = xdep(b, *lo);
+    for (uint32_t j = *lo; j < at; j++) {
+        uint8_t op = b->ins[j].op;
+
+        if (d < dp || op == (uint8_t)LT_IR_ALLEXEC) return 0;
+        if (d == dp && (op == (uint8_t)LT_IR_POPEXEC
+                        || op == (uint8_t)LT_IR_ELSEEXEC)) return 0;
+        if (dp != 0u && (op == (uint8_t)LT_IR_EXIT
+                         || op == (uint8_t)LT_IR_RET)) return 0;
+        if (op == (uint8_t)LT_IR_PUSHEXEC) d++;
+        if (op == (uint8_t)LT_IR_POPEXEC) d--;
+    }
+    return d == dp;
+}
+
 /* ---- Divergence ---- */
 
 static int srdv(int64_t r)
@@ -251,7 +328,7 @@ static uint32_t dvcls(const lt_bin_t *n)
 static void ctldv(lt_amod_t *a, const lt_blk_t *b)
 {
     uint8_t  st[LT_MAX_ADEP];
-    uint32_t dp = 0u;
+    uint32_t dp = 0u, lo = 0u, hi = 0u;
     uint8_t  cur = 0u;
 
     memset(a->cdv, 0, sizeof a->cdv);
@@ -267,6 +344,8 @@ static void ctldv(lt_amod_t *a, const lt_blk_t *b)
 
             for (uint32_t j = x; j <= y && j < b->nins; j++) a->cdv[j] = 1u;
         }
+        if (n->op == (uint8_t)LT_IR_BRX && lt_axok(b, i, &lo, &hi) != 0)
+            for (uint32_t j = lo; j < hi; j++) a->cdv[j] = 1u;
         if (n->op == (uint8_t)LT_IR_PUSHEXEC) {
             if (dp < LT_MAX_ADEP) st[dp] = cur;
             dp++;

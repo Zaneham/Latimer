@@ -134,6 +134,7 @@ typedef struct {
 
 lt_res_t lt_aral(lt_amod_t *a, const lt_blk_t *b);
 lt_res_t lt_amsk(lt_amod_t *a, const lt_blk_t *b);
+int      lt_axok(const lt_blk_t *b, uint32_t i, uint32_t *lo, uint32_t *hi);
 void     lt_aini(lt_amod_t *a, lt_gtgt_t t);
 lt_res_t lt_aemit(lt_amod_t *a, const lt_blk_t *b);
 lt_res_t lt_ahsa(lt_amod_t *a, const char *name);

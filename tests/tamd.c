@@ -1149,3 +1149,123 @@ static void amd33(void)
     PASS();
 }
 TH_REG("amd", 33, "a float reaches a 64-bit integer, split at the word and clamped", amd33)
+
+static void bput(uint32_t op, lt_itype_t t, int32_t d, int32_t p, int32_t q,
+                 int64_t im)
+{
+    int32_t a[3];
+
+    a[0] = d; a[1] = p; a[2] = q;
+    (void)lt_bemit(&B, op, t, a, 3u, im, 0u);
+}
+
+static void sput(uint32_t op, int32_t v)
+{
+    (void)lt_bemit(&B, op, LT_IT_NONE, &v, (v == LT_V_NONE) ? 0u : 1u, 0, 0u);
+}
+
+static void offk(void)
+{
+    int32_t st[3], ac, n, p, c, il, one, lp, ou, en;
+
+    lt_bini(&B);
+    B.wave = 32u;
+    st[0] = un(&B, LT_IR_ARG, LT_IT_U64, kon(&B, 0, LT_IT_U32), 0);
+    il  = un(&B, LT_IR_SREG, LT_IT_U64, LT_V_NONE, LT_SR_LID_X);
+    st[1] = bin(&B, LT_IR_IMUL, LT_IT_U64, il, kon(&B, 4, LT_IT_U64));
+    il  = un(&B, LT_IR_SREG, LT_IT_U32, LT_V_NONE, LT_SR_LID_X);
+    ac  = kon(&B, 100, LT_IT_U32);
+    n   = kon(&B, 0, LT_IT_U32);
+    one = kon(&B, 1, LT_IT_U32);
+    p   = lt_bval(&B);
+    c   = lt_bval(&B);
+    lp  = lt_bget(&B, "$lp", 3u);
+    ou  = lt_bget(&B, "$ou", 3u);
+    en  = lt_bget(&B, "$en", 3u);
+    bput(LT_IR_BAND, LT_IT_U32, p, il, kon(&B, 3, LT_IT_U32), 0);
+    bput(LT_IR_CMP, LT_IT_U32, c, p, n, (int64_t)LT_CM_NE);
+    sput(LT_IR_PUSHEXEC, LT_V_NONE);
+    sput(LT_IR_ANDEXEC, c);
+    sput(LT_IR_BRX, en);
+    sput(LT_IR_PUSHEXEC, LT_V_NONE);
+    (void)lt_bmark(&B, "$lp", 3u);
+    bput(LT_IR_CMP, LT_IT_U32, c, n, il, (int64_t)LT_CM_LT);
+    sput(LT_IR_ANDEXEC, c);
+    sput(LT_IR_BRX, ou);
+    bput(LT_IR_IADD, LT_IT_U32, ac, ac, n, 0);
+    bput(LT_IR_IADD, LT_IT_U32, n, n, one, 0);
+    sput(LT_IR_BR, lp);
+    (void)lt_bmark(&B, "$ou", 3u);
+    sput(LT_IR_POPEXEC, LT_V_NONE);
+    bput(LT_IR_IADD, LT_IT_U32, ac, ac, kon(&B, 1000, LT_IT_U32), 0);
+    (void)lt_bmark(&B, "$en", 3u);
+    sput(LT_IR_POPEXEC, LT_V_NONE);
+    st[2] = ac;
+    (void)lt_bemit(&B, LT_IR_STORE, LT_IT_U32, st, 3u, 0, 0u);
+    sput(LT_IR_EXIT, LT_V_NONE);
+}
+
+static uint32_t nxz(uint32_t t)
+{
+    uint32_t w = (t == 0u) ? 0xBF880000u : 0xBFA50000u, n = 0u;
+
+    for (uint32_t off = 0; off + 4u <= A.clen; off += 4u)
+        if ((dwat(&A, off) & 0xFFFF0000u) == w) n++;
+    return n;
+}
+
+static void amd34(void)
+{
+    for (uint32_t t = 0; t < 2u; t++) {
+        offk();
+        lt_wclr();
+        lt_aini(&A, t == 0u ? LT_G_GFX942 : LT_G_GFX1100);
+        CHEQI(lt_aemit(&A, &B), LT_OK);
+        CHEQ(lt_wn(), 0u);
+        CHEQ(nxz(t), 0u);
+        CHEQI(lt_ahsa(&A, "offk"), LT_OK);
+    }
+    PASS();
+}
+TH_REG("amd", 34, "a wave with every lane off still runs an exec save on the way", amd34)
+
+static void offn(uint32_t mid, int back)
+{
+    int32_t p, l;
+
+    lt_bini(&B);
+    p = kon(&B, 1, LT_IT_PRED);
+    l = lt_bget(&B, "$l", 2u);
+    sput(LT_IR_PUSHEXEC, LT_V_NONE);
+    if (back) (void)lt_bmark(&B, "$l", 2u);
+    sput(LT_IR_ANDEXEC, p);
+    sput(LT_IR_BRX, l);
+    (void)kon(&B, 2, LT_IT_U32);
+    if (mid != (uint32_t)LT_IR_NOP) sput(mid, LT_V_NONE);
+    if (!back) (void)lt_bmark(&B, "$l", 2u);
+    if (mid != (uint32_t)LT_IR_POPEXEC) sput(LT_IR_POPEXEC, LT_V_NONE);
+    sput(LT_IR_EXIT, LT_V_NONE);
+    lt_wclr();
+    lt_aini(&A, LT_G_GFX942);
+}
+
+static void amd35(void)
+{
+    static const uint32_t BAD[4] = {
+        LT_IR_POPEXEC, LT_IR_ELSEEXEC, LT_IR_ALLEXEC, LT_IR_EXIT
+    };
+
+    offn(LT_IR_NOP, 0);
+    CHEQI(lt_aemit(&A, &B), LT_OK);
+    CHEQ(nxz(0u), 1u);
+    for (uint32_t k = 0; k < 4u; k++) {
+        offn(BAD[k], 0);
+        CHEQI(lt_aemit(&A, &B), LT_EHOLE);
+        CHEQI(lt_wat(0)->code, LT_W_NOOP);
+    }
+    offn(LT_IR_NOP, 1);
+    CHEQI(lt_aemit(&A, &B), LT_EHOLE);
+    CHEQI(lt_wat(0)->code, LT_W_NOOP);
+    PASS();
+}
+TH_REG("amd", 35, "a lane that is off may not be woken before the wave reaches it", amd35)

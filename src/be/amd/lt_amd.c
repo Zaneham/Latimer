@@ -3103,6 +3103,38 @@ static void ctrl(lt_amod_t *a, const lt_blk_t *b, uint32_t i, const lt_bin_t *n)
     }
 }
 
+static int xnear(const lt_blk_t *b, uint32_t i)
+{
+    int32_t at = (int32_t)b->nins;
+
+    assert(b != NULL);
+    assert(i < b->nins);
+
+    for (uint32_t l = 0; l < b->nlbl; l++)
+        if (b->lbl[l].at > (int32_t)i && b->lbl[l].at < at) at = b->lbl[l].at;
+    for (uint32_t j = i + 1u; (int32_t)j < at; j++)
+        if (lt_ir_ops[b->ins[j].op].cls == LT_IC_EXEC) return 1;
+    return 0;
+}
+
+static void xbr(lt_amod_t *a, const lt_blk_t *b, uint32_t i, const lt_bin_t *n)
+{
+    uint32_t lo, hi;
+
+    assert(a != NULL && b != NULL && n != NULL);
+    assert(n->op == (uint8_t)LT_IR_BRX);
+
+    if (n->a[0] < 0 || (uint32_t)n->a[0] >= b->nlbl) {
+        nope(a, LT_W_BADBR, LT_EBAD, lt_irnm(n->op), n->line);
+        return;
+    }
+    if (lt_axok(b, i, &lo, &hi) == 0) {
+        nope(a, LT_W_NOOP, LT_EHOLE, lt_irnm(n->op), n->line);
+        return;
+    }
+    if (xnear(b, i) == 0) skip(a, b, i, I_EXECZ);
+}
+
 static void done(lt_amod_t *a, const lt_blk_t *b, uint32_t i)
 {
     assert(a != NULL && b != NULL);
@@ -3532,8 +3564,7 @@ static void step(lt_amod_t *a, const lt_blk_t *b, uint32_t i)
     case LT_IC_CTRL:
         if (n->op == (uint8_t)LT_IR_BR || n->op == (uint8_t)LT_IR_BRC
             || n->op == (uint8_t)LT_IR_BRCU) ctrl(a, b, i, n);
-        else if (n->op == (uint8_t)LT_IR_BRX)
-            nope(a, LT_W_NOOP, LT_EHOLE, lt_irnm(n->op), n->line);
+        else if (n->op == (uint8_t)LT_IR_BRX) xbr(a, b, i, n);
         else if (n->op == (uint8_t)LT_IR_CALL)
             nope(a, LT_W_NOCALL, LT_EHOLE, lt_irnm(n->op), n->line);
         else if (n->op == (uint8_t)LT_IR_TRAP) stop(a, b, i, n);
