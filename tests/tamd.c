@@ -1269,3 +1269,28 @@ static void amd35(void)
     PASS();
 }
 TH_REG("amd", 35, "a lane that is off may not be woken before the wave reaches it", amd35)
+
+static void amd36(void)
+{
+    for (uint32_t k = 0; k < 2u; k++) {
+        int32_t br[2];
+
+        lt_bini(&B);
+        br[0] = kon(&B, 1, LT_IT_PRED);
+        br[1] = lt_bget(&B, "$e", 2u);
+        (void)lt_bemit(&B, LT_IR_BRC, LT_IT_PRED, br, 2u, 0, 0u);
+        if (k != 0u) sput(LT_IR_PUSHEXEC, LT_V_NONE);
+        (void)lt_bget(&B, "$m", 2u);
+        (void)lt_bmark(&B, "$m", 2u);
+        (void)kon(&B, 2, LT_IT_U32);
+        if (k != 0u) sput(LT_IR_POPEXEC, LT_V_NONE);
+        (void)lt_bmark(&B, "$e", 2u);
+        sput(LT_IR_EXIT, LT_V_NONE);
+
+        lt_aini(&A, LT_G_GFX942);
+        CHEQI(lt_aemit(&A, &B), LT_OK);
+        CHEQ(nxz(0u), 1u - k);
+    }
+    PASS();
+}
+TH_REG("amd", 36, "a skip on execz never jumps into a region past its save", amd36)
