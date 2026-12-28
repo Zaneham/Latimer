@@ -75,6 +75,7 @@ int lt_evhas(void);
 #define RN_PRM   1024u
 #define RN_KERN  1024u
 #define RN_SHOW  4u
+#define RN_TSET  16u
 #define LT_RN_EARG 2
 #define RN_CFLT  5
 #define RN_DONE  6
@@ -121,6 +122,8 @@ static int         EMU;
 static int         LSET;
 static lt_tarch_t  TARCH = LT_T_UNK;
 static lt_tcfg_t   TCFG;
+static const char *TSET[RN_TSET];
+static uint32_t    NTSET;
 static uint32_t    TW[RN_IMG / 4u];
 static uint32_t    NTW;
 static uint64_t    ESEED = 1u;
@@ -1354,7 +1357,7 @@ static int one(const char *name, uint32_t fn)
 
 /* ---- One kernel a process, so a faulting one costs a kernel ---- */
 
-#define RN_AVN   20u
+#define RN_AVN   (20u + RN_TSET)
 #define RN_AVW   512u
 
 static char  AVB[RN_AVN][RN_AVW];
@@ -1592,6 +1595,54 @@ static const char *chip(lt_tarch_t a)
     return a == LT_T_BLACKHOLE ? "blackhole" : "wormhole";
 }
 
+static int tset1(const char *s)
+{
+    const char   *eq = strchr(s, '=');
+    char         *end = NULL;
+    unsigned long v;
+    uint32_t      f, n;
+    lt_res_t      rc;
+
+    assert(s != NULL);
+    assert(TARCH != LT_T_UNK);
+
+    if (eq == NULL) return -1;
+    n = (uint32_t)(eq - s);
+    for (f = 0u; f < (uint32_t)LT_TS_COUNT; f++)
+        if (strlen(lt_ttx_stnm[f]) == n && strncmp(lt_ttx_stnm[f], s, n) == 0)
+            break;
+    if (f >= (uint32_t)LT_TS_COUNT) {
+        fprintf(stderr, "ltrun: %.*s is not a piece of Tensix state. The "
+                "names are in spec/ttx/state.spec\n", (int)n, s);
+        return -1;
+    }
+    v = strtoul(eq + 1, &end, 0);
+    if (eq[1] == '\0' || end == NULL || *end != '\0' || v > 0xFFFFFFFFul) {
+        fprintf(stderr, "ltrun: %s wants a number after the =\n", s);
+        return -1;
+    }
+    rc = lt_tcset(&TCFG, f, (uint32_t)v);
+    if (rc == LT_EISA) {
+        fprintf(stderr, "ltrun: %s has no %.*s\n", chip(TARCH), (int)n, s);
+        return -1;
+    }
+    if (rc != LT_OK) {
+        fprintf(stderr, "ltrun: %lu does not fit in %.*s\n", v, (int)n, s);
+        return -1;
+    }
+    return 0;
+}
+
+static int tsets(void)
+{
+    assert(TARCH != LT_T_UNK);
+    assert(NTSET <= RN_TSET);
+
+    for (uint32_t k = 0u; k < NTSET; k++)
+        if (tset1(TSET[k]) != 0) return -1;
+    return 0;
+}
+
 static int target(const char *path)
 {
     lt_stgt_t sm;
@@ -1608,9 +1659,15 @@ static int target(const char *path)
     if (ISA == LT_ISA_TTX) {
         TGT = (uint32_t)TARCH;
         reset();
+        if (tsets() != 0) { NREF++; return -1; }
         if (!LSET) LANES = 32u;
-        if (say) printf("ltrun: %s is %u Tensix words for %s, every config "
-               "field 0\n", path, NTW, chip(TARCH));
+        if (say) {
+            printf("ltrun: %s is %u Tensix words for %s, every config "
+                   "field 0", path, NTW, chip(TARCH));
+            for (uint32_t k = 0u; k < NTSET; k++)
+                printf("%s %s", k == 0u ? " but" : ",", TSET[k]);
+            printf("\n");
+        }
         return 0;
     }
     if (ISA == LT_ISA_GCN) {
@@ -1674,7 +1731,10 @@ static uint32_t mkav(const char *self, const char *file, const char *name)
     put(n++, "-b"); nput(n++, BLOCKS);
     put(n++, "-k"); put(n++, name);
     put(n++, file);
-    if (ISA == LT_ISA_TTX) put(n++, chip(TARCH));
+    if (ISA == LT_ISA_TTX) {
+        put(n++, chip(TARCH));
+        for (uint32_t k = 0u; k < NTSET; k++) put(n++, TSET[k]);
+    }
     AV[n] = NULL;
     return n;
 }
@@ -1952,7 +2012,7 @@ static int usage(FILE *f)
 "ltrun " LT_VERSION " — run a compiled GPU kernel on this machine and say what it computed.\n"
 "\n"
 "usage: ltrun [options] <kernel.hsaco | kernel.cubin | kernel.ptx>\n"
-"       ltrun [options] kernel.ttx wormhole|blackhole\n"
+"       ltrun [options] kernel.ttx wormhole|blackhole [state=value ...]\n"
 "       ltrun --check                 the doctor: detect the machine, run one kernel on each host\n"
 "\n"
 "  -k, --kernel NAME  which kernel in the file, default the first\n"
@@ -2088,6 +2148,15 @@ static int flags(int argc, char **argv, const char **file, const char **want,
         }
         if (strcmp(a, "wormhole") == 0)  { TARCH = LT_T_WORMHOLE;  continue; }
         if (strcmp(a, "blackhole") == 0) { TARCH = LT_T_BLACKHOLE; continue; }
+        if (TARCH != LT_T_UNK && strchr(a, '=') != NULL) {
+            if (NTSET >= RN_TSET) {
+                fprintf(stderr, "ltrun: %u pieces of Tensix state is the "
+                        "most one run takes\n", RN_TSET);
+                return -3;
+            }
+            TSET[NTSET++] = a;
+            continue;
+        }
         *file = a;
     }
     if (*chk) return 0;
