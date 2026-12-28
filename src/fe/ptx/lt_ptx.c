@@ -327,7 +327,7 @@ static lt_res_t pone(lt_pfn_t *fn, const lt_ptk_t *t, uint32_t *want)
         uint32_t w = dir_bits(t);
 
         if (w != 0u) fn->psz[fn->nparam - 1u] = w / 8u;
-    } else if (t->kind == LT_P_NUM && fn->psz[fn->nparam - 1u] != 0u) {
+    } else if (t->kind == LT_P_NUM && *want == 2u) {
         uint32_t c;
         lt_res_t r = tok_u32(t, &c);
 

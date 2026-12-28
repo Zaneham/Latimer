@@ -2342,3 +2342,18 @@ static void ptx97(void)
     PASS();
 }
 TH_REG("ptx", 97, "a parameter a slot holds is read at the offset asked", ptx97)
+
+static void ptx102(void)
+{
+    static const char c[] =
+        ".version 8.0\n.target sm_89\n.address_size 64\n"
+        ".entry k (\n\t.param .u64 .ptr .global .align 4 po,\n"
+        "\t.param .u32 n\n)\n{\n\texit;\n}\n";
+
+    CHEQI(lt_pmod(&M, c, L(c)), LT_OK);
+    CHEQ(M.fns[0].nparam, 2u);
+    CHEQ(M.fns[0].psz[0], 8u);
+    CHEQ(M.fns[0].psz[1], 4u);
+    PASS();
+}
+TH_REG("ptx", 102, "an alignment is not a count of elements", ptx102)
