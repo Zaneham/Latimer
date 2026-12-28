@@ -440,3 +440,93 @@ static void vk09(void)
     PASS();
 }
 TH_REG("vk", 9, "a wave narrower than the device reaches refuses by name", vk09)
+
+static void bput(uint32_t op, lt_itype_t t, int32_t d, int32_t p, int32_t q,
+                 int64_t im)
+{
+    int32_t a[3];
+
+    a[0] = d; a[1] = p; a[2] = q;
+    (void)lt_bemit(&B, op, t, a, 3u, im, 0u);
+}
+
+static void sput(uint32_t op, int32_t v)
+{
+    (void)lt_bemit(&B, op, LT_IT_NONE, &v, (v == LT_V_NONE) ? 0u : 1u, 0, 0u);
+}
+
+static void offk(void)
+{
+    int32_t st[3], ac, n, p, c, il, one, lp, ou, en;
+
+    lt_bini(&B);
+    B.wave = 32u;
+    st[0] = un(&B, LT_IR_ARG, LT_IT_U64, kon(&B, 0, LT_IT_U32), 0);
+    il  = un(&B, LT_IR_SREG, LT_IT_U64, LT_V_NONE, LT_SR_LID_X);
+    st[1] = bin(&B, LT_IR_IMUL, LT_IT_U64, il, kon(&B, 4, LT_IT_U64));
+    il  = un(&B, LT_IR_SREG, LT_IT_U32, LT_V_NONE, LT_SR_LID_X);
+    ac  = kon(&B, 100, LT_IT_U32);
+    n   = kon(&B, 0, LT_IT_U32);
+    one = kon(&B, 1, LT_IT_U32);
+    p   = lt_bval(&B);
+    c   = lt_bval(&B);
+    lp  = lt_bget(&B, "$lp", 3u);
+    ou  = lt_bget(&B, "$ou", 3u);
+    en  = lt_bget(&B, "$en", 3u);
+    bput(LT_IR_BAND, LT_IT_U32, p, il, kon(&B, 3, LT_IT_U32), 0);
+    bput(LT_IR_CMP, LT_IT_U32, c, p, n, (int64_t)LT_CM_NE);
+    sput(LT_IR_PUSHEXEC, LT_V_NONE);
+    sput(LT_IR_ANDEXEC, c);
+    sput(LT_IR_BRX, en);
+    sput(LT_IR_PUSHEXEC, LT_V_NONE);
+    (void)lt_bmark(&B, "$lp", 3u);
+    bput(LT_IR_CMP, LT_IT_U32, c, n, il, (int64_t)LT_CM_LT);
+    sput(LT_IR_ANDEXEC, c);
+    sput(LT_IR_BRX, ou);
+    bput(LT_IR_IADD, LT_IT_U32, ac, ac, n, 0);
+    bput(LT_IR_IADD, LT_IT_U32, n, n, one, 0);
+    sput(LT_IR_BR, lp);
+    (void)lt_bmark(&B, "$ou", 3u);
+    sput(LT_IR_POPEXEC, LT_V_NONE);
+    bput(LT_IR_IADD, LT_IT_U32, ac, ac, kon(&B, 1000, LT_IT_U32), 0);
+    (void)lt_bmark(&B, "$en", 3u);
+    sput(LT_IR_POPEXEC, LT_V_NONE);
+    st[2] = ac;
+    (void)lt_bemit(&B, LT_IR_STORE, LT_IT_U32, st, 3u, 0, 0u);
+    sput(LT_IR_EXIT, LT_V_NONE);
+}
+
+static void offrun(uint32_t *flow)
+{
+    static int32_t o[32];
+    uint32_t       lsz[3] = { 32u, 1u, 1u };
+
+    lt_kini(&S);
+    CHEQI(lt_kemit(&S, &B, lsz), LT_OK);
+    *flow = S.sflow;
+    for (int k = 0; k < 32; k++) o[k] = -1;
+    bset(0u, o, sizeof o, 0);
+    lset(32u, 1u);
+    CHEQI(lt_vkrun(&V, &S, &LN, BF, 1u), LT_OK);
+    for (int k = 0; k < 32; k++) CHEQI(o[k], ((k & 3) == 0) ? 100 : 1100 + k * (k - 1) / 2);
+}
+
+static void vk10(void)
+{
+    static char on[]  = "LT_OPT=+spvflow";
+    static char off[] = "LT_OPT=";
+    uint32_t    flow  = 0u;
+
+    if (lt_vkini(&V) != LT_OK) SKIP("no Vulkan device with device addresses");
+    offk();
+    offrun(&flow);
+    CHEQ(flow, 0u);
+    (void)putenv(on);
+    (void)lt_cfini();
+    offrun(&flow);
+    (void)putenv(off);
+    (void)lt_cfini();
+    CHEQ(flow, 1u);
+    PASS();
+}
+TH_REG("vk", 10, "a lane leaves a loop on the GPU when its own EXEC bit clears", vk10)

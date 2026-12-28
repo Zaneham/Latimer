@@ -1198,3 +1198,92 @@ static void spv26(void)
     PASS();
 }
 TH_REG("spv", 26, "a diamond nests and a barrier does not", spv26)
+
+static void bput(uint32_t op, lt_itype_t t, int32_t d, int32_t p, int32_t q,
+                 int64_t im)
+{
+    int32_t a[3];
+
+    a[0] = d; a[1] = p; a[2] = q;
+    (void)lt_bemit(&B, op, t, a, 3u, im, 0u);
+}
+
+static void sput(uint32_t op, int32_t v)
+{
+    (void)lt_bemit(&B, op, LT_IT_NONE, &v, (v == LT_V_NONE) ? 0u : 1u, 0, 0u);
+}
+
+static void offk(void)
+{
+    int32_t st[3], ac, n, p, c, il, one, lp, ou, en;
+
+    lt_bini(&B);
+    B.wave = 32u;
+    st[0] = un(&B, LT_IR_ARG, LT_IT_U64, kon(&B, 0, LT_IT_U32), 0);
+    il  = un(&B, LT_IR_SREG, LT_IT_U64, LT_V_NONE, LT_SR_LID_X);
+    st[1] = bin(&B, LT_IR_IMUL, LT_IT_U64, il, kon(&B, 4, LT_IT_U64));
+    il  = un(&B, LT_IR_SREG, LT_IT_U32, LT_V_NONE, LT_SR_LID_X);
+    ac  = kon(&B, 100, LT_IT_U32);
+    n   = kon(&B, 0, LT_IT_U32);
+    one = kon(&B, 1, LT_IT_U32);
+    p   = lt_bval(&B);
+    c   = lt_bval(&B);
+    lp  = lt_bget(&B, "$lp", 3u);
+    ou  = lt_bget(&B, "$ou", 3u);
+    en  = lt_bget(&B, "$en", 3u);
+    bput(LT_IR_BAND, LT_IT_U32, p, il, kon(&B, 3, LT_IT_U32), 0);
+    bput(LT_IR_CMP, LT_IT_U32, c, p, n, (int64_t)LT_CM_NE);
+    sput(LT_IR_PUSHEXEC, LT_V_NONE);
+    sput(LT_IR_ANDEXEC, c);
+    sput(LT_IR_BRX, en);
+    sput(LT_IR_PUSHEXEC, LT_V_NONE);
+    (void)lt_bmark(&B, "$lp", 3u);
+    bput(LT_IR_CMP, LT_IT_U32, c, n, il, (int64_t)LT_CM_LT);
+    sput(LT_IR_ANDEXEC, c);
+    sput(LT_IR_BRX, ou);
+    bput(LT_IR_IADD, LT_IT_U32, ac, ac, n, 0);
+    bput(LT_IR_IADD, LT_IT_U32, n, n, one, 0);
+    sput(LT_IR_BR, lp);
+    (void)lt_bmark(&B, "$ou", 3u);
+    sput(LT_IR_POPEXEC, LT_V_NONE);
+    bput(LT_IR_IADD, LT_IT_U32, ac, ac, kon(&B, 1000, LT_IT_U32), 0);
+    (void)lt_bmark(&B, "$en", 3u);
+    sput(LT_IR_POPEXEC, LT_V_NONE);
+    st[2] = ac;
+    (void)lt_bemit(&B, LT_IR_STORE, LT_IT_U32, st, 3u, 0, 0u);
+    sput(LT_IR_EXIT, LT_V_NONE);
+}
+
+static void spv27(void)
+{
+    static char val[1024];
+    uint32_t    eq;
+
+    cbr();
+    lt_kini(&S);
+    CHEQI(lt_kemit(&S, &B, LSZ), LT_OK);
+    eq = count(&S, LT_SO_IEQUAL);
+
+    offk();
+    lt_wclr();
+    lt_kini(&S);
+    CHEQI(lt_kemit(&S, &B, LSZ), LT_OK);
+    CHEQ(lt_wn(), 0u);
+    CHECK(walk(&S));
+    CHEQ(count(&S, LT_SO_IEQUAL), eq + 2u);
+    CHEQ(count(&S, LT_SO_SWITCH), 1u);
+    if (findval(val, sizeof val)) CHECK(validate(val, "spv27a"));
+
+    cbr();
+    CHEQ(wflow(), 1u);
+    eq = count(&S, LT_SO_IEQUAL);
+
+    offk();
+    CHEQ(wflow(), 1u);
+    CHEQ(S.sflow, 1u);
+    CHEQ(count(&S, LT_SO_SWITCH), 0u);
+    CHEQ(count(&S, LT_SO_IEQUAL), eq + 2u);
+    if (findval(val, sizeof val)) CHECK(validate(val, "spv27b"));
+    PASS();
+}
+TH_REG("spv", 27, "a branch on a clear EXEC bit tests the mask, switched or nested", spv27)

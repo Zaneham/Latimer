@@ -793,7 +793,7 @@ static void scan1(lt_kmod_t *s, const lt_bin_t *n)
         bscan(s, n, ikey(n->ty));
         break;
     case LT_IR_PUSHEXEC: case LT_IR_POPEXEC: case LT_IR_ANDEXEC:
-    case LT_IR_ELSEEXEC: case LT_IR_ALLEXEC:
+    case LT_IR_ELSEEXEC: case LT_IR_ALLEXEC: case LT_IR_BRX:
         s->nexec++; break;
     case LT_IR_FFTZ:  s->flag |= F_FTZ; break;
     case LT_IR_FMINNUM: case LT_IR_FMAXNUM: nscan(s, n); break;
@@ -917,6 +917,10 @@ static void ssucc(lt_kmod_t *s, const lt_blk_t *b)
             break;
         case LT_IR_BRC: case LT_IR_BRCU:
             s->sfa[j] = (uint16_t)stgt(s, b, n->a[1]);
+            s->sfb[j] = (uint16_t)(j + 1u);
+            break;
+        case LT_IR_BRX:
+            s->sfa[j] = (uint16_t)stgt(s, b, n->a[0]);
             s->sfb[j] = (uint16_t)(j + 1u);
             break;
         case LT_IR_RET: case LT_IR_EXIT:
@@ -3120,6 +3124,19 @@ static uint32_t sfwd(const lt_kmod_t *s, uint32_t j, uint32_t y)
     return slab(s, y);
 }
 
+static uint32_t bcnd(lt_kmod_t *s, const lt_bin_t *n)
+{
+    uint32_t e;
+
+    assert(s != NULL && n != NULL);
+    assert(n->op != (uint8_t)LT_IR_BRX || s->exv != 0u);
+
+    if (n->op != (uint8_t)LT_IR_BRX)
+        return use(s, n->a[0], (uint32_t)LT_ST_BOOL);
+    e = res1(s, LT_SO_LOAD, s->tid[LT_ST_U32], s->exv);
+    return res2(s, LT_SO_IEQUAL, s->tid[LT_ST_BOOL], e, s->zid[LT_ST_U32]);
+}
+
 static void sctrl(lt_kmod_t *s, const lt_bin_t *n, uint32_t j)
 {
     uint32_t c;
@@ -3131,8 +3148,8 @@ static void sctrl(lt_kmod_t *s, const lt_bin_t *n, uint32_t j)
     case LT_IR_BR:
         ins1(s, LT_SO_BRANCH, sfwd(s, j, s->sfa[j]));
         break;
-    case LT_IR_BRC: case LT_IR_BRCU:
-        c = use(s, n->a[0], (uint32_t)LT_ST_BOOL);
+    case LT_IR_BRC: case LT_IR_BRCU: case LT_IR_BRX:
+        c = bcnd(s, n);
         if (s->smrg[j] != 0u)
             ins2(s, LT_SO_SELECTIONMERGE, s->ssmi[j],
                  LT_SV_SELECTIONCONTROL_NONE);
@@ -3161,9 +3178,10 @@ static void ctrl(lt_kmod_t *s, const lt_blk_t *b, const lt_bin_t *n,
     case LT_IR_BR:
         st = lstid(s, b, n->a[0]);
         break;
-    case LT_IR_BRC: case LT_IR_BRCU:
-        c  = use(s, n->a[0], (uint32_t)LT_ST_BOOL);
-        st = res3(s, LT_SO_SELECT, u32, c, lstid(s, b, n->a[1]), stid(s, j + 1u));
+    case LT_IR_BRC: case LT_IR_BRCU: case LT_IR_BRX:
+        c  = bcnd(s, n);
+        st = lstid(s, b, n->a[(n->op == (uint8_t)LT_IR_BRX) ? 0u : 1u]);
+        st = res3(s, LT_SO_SELECT, u32, c, st, stid(s, j + 1u));
         break;
     case LT_IR_BAR:
         st = stid(s, j + 1u);
@@ -3529,7 +3547,7 @@ static void step(lt_kmod_t *s, const lt_blk_t *b, const lt_bin_t *n,
     case LT_IR_BSHL: case LT_IR_BSHR: case LT_IR_BSAR:
         alu(s, n); break;
     case LT_IR_FENCE: kfen(s, n); break;
-    case LT_IR_BR: case LT_IR_BRC: case LT_IR_BRCU:
+    case LT_IR_BR: case LT_IR_BRC: case LT_IR_BRCU: case LT_IR_BRX:
     case LT_IR_RET: case LT_IR_EXIT: case LT_IR_BAR:
         ctrl(s, b, n, j);
         *closed = 1u;
