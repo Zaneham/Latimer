@@ -84,7 +84,7 @@ int32_t lt_tlreg(lt_tlw_t *g, uint32_t n)
     return lt_vget(g->vm, g->b, nm, (uint32_t)k);
 }
 
-static int32_t lreg(lt_tlw_t *g, uint32_t n, lt_itype_t ty, uint32_t line)
+int32_t lt_tlrd(lt_tlw_t *g, uint32_t n, lt_itype_t ty, uint32_t line)
 {
     int32_t a[3];
 
@@ -122,7 +122,7 @@ static int32_t fieldv(lt_tlw_t *g, const lt_tinst_t *i, uint32_t id,
     switch ((lt_tfid_t)id) {
     case LT_TN_LREG_DEST: case LT_TN_LREG_IND: case LT_TN_LREG_C:
     case LT_TN_LREG_SRC_A: case LT_TN_LREG_SRC_B: case LT_TN_LREG_SRC_C:
-        return lreg(g, i->fv[k], ty, line);
+        return lt_tlrd(g, i->fv[k], ty, line);
     case LT_TN_IMM12_MATH:
         return konst(g, sext(i->fv[k], 12u), ty, line);
     case LT_TN_IMM16:
@@ -140,8 +140,8 @@ static int32_t mask(lt_tlw_t *g, uint32_t line)
     assert(g != NULL);
     assert(g->nmask <= LT_MAX_TMASK);
 
-    if (g->nmask == 0u) return konst(g, 1, LT_IT_PRED, line);
-    return g->mask[g->nmask - 1u];
+    if (g->cur == LT_V_NONE) return konst(g, 1, LT_IT_PRED, line);
+    return g->cur;
 }
 
 static int32_t resolve(lt_tlw_t *g, const lt_tinst_t *i, int16_t ref,
@@ -263,18 +263,30 @@ static uint32_t tmpuse(const lt_lrule_t *r)
 
 static lt_res_t flip(lt_tlw_t *g, uint32_t at)
 {
-    int32_t a[2];
+    int32_t a[3];
+    int32_t top, n;
 
     assert(g != NULL);
     assert(g->nmask <= LT_MAX_TMASK);
 
     if (g->nmask == 0u)
         return LT_WHY(LT_W_BADEXEC, LT_EHOLE, NULL, at, 0u, 0u);
-    a[0] = lt_bval(g->b);
-    a[1] = g->mask[g->nmask - 1u];
-    if (emit(g, LT_IR_BNOT, LT_IT_PRED, a, 2u, 0, at) == LT_V_NONE)
-        return LT_EFULL;
-    g->mask[g->nmask - 1u] = a[0];
+    top = g->mask[g->nmask - 1u];
+    if (g->cur == LT_V_NONE) {
+        n = konst(g, 0, LT_IT_PRED, at);
+    } else {
+        a[0] = lt_bval(g->b);
+        a[1] = g->cur;
+        n = emit(g, LT_IR_BNOT, LT_IT_PRED, a, 2u, 0, at);
+    }
+    if (n != LT_V_NONE && top != LT_V_NONE) {
+        a[0] = lt_bval(g->b);
+        a[1] = top;
+        a[2] = n;
+        n = emit(g, LT_IR_BAND, LT_IT_PRED, a, 3u, 0, at);
+    }
+    if (n == LT_V_NONE) return LT_EFULL;
+    g->cur = n;
     return LT_OK;
 }
 
@@ -285,33 +297,35 @@ static lt_res_t track(lt_tlw_t *g, const lt_lstep_t *s, int32_t v, uint32_t at)
     assert(g != NULL && s != NULL);
     assert(g->nmask <= LT_MAX_TMASK);
 
+    if (s->op == (uint8_t)LT_IR_PUSHEXEC) {
+        if (g->nmask >= LT_MAX_TMASK)
+            return LT_WHY(LT_W_EXECFULL, LT_EFULL, NULL, at, g->nmask,
+                          LT_MAX_TMASK);
+        g->mask[g->nmask++] = g->cur;
+        return LT_OK;
+    }
     if (s->op == (uint8_t)LT_IR_POPEXEC) {
         if (g->nmask == 0u)
             return LT_WHY(LT_W_BADEXEC, LT_EHOLE, NULL, at, 0u, 0u);
-        g->nmask--;
+        g->cur = g->mask[--g->nmask];
         return LT_OK;
     }
     if (s->op == (uint8_t)LT_IR_ELSEEXEC) return flip(g, at);
     if (s->op == (uint8_t)LT_IR_ALLEXEC) {
-        if (g->nmask == 0u) return LT_OK;
-        v = konst(g, 1, LT_IT_PRED, at);
-        if (v == LT_V_NONE) return LT_EFULL;
-        g->mask[g->nmask - 1u] = v;
+        g->cur = LT_V_NONE;
         return LT_OK;
     }
     if (s->op != (uint8_t)LT_IR_ANDEXEC) return LT_OK;
-    if (g->nmask >= LT_MAX_TMASK)
-        return LT_WHY(LT_W_EXECFULL, LT_EFULL, NULL, at, g->nmask,
-                      LT_MAX_TMASK);
+    if (v == LT_V_NONE) return LT_EFULL;
 
-    if (g->nmask > 0u) {
+    if (g->cur != LT_V_NONE) {
         a[0] = lt_bval(g->b);
-        a[1] = g->mask[g->nmask - 1u];
+        a[1] = g->cur;
         a[2] = v;
         v = emit(g, LT_IR_BAND, LT_IT_PRED, a, 3u, 0, at);
         if (v == LT_V_NONE) return LT_EFULL;
     }
-    g->mask[g->nmask++] = v;
+    g->cur = v;
     return LT_OK;
 }
 
@@ -437,6 +451,7 @@ lt_tlini(lt_tlw_t *g, lt_blk_t *b, lt_vmap_t *vm, lt_tarch_t arch)
     g->b    = b;
     g->vm   = vm;
     g->arch = arch;
+    g->cur  = LT_V_NONE;
     b->wave = 32u;
     lt_tcini(&g->cfg, arch);
 }

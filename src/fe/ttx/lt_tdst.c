@@ -301,9 +301,10 @@ lt_tdlo(lt_tlw_t *g, const lt_tinst_t *i, uint32_t at)
 
     for (k = 0; k < i->nf && k < LT_MAX_TF; k++)
         if (i->fnm[k] != NULL && strcmp(i->fnm[k], "lreg_ind") == 0) n = i->fv[k];
-    if (n >= 8u) return LT_WHY(LT_W_NOREG, LT_EHOLE, "lreg_ind", at, n, 8u);
+    if (n >= (st ? 11u : 8u))
+        return LT_WHY(LT_W_NOREG, LT_EHOLE, "lreg_ind", at, n, st ? 11u : 8u);
 
-    v = lt_tlreg(g, n);
+    v = st ? lt_tlrd(g, n, LT_IT_U32, at) : lt_tlreg(g, n);
     if (v == LT_V_NONE) return LT_EFULL;
     b = abase(g, at);
     o = offof(g, (d.row * LT_T_DCOL + d.odd) * 2u, at);

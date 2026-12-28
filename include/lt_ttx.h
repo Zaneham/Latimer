@@ -144,6 +144,7 @@ typedef struct {
     lt_vmap_t *vm;
     lt_tarch_t arch;
     lt_tcfg_t  cfg;
+    int32_t    cur;
     int32_t    mask[LT_MAX_TMASK];
     uint32_t   nmask;
 } lt_tlw_t;
@@ -165,6 +166,7 @@ lt_res_t lt_tcadr(lt_tcfg_t *c, const lt_tinst_t *i, uint32_t at, int st,
 
 void     lt_tlini(lt_tlw_t *g, lt_blk_t *b, lt_vmap_t *vm, lt_tarch_t arch);
 int32_t  lt_tlreg(lt_tlw_t *g, uint32_t n);
+int32_t  lt_tlrd(lt_tlw_t *g, uint32_t n, lt_itype_t ty, uint32_t line);
 lt_res_t lt_tdlo(lt_tlw_t *g, const lt_tinst_t *i, uint32_t at);
 lt_res_t lt_tmod(char *out, uint32_t n, const lt_tinst_t *i);
 lt_res_t lt_tlrul(const lt_tinst_t *i, lt_lrule_t *out);
