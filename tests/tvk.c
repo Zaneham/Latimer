@@ -530,3 +530,42 @@ static void vk10(void)
     PASS();
 }
 TH_REG("vk", 10, "a lane leaves a loop on the GPU when its own EXEC bit clears", vk10)
+
+static void vk11(void)
+{
+    static const uint32_t w[27] = {
+        0xF4080100u, 0xF8000000u, 0x30020082u, 0x36040083u,
+        0x7E080280u, 0x7C98008Cu, 0xBF89FC07u, 0xBE89206Au,
+        0xBFA50010u, 0xBE880080u, 0x7E060208u, 0x7C860503u,
+        0xBE8A206Au, 0xBFA50008u, 0x300A0682u, 0xDC520000u,
+        0x06040005u, 0x81088108u, 0xBF8903F7u, 0x4A080D04u,
+        0x8C7E0A7Eu, 0xBFA0FFF4u, 0x8C7E0A7Eu, 0xDC6A0000u,
+        0x00060401u, 0x8C7E097Eu, 0xBFB00000u
+    };
+    static const int32_t sum[4] = { 10, 30, 60, 100 };
+    static int32_t  in[16], out[16];
+    static uint64_t karg[2];
+    lt_gkd_t        kd = { 0u, 0u, 0x0008u, 0u, 0x84u, 40u, 0u, 0u };
+    uint32_t        lsz[3] = { 16u, 1u, 1u };
+
+    if (lt_vkini(&V) != LT_OK) SKIP("no Vulkan device with device addresses");
+    lt_bini(&B);
+    lt_vini(&VM);
+    lt_glini(&G, &B, &VM, LT_G_GFX1100);
+    CHEQI(lt_gkern(&G, (const uint8_t *)w, (uint32_t)sizeof w, &kd), LT_OK);
+    lt_kini(&S);
+    CHEQI(lt_kemit(&S, &B, lsz), LT_OK);
+
+    for (int k = 0; k < 16; k++) { in[k] = (k + 1) * 10; out[k] = 0x5A; }
+    bset(0u, karg, sizeof karg, 0);
+    bset(1u, in, sizeof in, -1);
+    bset(2u, out, sizeof out, -1);
+    BF[1].into = 0; BF[1].off = 0u;
+    BF[2].into = 0; BF[2].off = 8u;
+    lset(16u, 1u);
+    CHEQI(lt_vkrun(&V, &S, &LN, BF, 3u), LT_OK);
+    for (int k = 0; k < 12; k++)  CHEQI(out[k], sum[k & 3]);
+    for (int k = 12; k < 16; k++) CHEQI(out[k], 0x5A);
+    PASS();
+}
+TH_REG("vk", 11, "an AMD loop left on s_cbranch_execz runs on this GPU", vk11)
