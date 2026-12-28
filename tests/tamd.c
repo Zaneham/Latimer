@@ -1251,14 +1251,19 @@ static void offn(uint32_t mid, int back)
 
 static void amd35(void)
 {
-    static const uint32_t BAD[4] = {
-        LT_IR_POPEXEC, LT_IR_ELSEEXEC, LT_IR_ALLEXEC, LT_IR_EXIT
+    static const uint32_t BAD[3] = {
+        LT_IR_POPEXEC, LT_IR_ALLEXEC, LT_IR_EXIT
     };
 
     offn(LT_IR_NOP, 0);
     CHEQI(lt_aemit(&A, &B), LT_OK);
     CHEQ(nxz(0u), 1u);
-    for (uint32_t k = 0; k < 4u; k++) {
+    CHEQ(A.xpk, 0u);
+    offn(LT_IR_ELSEEXEC, 0);
+    CHEQI(lt_aemit(&A, &B), LT_OK);
+    CHEQ(nxz(0u), 0u);
+    CHEQ(A.xpk, 1u);
+    for (uint32_t k = 0; k < 3u; k++) {
         offn(BAD[k], 0);
         CHEQI(lt_aemit(&A, &B), LT_EHOLE);
         CHEQI(lt_wat(0)->code, LT_W_NOOP);
@@ -1294,3 +1299,46 @@ static void amd36(void)
     PASS();
 }
 TH_REG("amd", 36, "a skip on execz never jumps into a region past its save", amd36)
+
+static void popl(int brk)
+{
+    int32_t p, l, o, br[2];
+
+    lt_bini(&B);
+    p = kon(&B, 1, LT_IT_PRED);
+    l = lt_bget(&B, "$l", 2u);
+    o = lt_bget(&B, "$o", 2u);
+    (void)lt_bmark(&B, "$l", 2u);
+    sput(LT_IR_PUSHEXEC, LT_V_NONE);
+    sput(LT_IR_ANDEXEC, p);
+    sput(LT_IR_BRX, o);
+    br[0] = p; br[1] = o;
+    if (brk) (void)lt_bemit(&B, LT_IR_BRC, LT_IT_PRED, br, 2u, 0, 0u);
+    sput(LT_IR_POPEXEC, LT_V_NONE);
+    sput(LT_IR_BR, l);
+    sput(LT_IR_PUSHEXEC, LT_V_NONE);
+    (void)lt_bmark(&B, "$o", 2u);
+    sput(LT_IR_POPEXEC, LT_V_NONE);
+    sput(LT_IR_EXIT, LT_V_NONE);
+}
+
+static void amd37(void)
+{
+    static const lt_gtgt_t T[2] = { LT_G_GFX942, LT_G_GFX1100 };
+
+    for (uint32_t k = 0; k < 2u; k++) {
+        popl(0);
+        lt_wclr();
+        lt_aini(&A, T[k]);
+        CHEQI(lt_aemit(&A, &B), LT_OK);
+        CHEQ(A.xpk, 1u);
+
+        popl(1);
+        lt_wclr();
+        lt_aini(&A, T[k]);
+        CHEQI(lt_aemit(&A, &B), LT_EHOLE);
+        CHEQI(lt_wat(0)->code, LT_W_NOOP);
+    }
+    PASS();
+}
+TH_REG("amd", 37, "an off lane waits at its label while the loop restores the rest", amd37)

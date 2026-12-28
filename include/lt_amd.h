@@ -27,6 +27,10 @@
 #define LT_MAX_AEDG  64u
 #define LT_MAX_AMIT  4096u
 
+#define LT_AX_NO   0
+#define LT_AX_SKIP 1
+#define LT_AX_PARK 2
+
 /* ---- Registers ---- */
 
 #define V_TID  0u
@@ -113,6 +117,7 @@ typedef struct {
     uint32_t  nmreg;
     uint32_t  mvb;
     uint32_t  park;
+    uint32_t  xpk;
     uint32_t  nbk;
     uint32_t  depth;
     uint32_t  narg;

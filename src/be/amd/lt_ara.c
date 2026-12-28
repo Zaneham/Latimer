@@ -256,30 +256,64 @@ static uint32_t xdep(const lt_blk_t *b, uint32_t i)
     return d;
 }
 
+static int xspan(const lt_blk_t *b, uint32_t i, uint32_t d, uint32_t dp)
+{
+    uint32_t t = lbat(b, i);
+    uint32_t e = i;
+
+    assert(b != NULL);
+    assert(i < b->nins);
+
+    if (b->ins[i].op == (uint8_t)LT_IR_BRX || d < dp) return 1;
+    if (t == UINT32_MAX) return 1;
+    if (t < i) { e = t; t = i; d = xdep(b, e); }
+    for (uint32_t j = e; j < t && j < b->nins; j++) {
+        if (d < dp) return 0;
+        if (b->ins[j].op == (uint8_t)LT_IR_PUSHEXEC) d++;
+        if (b->ins[j].op == (uint8_t)LT_IR_POPEXEC && d > 0u) d--;
+    }
+    return d >= dp;
+}
+
+static int xwake(const lt_blk_t *b, uint32_t lo, uint32_t at, uint32_t dp)
+{
+    uint32_t d = xdep(b, lo), pop = 0u, brk = 0u;
+
+    assert(b != NULL);
+    assert(lo < at && at <= b->nins);
+
+    for (uint32_t j = lo; j < at; j++) {
+        uint8_t op = b->ins[j].op;
+        int     up = (op == (uint8_t)LT_IR_POPEXEC
+                      || op == (uint8_t)LT_IR_ELSEEXEC);
+
+        if (d + 1u < dp || op == (uint8_t)LT_IR_ALLEXEC) return LT_AX_NO;
+        if (up && d < dp) return LT_AX_NO;
+        if (up && d == 0u) return LT_AX_NO;
+        if (dp != 0u && (op == (uint8_t)LT_IR_EXIT
+                         || op == (uint8_t)LT_IR_RET)) return LT_AX_NO;
+        if (up && d == dp) pop = 1u;
+        if (d < dp) pop = 1u;
+        if (xspan(b, j, d, dp) == 0) brk = 1u;
+        if (op == (uint8_t)LT_IR_PUSHEXEC) d++;
+        if (op == (uint8_t)LT_IR_POPEXEC) d--;
+    }
+    if (d != dp || (brk != 0u && pop != 0u)) return LT_AX_NO;
+    return (pop != 0u) ? LT_AX_PARK : LT_AX_SKIP;
+}
+
 int
 lt_axok(const lt_blk_t *b, uint32_t i, uint32_t *lo, uint32_t *hi)
 {
-    uint32_t at = lbat(b, i), dp = xdep(b, i), d;
+    uint32_t at = lbat(b, i);
 
     assert(b != NULL && lo != NULL && hi != NULL);
     assert(b->ins[i].op == (uint8_t)LT_IR_BRX);
 
-    if (at <= i || at > b->nins) return 0;
+    if (at <= i || at > b->nins) return LT_AX_NO;
     *lo = first(b, i, at);
     *hi = at;
-    d   = xdep(b, *lo);
-    for (uint32_t j = *lo; j < at; j++) {
-        uint8_t op = b->ins[j].op;
-
-        if (d < dp || op == (uint8_t)LT_IR_ALLEXEC) return 0;
-        if (d == dp && (op == (uint8_t)LT_IR_POPEXEC
-                        || op == (uint8_t)LT_IR_ELSEEXEC)) return 0;
-        if (dp != 0u && (op == (uint8_t)LT_IR_EXIT
-                         || op == (uint8_t)LT_IR_RET)) return 0;
-        if (op == (uint8_t)LT_IR_PUSHEXEC) d++;
-        if (op == (uint8_t)LT_IR_POPEXEC) d--;
-    }
-    return d == dp;
+    return xwake(b, *lo, at, xdep(b, i));
 }
 
 /* ---- Divergence ---- */
@@ -344,7 +378,7 @@ static void ctldv(lt_amod_t *a, const lt_blk_t *b)
 
             for (uint32_t j = x; j <= y && j < b->nins; j++) a->cdv[j] = 1u;
         }
-        if (n->op == (uint8_t)LT_IR_BRX && lt_axok(b, i, &lo, &hi) != 0)
+        if (n->op == (uint8_t)LT_IR_BRX && lt_axok(b, i, &lo, &hi) != LT_AX_NO)
             for (uint32_t j = lo; j < hi; j++) a->cdv[j] = 1u;
         if (n->op == (uint8_t)LT_IR_PUSHEXEC) {
             if (dp < LT_MAX_ADEP) st[dp] = cur;
@@ -651,6 +685,33 @@ static lt_res_t mspan(lt_amod_t *a, const lt_blk_t *b)
     return LT_OK;
 }
 
+static lt_res_t xmask(lt_amod_t *a, const lt_blk_t *b)
+{
+    uint32_t lo = 0u, hi = 0u;
+
+    assert(a != NULL && b != NULL);
+    assert(a->nmit <= LT_MAX_AMIT);
+
+    a->xpk = 0u;
+    for (uint32_t i = 0; i < b->nins; i++)
+        if (b->ins[i].op == (uint8_t)LT_IR_BRX
+            && lt_axok(b, i, &lo, &hi) == LT_AX_PARK) a->xpk = 1u;
+    if (a->xpk == 0u) return LT_OK;
+    a->park = 1u;
+    for (uint32_t i = 0; i < b->nins; i++) {
+        if (b->ins[i].op != (uint8_t)LT_IR_BRX) continue;
+        if (lt_axok(b, i, &lo, &hi) == LT_AX_NO) continue;
+        if (a->nmit >= LT_MAX_AMIT)
+            return LT_WHY(LT_W_NOHREG, LT_EFULL, "mask", i, a->nmit,
+                          LT_MAX_AMIT);
+        a->mins[a->nmit] = i;
+        a->mlo[a->nmit]  = lo;
+        a->mhi[a->nmit]  = hi;
+        a->nmit++;
+    }
+    return LT_OK;
+}
+
 static void mgrow(lt_amod_t *a)
 {
     assert(a != NULL);
@@ -717,6 +778,7 @@ lt_amsk(lt_amod_t *a, const lt_blk_t *b)
     assert(b->nins <= LT_MAX_BINS);
 
     r = mspan(a, b);
+    if (r == LT_OK) r = xmask(a, b);
     if (r != LT_OK) return r;
     mgrow(a);
     return mpaint(a, b);
