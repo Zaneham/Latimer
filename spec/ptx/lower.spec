@@ -166,8 +166,8 @@ lower bra       any    -> br    %0
 # A call statement never reaches this rule. 7.1 puts its .param slots and the
 # st.param that fills them in a scope of their own, and none of that means
 # anything apart from the call, so the front end reads the whole construct as
-# one element and refuses it by callee. This is where a direct call goes on the
-# day a callee's body can be reached.
+# one element. A callee the module defines is lowered in place at the call, and
+# any other is refused by name.
 
 lower call      any    -> call  %0
 lower ret       any    -> ret

@@ -36,6 +36,7 @@ code 28  subscope  the body opens a nested scope and this front end lowers one f
 code 29  devprint  device-side printf is a ring buffer in device memory the host drains after a launch, and nothing here drains one
 code 30  callflat  the call enters another function's body and this front end lowers one flat body
 code 31  calllive  the call's result is read by code that follows, so passing over the call would leave a value nothing wrote
+code 32  callargs  the call's operands do not match the parameters the callee declares
 
 code 40  nodecode  no instruction claims that encoding
 code 41  badtgt    the target is not one this front end knows

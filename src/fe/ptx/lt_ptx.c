@@ -250,16 +250,22 @@ static lt_res_t pgrp(lt_plex_t *lx)
 }
 
 /* per ptx-isa-full 11.2.2 */
-static lt_res_t pfnnm(lt_plex_t *lx, lt_ptk_t *t)
+static lt_res_t pfnnm(lt_plex_t *lx, lt_ptk_t *t, lt_plex_t *ret)
 {
-    assert(lx != NULL);
+    lt_plex_t at;
+
+    assert(lx != NULL && ret != NULL);
     assert(t != NULL);
 
+    ret->text = NULL;
+
     for (uint32_t k = 0; k < LT_MAX_PLEAD; k++) {
+        at = *lx;
         if (lt_ptok(lx, t) != LT_OK) return psyn(lx->line);
         if (t->kind == LT_P_IDENT)   return LT_OK;
         if (t->kind == LT_P_DIR)     continue;
         if (t->kind != LT_P_PUNCT || t->s[0] != '(') break;
+        *ret = at;
         if (pgrp(lx) != LT_OK) return psyn(lx->line);
     }
     return psyn(t->line);
@@ -312,11 +318,12 @@ static lt_res_t pone(lt_pfn_t *fn, const lt_ptk_t *t, uint32_t *want)
     assert(fn != NULL && t != NULL);
     assert(want != NULL);
 
-    if (t->kind == LT_P_DIR && lt_peq(t, ".param")) {
+    if (t->kind == LT_P_DIR && (lt_peq(t, ".param") || lt_peq(t, ".reg"))) {
         if (fn->nparam >= LT_MAX_PPARM) return LT_EFULL;
         fn->pnm[fn->nparam] = NULL;
         fn->pnn[fn->nparam] = 0u;
         fn->psz[fn->nparam] = 0u;
+        fn->preg[fn->nparam] = (uint8_t)lt_peq(t, ".reg");
         fn->nparam++;
         *want = 1u;
         return LT_OK;
@@ -335,7 +342,7 @@ static lt_res_t pone(lt_pfn_t *fn, const lt_ptk_t *t, uint32_t *want)
         if (c > 0u && fn->psz[fn->nparam - 1u] > 0xFFFFFFFFu / c)
             return litbad(t);
         if (c > 0u) fn->psz[fn->nparam - 1u] *= c;
-    } else if (t->kind == LT_P_IDENT) {
+    } else if (t->kind == LT_P_IDENT || t->kind == LT_P_REG) {
         fn->pnm[fn->nparam - 1u] = t->s;
         fn->pnn[fn->nparam - 1u] = t->n;
         *want = 2u;
@@ -408,9 +415,30 @@ static lt_res_t body(lt_plex_t *lx, lt_pfn_t *fn)
     return psyn(lx->line);
 }
 
+static lt_res_t pret(lt_plex_t *lx, lt_pfn_t *fn)
+{
+    lt_res_t rc;
+
+    assert(lx != NULL && fn != NULL);
+    assert(fn->nparam == 0u);
+
+    if (lx->text == NULL) return LT_OK;
+    rc = params(lx, fn);
+    if (rc != LT_OK) return rc;
+
+    fn->nret = fn->nparam;
+    fn->rnm  = fn->pnm[0];
+    fn->rnn  = fn->pnn[0];
+    fn->rsz  = fn->psz[0];
+    fn->rreg = fn->preg[0];
+    fn->nparam = 0u;
+    return LT_OK;
+}
+
 static lt_res_t entfn(lt_pmod_t *m, lt_plex_t *lx, int entry)
 {
     lt_ptk_t  t;
+    lt_plex_t ret;
     lt_pfn_t *fn;
     lt_res_t  rc;
 
@@ -421,15 +449,19 @@ static lt_res_t entfn(lt_pmod_t *m, lt_plex_t *lx, int entry)
         return LT_WHY(LT_W_FNFULL, LT_EFULL, NULL, lx->line, m->nfn,
                       LT_MAX_PFN);
 
-    rc = pfnnm(lx, &t);
+    rc = pfnnm(lx, &t, &ret);
     if (rc != LT_OK) return rc;
 
     fn = &m->fns[m->nfn];
     memset(fn, 0, sizeof *fn);
     fn->entry  = (uint8_t)(entry ? 1 : 0);
     fn->line   = t.line;
+    fn->nm     = t.s;
+    fn->nmn    = t.n;
     tok_cpy(fn->name, sizeof fn->name, &t);
 
+    rc = pret(&ret, fn);
+    if (rc != LT_OK) return rc;
     rc = params(lx, fn);
     if (rc != LT_OK) return rc;
     rc = ptune(lx);
@@ -841,7 +873,8 @@ static lt_res_t dfix(lt_pel_t *e, const lt_dcl_t *d)
     assert(e->spc != (uint8_t)LT_PS_NONE);
 
     if (d->bad != 0u || d->wid == 0u || d->cnt == 0u
-        || e->sym == NULL || e->symn == 0u || e->symn >= LT_MAX_VNAME
+        || e->sym == NULL || e->symn == 0u
+        || (e->symn >= LT_MAX_VNAME && e->spc != (uint8_t)LT_PS_PARAM)
         || d->cnt > LT_MAX_PSPC / d->wid || d->dyn != dy)
         return LT_WHY(LT_W_NOADDR, LT_EHOLE, nmof(e->sym, e->symn), e->line,
                       d->wid, d->cnt);
@@ -862,6 +895,7 @@ static void dspace(lt_pel_t *e, const lt_ptk_t *t)
     if (lt_peq(t, ".local"))  e->spc = (uint8_t)LT_PS_LOCAL;
     if (lt_peq(t, ".shared")) e->spc = (uint8_t)LT_PS_SHARED;
     if (lt_peq(t, ".global")) e->spc = (uint8_t)LT_PS_GLOBAL;
+    if (lt_peq(t, ".param"))  e->spc = (uint8_t)LT_PS_PARAM;
 }
 
 static lt_res_t el_decl(lt_plex_t *lx, lt_pel_t *e, lt_ptk_t *t)
@@ -1123,6 +1157,7 @@ static lt_res_t el_scope(lt_plex_t *lx, lt_pel_t *e)
     assert(lx != NULL);
     assert(e != NULL);
 
+    e->ipos = lx->pos;
     for (uint32_t k = 0; k < LT_MAX_PCTOK; k++) {
         lt_res_t rc;
 
@@ -1451,6 +1486,40 @@ lt_plow(const lt_pdec_t *d, lt_ltype_t ty, lt_lrule_t *out)
 }
 
 /* ---- Lowering into a block ---- */
+
+typedef struct {
+    const char *s;
+    uint32_t    n;
+    uint32_t    sz;
+    int32_t     v;
+} lt_pslt_t;
+
+typedef struct {
+    lt_plex_t lx;
+    lt_pop_t  ret;
+    uint32_t  nret;
+    uint32_t  fn;
+    uint32_t  vb;
+    uint32_t  lb;
+    uint32_t  sb;
+    uint32_t  sm;
+    uint32_t  rs;
+    uint32_t  line;
+    int32_t   join;
+    int32_t   skip;
+    uint8_t   scp;
+} lt_pfrm_t;
+
+typedef struct {
+    lt_pslt_t   slt[LT_MAX_PSLT];
+    lt_pslt_t   arg[LT_MAX_POPS];
+    lt_pfrm_t   frm[LT_MAX_PCDEP];
+    const char *shs[LT_MAX_PSHA];
+    uint32_t    sha[LT_MAX_PSHA];
+    uint32_t    nslt;
+    uint32_t    nfrm;
+    uint32_t    nsha;
+} lt_pcx_t;
 
 static lt_ltype_t lt_of(const lt_pdec_t *d)
 {
@@ -1862,11 +1931,28 @@ static uint32_t pwide(const lt_pfn_t *fn, const lt_pop_t *o);
 static lt_res_t pldo(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn,
                      const lt_pel_t *e);
 static uint32_t pmid(const lt_pfn_t *fn, const lt_pop_t *o);
+static int pslots(lt_blk_t *b, lt_vmap_t *vm, lt_pcx_t *cx,
+                  const lt_pel_t *e, lt_res_t *rc);
+static lt_itype_t utyp(uint32_t w);
+static int32_t vcvt(lt_blk_t *b, int32_t x, lt_itype_t to, lt_itype_t fr,
+                    uint32_t line);
+static lt_res_t pback(lt_blk_t *b, lt_vmap_t *vm, const lt_pcx_t *cx,
+                      const lt_pel_t *e);
+static lt_res_t sltnew(lt_blk_t *b, lt_pcx_t *cx, const char *s, uint32_t n,
+                       uint32_t sz, uint32_t line);
 
 static int pspec(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn,
-                 const lt_pel_t *e, lt_res_t *rc)
+                 lt_pcx_t *cx, const lt_pel_t *e, lt_res_t *rc)
 {
     assert(e != NULL && rc != NULL);
+
+    if (cx != NULL && pslots(b, vm, cx, e, rc)) return 1;
+    if (cx != NULL && cx->nfrm > 1u && e->namen >= 3u
+        && memcmp(e->name, "ret", 3u) == 0
+        && (e->namen == 3u || e->name[3] == '.')) {
+        *rc = pback(b, vm, cx, e);
+        return 1;
+    }
 
     if (e->pred == NULL && e->namen > 5u && memcmp(e->name, "shfl.", 5u) == 0) {
         *rc = pshfl(b, vm, fn, e);
@@ -1885,8 +1971,63 @@ static int pspec(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn,
     return 0;
 }
 
-static lt_res_t pflat(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn,
+static lt_res_t pshare(lt_blk_t *b, lt_vmap_t *vm, lt_pcx_t *cx,
+                       const lt_pel_t *e)
+{
+    lt_res_t rc;
+
+    assert(cx != NULL && e != NULL);
+    assert(cx->nsha <= LT_MAX_PSHA);
+
+    for (uint32_t i = 0; i < cx->nsha; i++)
+        if (cx->shs[i] == e->sym)
+            return (dsym(b, vm, e, cx->sha[i]) != LT_V_NONE) ? LT_OK : LT_EFULL;
+    if (cx->nsha >= LT_MAX_PSHA)
+        return LT_WHY(LT_W_TOOSYM, LT_EFULL, nmof(e->sym, e->symn), e->line,
+                      cx->nsha, LT_MAX_PSHA);
+    rc = declar(b, vm, e);
+    if (rc != LT_OK) return rc;
+    cx->shs[cx->nsha] = e->sym;
+    cx->sha[cx->nsha] = b->smem - e->dsz;
+    cx->nsha++;
+    return LT_OK;
+}
+
+static lt_res_t pdecl(lt_blk_t *b, lt_vmap_t *vm, lt_pcx_t *cx,
                       const lt_pel_t *e)
+{
+    assert(b != NULL && vm != NULL);
+    assert(e != NULL && e->kind == LT_PE_DECL);
+
+    if (e->spc == (uint8_t)LT_PS_NONE)  return LT_OK;
+    if (e->spc == (uint8_t)LT_PS_PARAM)
+        return (cx != NULL) ? sltnew(b, cx, e->sym, e->symn, e->dsz, e->line)
+                            : LT_OK;
+    if (e->spc == (uint8_t)LT_PS_GLOBAL)
+        return LT_WHY(LT_W_NOADDR, LT_EHOLE, nmof(e->sym, e->symn), e->line,
+                      0u, e->dsz);
+    if (e->spc == (uint8_t)LT_PS_SHARED && cx != NULL && cx->nfrm > 1u)
+        return pshare(b, vm, cx, e);
+    return declar(b, vm, e);
+}
+
+static int32_t pguard(lt_blk_t *b, lt_vmap_t *vm, const lt_pel_t *e, uint8_t neg)
+{
+    int32_t n[2];
+
+    assert(b != NULL && vm != NULL);
+    assert(e != NULL && e->pred != NULL);
+
+    n[1] = lt_vget(vm, b, e->pred, e->predn);
+    if (n[1] == LT_V_NONE || neg == 0u) return n[1];
+    n[0] = lt_bval(b);
+    if (n[0] == LT_V_NONE) return LT_V_NONE;
+    return (lt_bemit(b, LT_IR_BNOT, LT_IT_PRED, n, 2u, 0, e->line) == LT_OK)
+         ? n[0] : LT_V_NONE;
+}
+
+static lt_res_t pflat(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn,
+                      lt_pcx_t *cx, const lt_pel_t *e)
 {
     lt_pdec_t  d;
     lt_lrule_t r;
@@ -1898,10 +2039,9 @@ static lt_res_t pflat(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn,
     b->wave = 32u;
     if (e->kind == LT_PE_CALL)  return pcall(e);
     if (e->kind == LT_PE_LABEL) return lt_bmark(b, e->name, e->namen);
-    if (e->kind == LT_PE_DECL)
-        return (e->spc != (uint8_t)LT_PS_NONE) ? declar(b, vm, e) : LT_OK;
+    if (e->kind == LT_PE_DECL)  return pdecl(b, vm, cx, e);
     if (e->kind != LT_PE_INSN) return LT_OK;
-    if (pspec(b, vm, fn, e, &rc)) return rc;
+    if (pspec(b, vm, fn, cx, e, &rc)) return rc;
 
     rc = prule(e, &d, &r);
     if (rc != LT_OK) return rc;
@@ -1915,18 +2055,8 @@ static lt_res_t pflat(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn,
 
     if (e->pred == NULL) return steps(b, vm, fn, e, &r, ity, tmp, &d);
 
-    int32_t g = lt_vget(vm, b, e->pred, e->predn);
+    int32_t g = pguard(b, vm, e, e->pneg);
     if (g == LT_V_NONE) return LT_EBAD;
-
-    if (e->pneg != 0u) {
-        int32_t n[2];
-        n[0] = lt_bval(b);
-        n[1] = g;
-        if (n[0] == LT_V_NONE) return LT_EBAD;
-        if (lt_bemit(b, LT_IR_BNOT, LT_IT_PRED, n, 2u, 0, e->line) != LT_OK)
-            return LT_EFULL;
-        g = n[0];
-    }
 
     uint32_t f0 = lt_ir_ops[lt_ptx_lstep[r.step].op].flags;
 
@@ -2550,6 +2680,194 @@ static lt_res_t pldo(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn,
     return LT_OK;
 }
 
+/* ---- .param slots in a function ---- */
+
+static uint32_t slwrd(uint32_t sz)
+{
+    assert(sz != 0u);
+    assert(sz <= LT_MAX_PSPC);
+
+    return (sz <= 4u) ? 4u : 8u;
+}
+
+static const lt_pslt_t *sltget(const lt_pcx_t *cx, const char *s, uint32_t n)
+{
+    uint32_t sb;
+
+    assert(cx != NULL && cx->nfrm != 0u);
+    assert(cx->nslt <= LT_MAX_PSLT);
+
+    sb = cx->frm[cx->nfrm - 1u].sb;
+    for (uint32_t i = cx->nslt; i > sb; i--) {
+        const lt_pslt_t *k = &cx->slt[i - 1u];
+
+        if (k->n == n && n != 0u && memcmp(k->s, s, n) == 0) return k;
+    }
+    return NULL;
+}
+
+static lt_res_t sltput(lt_pcx_t *cx, const char *s, uint32_t n, uint32_t sz,
+                       int32_t v, uint32_t line)
+{
+    assert(cx != NULL);
+    assert(v >= 0);
+
+    if (cx->nslt >= LT_MAX_PSLT)
+        return LT_WHY(LT_W_TOOSYM, LT_EFULL, nmof(s, n), line, cx->nslt,
+                      LT_MAX_PSLT);
+    cx->slt[cx->nslt].s  = s;
+    cx->slt[cx->nslt].n  = n;
+    cx->slt[cx->nslt].sz = sz;
+    cx->slt[cx->nslt].v  = v;
+    cx->nslt++;
+    return LT_OK;
+}
+
+static lt_res_t sltnew(lt_blk_t *b, lt_pcx_t *cx, const char *s, uint32_t n,
+                       uint32_t sz, uint32_t line)
+{
+    uint32_t ws = slwrd(sz);
+    uint32_t nw = (sz + ws - 1u) / ws;
+    int32_t  v0 = LT_V_NONE;
+
+    assert(b != NULL && cx != NULL);
+    assert(nw != 0u);
+
+    for (uint32_t k = 0; k < nw; k++) {
+        int32_t v = lt_bval(b);
+
+        if (v == LT_V_NONE) return LT_EFULL;
+        if (k == 0u) v0 = v;
+    }
+    for (uint32_t k = 0; k < nw; k++) {
+        int32_t v = v0 + (int32_t)k;
+
+        if (lt_bemit(b, LT_IR_CONST, utyp(ws * 8u), &v, 1u, 0, line) != LT_OK)
+            return LT_EFULL;
+    }
+    return sltput(cx, s, n, sz, v0, line);
+}
+
+static lt_res_t pmov(lt_blk_t *b, lt_itype_t ty, int32_t d, int32_t s,
+                     uint32_t line)
+{
+    int32_t a[2];
+
+    assert(b != NULL);
+    assert(ty < LT_IT_COUNT);
+
+    a[0] = d;
+    a[1] = s;
+    if (d == LT_V_NONE || s == LT_V_NONE) return LT_EHOLE;
+    return lt_bemit(b, LT_IR_MOV, ty, a, 2u, 0, line);
+}
+
+static lt_res_t sltld(lt_blk_t *b, lt_vmap_t *vm, const lt_pel_t *e,
+                      int32_t v, uint32_t ws, uint32_t sh, lt_itype_t ty)
+{
+    lt_itype_t ut = utyp(ws * 8u);
+    uint32_t   w  = lt_itbits(ty);
+    lt_itype_t nt = (lt_itcls(ty) == LT_TC_FLOAT) ? utyp(w) : ty;
+
+    assert(b != NULL && vm != NULL && e != NULL);
+    assert(sh + w <= ws * 8u);
+
+    if (sh != 0u)
+        v = bop(b, LT_IR_BSHR, ut, v, konst(b, (int64_t)sh, ut, e->line),
+                e->line);
+    if (w != ws * 8u) v = vcvt(b, v, nt, ut, e->line);
+    return pmov(b, ty, named(b, vm, &e->ops[0], e->line), v, e->line);
+}
+
+static lt_res_t sltst(lt_blk_t *b, lt_vmap_t *vm, const lt_pel_t *e,
+                      int32_t v, uint32_t ws, uint32_t sh, lt_itype_t ty)
+{
+    static const int32_t NT[LT_MAX_LTMP] = { LT_V_NONE, LT_V_NONE };
+    lt_itype_t ut = utyp(ws * 8u);
+    uint32_t   w  = lt_itbits(ty);
+    int32_t    x  = resolve(b, vm, NULL, e, 1, NT, ty);
+    int32_t    k;
+    uint64_t   mk;
+
+    assert(b != NULL && vm != NULL && e != NULL);
+    assert(sh + w <= ws * 8u);
+
+    if (w == ws * 8u) return pmov(b, ut, v, x, e->line);
+
+    mk = ((((uint64_t)1 << w) - 1u) << sh);
+    mk = ~mk & (UINT64_MAX >> (64u - ws * 8u));
+    x  = vcvt(b, x, ut, utyp(w), e->line);
+    if (sh != 0u)
+        x = bop(b, LT_IR_BSHL, ut, x, konst(b, (int64_t)sh, ut, e->line),
+                e->line);
+    k = bop(b, LT_IR_BAND, ut, v, konst(b, (int64_t)mk, ut, e->line), e->line);
+    x = bop(b, LT_IR_BOR, ut, k, x, e->line);
+    return pmov(b, ut, v, x, e->line);
+}
+
+static lt_res_t pslot(lt_blk_t *b, lt_vmap_t *vm, const lt_pslt_t *s,
+                      const lt_pel_t *e)
+{
+    int        st = (e->name[0] == 's');
+    int64_t    of = e->ops[st ? 0 : 1].off;
+    uint32_t   ws = slwrd(s->sz), w, sh;
+    lt_pdec_t  d;
+    lt_itype_t ty;
+    int32_t    v;
+
+    assert(b != NULL && vm != NULL);
+    assert(e->nop == 2u);
+
+    if (lt_pdec(e->name, e->namen, &d) != LT_OK)
+        return LT_W1(LT_W_BADSYN, LT_EBAD, nmof(e->name, e->namen));
+    ty = (d.ntype == 1u) ? it_of(d.types[0]) : LT_IT_NONE;
+    w  = (ty == LT_IT_NONE || ty == LT_IT_PRED) ? 0u : lt_itbits(ty) / 8u;
+    if (w == 0u || !mods_ok(&d, "param") || (!st && e->ops[0].kind != LT_PO_REG))
+        return LT_W1(LT_W_NORULE, LT_EHOLE, nmof(e->name, e->namen));
+    if (of < 0 || of > (int64_t)s->sz || (uint32_t)of + w > s->sz
+        || (uint32_t)of % w != 0u)
+        return LT_WHY(LT_W_PRMOVER, LT_EHOLE, nmof(s->s, s->n), e->line,
+                      (uint32_t)of, s->sz);
+
+    v  = s->v + (int32_t)((uint32_t)of / ws);
+    sh = ((uint32_t)of % ws) * 8u;
+    return st ? sltst(b, vm, e, v, ws, sh, ty) : sltld(b, vm, e, v, ws, sh, ty);
+}
+
+/* per ptx-isa-full 5.1.6.4 */
+static int pslots(lt_blk_t *b, lt_vmap_t *vm, lt_pcx_t *cx,
+                  const lt_pel_t *e, lt_res_t *rc)
+{
+    const lt_pslt_t *s = NULL;
+    lt_ptk_t         t = { LT_P_IDENT, e->name, e->namen, e->line };
+    const lt_pop_t  *o;
+    int32_t          g;
+
+    assert(cx != NULL && rc != NULL);
+    assert(e->kind == LT_PE_INSN);
+
+    if (!is_mrsh(&t)) return 0;
+    o = &e->ops[e->name[0] == 's' ? 0 : 1];
+    if (e->nop == 2u && o->kind == LT_PO_MEM) s = sltget(cx, o->s, o->n);
+    if (s == NULL) {
+        if (cx->nfrm <= 1u) return 0;
+        *rc = LT_WA(LT_W_NOSLOT, LT_EHOLE, nmof(o->s, o->n), e->line);
+        return 1;
+    }
+    if (e->pred == NULL) { *rc = pslot(b, vm, s, e); return 1; }
+
+    *rc = LT_EFULL;
+    g   = pguard(b, vm, e, e->pneg);
+    if (g == LT_V_NONE
+        || lt_bemit(b, LT_IR_PUSHEXEC, LT_IT_NONE, NULL, 0u, 0, e->line) != LT_OK
+        || lt_bemit(b, LT_IR_ANDEXEC, LT_IT_PRED, &g, 1u, 0, e->line) != LT_OK)
+        return 1;
+    *rc = pslot(b, vm, s, e);
+    if (*rc == LT_OK)
+        *rc = lt_bemit(b, LT_IR_POPEXEC, LT_IT_NONE, NULL, 0u, 0, e->line);
+    return 1;
+}
+
 /* ---- shfl, a lane computed from the mode ---- */
 
 /* per ptx-isa-full 9.7.9.6 */
@@ -2847,8 +3165,8 @@ static lt_res_t pldm(lt_blk_t *b, lt_vmap_t *vm, const lt_pel_t *e)
    wider than 64 bits and the address is the only thing that moves. The
    element size comes from the type, so .v4.f32 steps four and .v2.f64 two. */
 
-lt_res_t
-lt_pemit(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn, const lt_pel_t *e)
+static lt_res_t pelem(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn,
+                      lt_pcx_t *cx, const lt_pel_t *e)
 {
     lt_lrule_t r;
     lt_pdec_t  d;
@@ -2858,7 +3176,7 @@ lt_pemit(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn, const lt_pel_t *e)
     assert(b != NULL && vm != NULL && e != NULL);
     assert(e->vec <= LT_MAX_POPS);
 
-    if (e->vec == 0u || e->kind != LT_PE_INSN) return pflat(b, vm, fn, e);
+    if (e->vec == 0u || e->kind != LT_PE_INSN) return pflat(b, vm, fn, cx, e);
     if (is_wmma(e)) return pwmma(b, vm, e);
     if (is_pfx(e, "mma.")) return pmma(b, vm, e);
     if (is_pfx(e, "ldmatrix.")) return pldm(b, vm, e);
@@ -2894,10 +3212,298 @@ lt_pemit(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn, const lt_pel_t *e)
         ev.ops[mi == 0u ? 0u : 1u] = e->ops[mi];
         ev.ops[mi == 0u ? 0u : 1u].off += (int64_t)(k * w);
         ev.ops[mi == 0u ? 1u : 0u] = e->ops[mi == 0u ? 1u + k : k];
-        rc = pflat(b, vm, fn, &ev);
+        rc = pflat(b, vm, fn, cx, &ev);
         if (rc != LT_OK) return rc;
     }
     return LT_OK;
+}
+
+lt_res_t
+lt_pemit(lt_blk_t *b, lt_vmap_t *vm, const lt_pfn_t *fn, const lt_pel_t *e)
+{
+    assert(b != NULL && vm != NULL);
+    assert(e != NULL);
+
+    return pelem(b, vm, fn, NULL, e);
+}
+
+/* ---- A call lowered in place ---- */
+
+#define HIDE 0x80
+
+static uint32_t cfind(const lt_pmod_t *m, const lt_pel_t *e)
+{
+    assert(m != NULL && e != NULL);
+    assert(m->nfn <= LT_MAX_PFN);
+
+    if (e->ind != 0u || e->cal == NULL) return m->nfn;
+    for (uint32_t i = 0; i < m->nfn; i++)
+        if (m->fns[i].entry == 0u && m->fns[i].nmn == e->caln
+            && memcmp(m->fns[i].nm, e->cal, e->caln) == 0) return i;
+    return m->nfn;
+}
+
+static void chide(lt_blk_t *b, lt_vmap_t *vm, const lt_pfrm_t *f, uint32_t vn,
+                  uint32_t ln)
+{
+    assert(b != NULL && vm != NULL && f != NULL);
+    assert(vn <= vm->n && ln <= b->nlbl);
+
+    for (uint32_t i = f->vb; i < vn; i++)
+        vm->e[i].name[0] = (char)(vm->e[i].name[0] ^ HIDE);
+    for (uint32_t i = f->lb; i < ln; i++)
+        b->lbl[i].name[0] = (char)(b->lbl[i].name[0] ^ HIDE);
+}
+
+static int32_t clbl(lt_blk_t *b)
+{
+    char nm[LT_MAX_VNAME];
+    int  k;
+
+    assert(b != NULL);
+    assert(b->nlbl <= LT_MAX_BLBL);
+
+    k = snprintf(nm, sizeof nm, "@%u", b->nlbl);
+    return (k > 0 && (size_t)k < sizeof nm) ? lt_bget(b, nm, (uint32_t)k)
+                                            : LT_L_NONE;
+}
+
+static lt_res_t cbad(const lt_pel_t *e, uint32_t got, uint32_t want)
+{
+    assert(e != NULL);
+    assert(e->cal != NULL);
+
+    return LT_WHY(LT_W_CALLARGS, LT_EHOLE, nmof(e->cal, e->caln), e->line,
+                  got, want);
+}
+
+static int cfits(const lt_pslt_t *s, uint32_t sz)
+{
+    assert(s == NULL || s->sz != 0u);
+    assert(s == NULL || s->sz <= LT_MAX_PSPC);
+
+    if (s != NULL) return s->sz == sz;
+    return sz == 1u || sz == 2u || sz == 4u || sz == 8u;
+}
+
+/* per ptx-isa-full 7.1 */
+static int cimm(const lt_pop_t *o, uint32_t sz)
+{
+    assert(o != NULL);
+    assert(sz <= 8u);
+
+    if (o->kind != LT_PO_IMM) return 1;
+    for (uint32_t i = 0; i < o->n; i++)
+        if (o->s[i] == '.') return 0;
+    if (o->n < 2u || o->s[0] != '0') return 1;
+    if (o->s[1] == 'd' || o->s[1] == 'D') return sz == 8u;
+    if (o->s[1] == 'f' || o->s[1] == 'F') return sz == 4u;
+    return 1;
+}
+
+static lt_res_t cparg(lt_blk_t *b, lt_vmap_t *vm, lt_pcx_t *cx,
+                      const lt_pel_t *e, uint32_t i, uint32_t sz)
+{
+    static const int32_t NT[LT_MAX_LTMP] = { LT_V_NONE, LT_V_NONE };
+    static lt_pel_t      one;
+    const lt_pop_t      *o = &e->ops[e->nret + i];
+    const lt_pslt_t     *s = NULL;
+    int32_t              x, v;
+
+    assert(b != NULL && vm != NULL && cx != NULL);
+    assert(e->nret + i < e->nop);
+
+    if (o->kind == LT_PO_SYM && o->off == 0) s = sltget(cx, o->s, o->n);
+    if (!cfits(s, sz) || (s == NULL && !cimm(o, sz)))
+        return cbad(e, (s != NULL) ? s->sz : 0u, sz);
+    cx->arg[i].sz = sz;
+    if (s != NULL) { cx->arg[i].v = s->v; return LT_OK; }
+
+    one.name   = e->name;
+    one.namen  = e->namen;
+    one.line   = e->line;
+    one.nop    = 1u;
+    one.ops[0] = *o;
+    x = resolve(b, vm, NULL, &one, 0, NT, utyp(sz * 8u));
+    if (sz < 4u) x = vcvt(b, x, LT_IT_U32, utyp(sz * 8u), e->line);
+    v = lt_bval(b);
+    cx->arg[i].v = v;
+    return pmov(b, utyp(slwrd(sz) * 8u), v, x, e->line);
+}
+
+static lt_res_t cchek(const lt_pmod_t *m, const lt_pcx_t *cx, const lt_pel_t *e,
+                      uint32_t c)
+{
+    const lt_pfn_t  *p = &m->fns[c];
+    const lt_pslt_t *s = NULL;
+
+    assert(m != NULL && cx != NULL && e != NULL);
+    assert(c < m->nfn && e->nret <= e->nop);
+
+    for (uint32_t i = 0; i < cx->nfrm; i++)
+        if (cx->frm[i].fn == c)
+            return LT_WA(LT_W_RECURSE, LT_EHOLE, p->name, e->line);
+    if (cx->nfrm >= LT_MAX_PCDEP)
+        return LT_WHY(LT_W_TOOFUNC, LT_EFULL, p->name, e->line, cx->nfrm,
+                      LT_MAX_PCDEP);
+    if (e->nop - e->nret != p->nparam) return cbad(e, e->nop - e->nret, p->nparam);
+    if (e->nret != p->nret || p->nret > 1u) return cbad(e, e->nret, p->nret);
+    if (e->nret == 0u) return LT_OK;
+
+    if (e->ops[0].kind == LT_PO_SYM && e->ops[0].off == 0)
+        s = sltget(cx, e->ops[0].s, e->ops[0].n);
+    if ((s == NULL && e->ops[0].kind != LT_PO_REG) || !cfits(s, p->rsz))
+        return cbad(e, (s != NULL) ? s->sz : 0u, p->rsz);
+    return LT_OK;
+}
+
+static lt_res_t cbind(lt_blk_t *b, lt_vmap_t *vm, lt_pcx_t *cx,
+                      const lt_pfn_t *p, uint32_t line)
+{
+    lt_res_t rc = LT_OK;
+
+    assert(b != NULL && vm != NULL && cx != NULL);
+    assert(p != NULL && p->nparam <= LT_MAX_POPS);
+
+    for (uint32_t i = 0; i < p->nparam && rc == LT_OK; i++) {
+        const lt_pslt_t *a = &cx->arg[i];
+
+        if (a->sz > 8u && p->preg[i] != 0u) return LT_EHOLE;
+        rc = (p->preg[i] == 0u)
+           ? sltput(cx, p->pnm[i], p->pnn[i], a->sz, a->v, line)
+           : pmov(b, utyp(slwrd(a->sz) * 8u),
+                  lt_vget(vm, b, p->pnm[i], p->pnn[i]), a->v, line);
+    }
+    if (rc != LT_OK || p->nret == 0u) return rc;
+
+    cx->frm[cx->nfrm - 1u].rs = cx->nslt;
+    rc = sltnew(b, cx, p->rnm, p->rnn, p->rsz, line);
+    if (rc != LT_OK || p->rreg == 0u) return rc;
+    return pmov(b, utyp(slwrd(p->rsz) * 8u),
+                lt_vget(vm, b, p->rnm, p->rnn), cx->slt[cx->nslt - 1u].v, line);
+}
+
+static lt_res_t cskpd(lt_blk_t *b, lt_vmap_t *vm, const lt_pel_t *e,
+                      int32_t *skip)
+{
+    int32_t a[2];
+
+    assert(b != NULL && vm != NULL);
+    assert(e != NULL && skip != NULL);
+
+    *skip = LT_L_NONE;
+    if (e->pred == NULL) return LT_OK;
+    a[0]  = pguard(b, vm, e, (uint8_t)(e->pneg == 0u));
+    a[1]  = clbl(b);
+    *skip = a[1];
+    if (a[0] == LT_V_NONE || a[1] == LT_L_NONE) return LT_EFULL;
+    return lt_bemit(b, LT_IR_BRC, LT_IT_PRED, a, 2u, 0, e->line);
+}
+
+/* per ptx-isa-full 9.7.12.5 */
+static lt_res_t centr(lt_blk_t *b, lt_vmap_t *vm, const lt_pmod_t *m,
+                      lt_pcx_t *cx, const lt_pel_t *e, uint32_t c)
+{
+    lt_pfrm_t *f  = &cx->frm[cx->nfrm];
+    lt_res_t   rc = cchek(m, cx, e, c);
+
+    assert(b != NULL && vm != NULL && e != NULL);
+    assert(cx->nfrm != 0u);
+
+    if (rc != LT_OK) return rc;
+    memset(f, 0, sizeof *f);
+    rc = cskpd(b, vm, e, &f->skip);
+    for (uint32_t i = 0; i < m->fns[c].nparam && rc == LT_OK; i++)
+        rc = cparg(b, vm, cx, e, i, m->fns[c].psz[i]);
+    if (rc != LT_OK) return rc;
+
+    f->join = clbl(b);
+    if (f->join == LT_L_NONE) return LT_EFULL;
+    rc = lt_pseek(m, c, &f->lx);
+    if (rc != LT_OK) return rc;
+
+    f->fn   = c;
+    f->line = e->line;
+    f->nret = e->nret;
+    f->ret  = e->ops[0];
+    f->vb   = vm->n;
+    f->lb   = b->nlbl;
+    f->sb   = cx->nslt;
+    chide(b, vm, &cx->frm[cx->nfrm - 1u], f->vb, f->lb);
+    cx->nfrm++;
+    return cbind(b, vm, cx, &m->fns[c], e->line);
+}
+
+static lt_res_t cshut(lt_blk_t *b, const lt_pfrm_t *f)
+{
+    assert(b != NULL && f != NULL);
+    assert(f->join >= 0 && (uint32_t)f->join < f->lb);
+
+    for (uint32_t i = f->lb; i < b->nlbl; i++) {
+        if (b->lbl[i].at < 0)
+            return LT_W1(LT_W_LBLOPEN, LT_EHOLE,
+                         nmof(b->lbl[i].name,
+                              (uint32_t)strlen(b->lbl[i].name)));
+        memset(b->lbl[i].name, 0, sizeof b->lbl[i].name);
+        if (snprintf(b->lbl[i].name, sizeof b->lbl[i].name, "@%u", i) <= 0)
+            return LT_EBAD;
+    }
+    b->lbl[f->join].at = (int32_t)b->nins;
+    return LT_OK;
+}
+
+/* per ptx-isa-full 9.7.12.6 */
+static lt_res_t cleav(lt_blk_t *b, lt_vmap_t *vm, const lt_pmod_t *m,
+                      lt_pcx_t *cx)
+{
+    const lt_pfrm_t *f = &cx->frm[cx->nfrm - 1u];
+    const lt_pfn_t  *p = &m->fns[f->fn];
+    const lt_pslt_t *s;
+    lt_itype_t       ut = LT_IT_U32;
+    int32_t          v = LT_V_NONE;
+    uint32_t         nw = 0u;
+    lt_res_t         rc = cshut(b, f);
+
+    assert(vm != NULL && cx->nfrm > 1u);
+    assert(f->nret <= 1u && f->nret == p->nret);
+
+    if (rc != LT_OK) return rc;
+    if (f->nret != 0u) {
+        ut = utyp(slwrd(p->rsz) * 8u);
+        nw = (p->rsz + slwrd(p->rsz) - 1u) / slwrd(p->rsz);
+        v  = (p->rreg != 0u) ? lt_vfind(vm, p->rnm, p->rnn) : cx->slt[f->rs].v;
+    }
+    vm->n    = f->vb;
+    cx->nslt = f->sb;
+    cx->nfrm--;
+    chide(b, vm, &cx->frm[cx->nfrm - 1u], f->vb, f->lb);
+
+    s = (f->nret != 0u && f->ret.kind == LT_PO_SYM)
+      ? sltget(cx, f->ret.s, f->ret.n) : NULL;
+    for (uint32_t k = 0; k < nw && rc == LT_OK; k++)
+        rc = pmov(b, ut, (s != NULL) ? s->v + (int32_t)k
+                                     : named(b, vm, &f->ret, f->line),
+                  v + (int32_t)k, f->line);
+    if (rc == LT_OK && f->skip != LT_L_NONE)
+        b->lbl[f->skip].at = (int32_t)b->nins;
+    return rc;
+}
+
+/* per ptx-isa-full 9.7.12.6 */
+static lt_res_t pback(lt_blk_t *b, lt_vmap_t *vm, const lt_pcx_t *cx,
+                      const lt_pel_t *e)
+{
+    int32_t a[2];
+
+    assert(b != NULL && vm != NULL && e != NULL);
+    assert(cx != NULL && cx->nfrm > 1u);
+
+    a[1] = cx->frm[cx->nfrm - 1u].join;
+    if (e->pred == NULL)
+        return lt_bemit(b, LT_IR_BR, LT_IT_NONE, &a[1], 1u, 0, e->line);
+    a[0] = pguard(b, vm, e, e->pneg);
+    if (a[0] == LT_V_NONE) return LT_EFULL;
+    return lt_bemit(b, LT_IR_BRC, LT_IT_PRED, a, 2u, 0, e->line);
 }
 
 /* ---- Kernel walk ---- */
@@ -2965,14 +3571,40 @@ static lt_res_t dynfix(lt_blk_t *b, int32_t di, uint32_t dal)
     return lt_bfix(b);
 }
 
+static lt_res_t pstep(lt_blk_t *b, lt_vmap_t *vm, const lt_pmod_t *m,
+                      lt_pcx_t *cx, const lt_pel_t *e)
+{
+    lt_pfrm_t *f = &cx->frm[cx->nfrm - 1u];
+    uint32_t   c = (e->kind == LT_PE_CALL) ? cfind(m, e) : m->nfn;
+
+    assert(b != NULL && vm != NULL && e != NULL);
+    assert(cx->nfrm != 0u && f->fn < m->nfn);
+
+    if (e->kind == LT_PE_END && f->scp == 0u) return cleav(b, vm, m, cx);
+    if (e->kind == LT_PE_END) {
+        f->scp   = 0u;
+        cx->nslt = f->sm;
+        return LT_OK;
+    }
+    if (c >= m->nfn)   return pelem(b, vm, &m->fns[f->fn], cx, e);
+    if (e->ipos == 0u) return centr(b, vm, m, cx, e, c);
+
+    assert(f->scp == 0u);
+    f->lx.pos  = e->ipos;
+    f->lx.line = e->line;
+    f->scp     = 1u;
+    f->sm      = cx->nslt;
+    return LT_OK;
+}
+
 lt_res_t
 lt_pkern(lt_blk_t *b, lt_vmap_t *vm, const lt_pmod_t *m, uint32_t fn)
 {
-    lt_plex_t lx;
-    lt_pel_t  e;
-    lt_res_t  rc;
-    int32_t   di  = -1;
-    uint32_t  dal = 0u;
+    static lt_pcx_t cx;
+    lt_pel_t        e;
+    lt_res_t        rc;
+    int32_t         di  = -1;
+    uint32_t        dal = 0u;
 
     assert(b != NULL && vm != NULL);
     assert(m != NULL);
@@ -2980,7 +3612,8 @@ lt_pkern(lt_blk_t *b, lt_vmap_t *vm, const lt_pmod_t *m, uint32_t fn)
     if (fn >= m->nfn || fn >= LT_MAX_PFN)
         return LT_WHY(LT_W_NOFUNC, LT_EBAD, NULL, 0u, fn, m->nfn);
 
-    rc = lt_pseek(m, fn, &lx);
+    memset(&cx, 0, sizeof cx);
+    rc = lt_pseek(m, fn, &cx.frm[0].lx);
     if (rc != LT_OK) return rc;
 
     lt_bini(b);
@@ -2988,12 +3621,16 @@ lt_pkern(lt_blk_t *b, lt_vmap_t *vm, const lt_pmod_t *m, uint32_t fn)
 
     rc = mdefs(b, vm, m, &e, &di, &dal);
     if (rc != LT_OK) return rc;
+    cx.nfrm      = 1u;
+    cx.frm[0].fn = fn;
+    cx.frm[0].vb = vm->n;
 
     for (uint32_t k = 0; k < LT_MAX_PEL; k++) {
-        rc = lt_pel(&lx, &e);
+        rc = lt_pel(&cx.frm[cx.nfrm - 1u].lx, &e);
         if (rc != LT_OK) return rc;
-        if (e.kind == LT_PE_END) return dynfix(b, di, dal);
-        rc = lt_pemit(b, vm, &m->fns[fn], &e);
+        if (e.kind == LT_PE_END && cx.nfrm == 1u && cx.frm[0].scp == 0u)
+            return dynfix(b, di, dal);
+        rc = pstep(b, vm, m, &cx, &e);
         if (rc != LT_OK) return rc;
     }
     return LT_WHY(LT_W_TOOELEM, LT_EFULL, m->fns[fn].name, 0u, LT_MAX_PEL,

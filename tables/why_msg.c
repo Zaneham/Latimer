@@ -35,6 +35,7 @@ const lt_wmsg_t lt_why_msg[] = {
     {  29u, "devprint", "device-side printf is a ring buffer in device memory the host drains after a launch, and nothing here drains one" },
     {  30u, "callflat", "the call enters another function's body and this front end lowers one flat body" },
     {  31u, "calllive", "the call's result is read by code that follows, so passing over the call would leave a value nothing wrote" },
+    {  32u, "callargs", "the call's operands do not match the parameters the callee declares" },
     {  40u, "nodecode", "no instruction claims that encoding" },
     {  41u, "badtgt",   "the target is not one this front end knows" },
     {  42u, "badfield", "a field lies outside the instruction" },

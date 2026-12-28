@@ -32,6 +32,9 @@
 #define LT_MAX_PCTOK  1024u
 #define LT_MAX_PCFWD  256u
 #define LT_MAX_PDCL   1024u
+#define LT_MAX_PCDEP  16u
+#define LT_MAX_PSLT   512u
+#define LT_MAX_PSHA   64u
 
 /* ---- Tokens ---- */
 
@@ -67,7 +70,15 @@ typedef struct {
     const char *pnm[LT_MAX_PPARM];
     uint32_t    pnn[LT_MAX_PPARM];
     uint32_t    psz[LT_MAX_PPARM];
+    uint8_t     preg[LT_MAX_PPARM];
     uint32_t    nparam;
+    const char *nm;
+    uint32_t    nmn;
+    const char *rnm;
+    uint32_t    rnn;
+    uint32_t    rsz;
+    uint32_t    nret;
+    uint8_t     rreg;
     uint32_t    line;
     uint32_t    bpos;
     uint32_t    bline;
@@ -104,7 +115,8 @@ typedef enum {
     LT_PS_NONE = 0,
     LT_PS_LOCAL,
     LT_PS_SHARED,
-    LT_PS_GLOBAL
+    LT_PS_GLOBAL,
+    LT_PS_PARAM
 } lt_pspc_t;
 
 typedef struct {
