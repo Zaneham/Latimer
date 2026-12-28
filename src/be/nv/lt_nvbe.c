@@ -5015,8 +5015,9 @@ static void cfjump(lt_nmod_t *m, int32_t lb)
 static void ctrl(lt_nmod_t *m, const lt_blk_t *b, const lt_bin_t *n,
                  const lt_nrw_t *x)
 {
+    int      cx = (n->op == (uint8_t)LT_IR_BRX);
     int      cc = (n->op != (uint8_t)LT_IR_BR);
-    int32_t  lb = cc ? n->a[1] : n->a[0];
+    int32_t  lb = (cc && !cx) ? n->a[1] : n->a[0];
     uint8_t  g  = m->gate;
     uint64_t w[2];
 
@@ -5025,7 +5026,10 @@ static void ctrl(lt_nmod_t *m, const lt_blk_t *b, const lt_bin_t *n,
     if (lb < 0 || (uint32_t)lb >= b->nlbl) { hole(m, LT_W_NOSLOT, n); return; }
 
     m->gate = (uint8_t)LT_NV_PT;
-    if (cc) {
+    if (cx) {
+        lt_nvstc(w, LT_NV_P0, LT_NV_RZ, LT_NV_RZ, 2u, LT_NV_PE, 1u);
+        fire(m, w, x, 0u);
+    } else if (cc) {
         lt_nvstp(w, 0u, reg(m, n->a[0]), LT_NV_RZ, 5u, 0u);
         fire(m, w, x, 0u);
     }
@@ -5108,7 +5112,8 @@ static void stepy(lt_nmod_t *m, const lt_blk_t *b, const lt_bin_t *n,
     switch (n->op) {
     case LT_IR_BR:
     case LT_IR_BRC:
-    case LT_IR_BRCU:  ctrl(m, b, n, &x);  break;
+    case LT_IR_BRCU:
+    case LT_IR_BRX:   ctrl(m, b, n, &x);  break;
     case LT_IR_PUSHEXEC: case LT_IR_POPEXEC: case LT_IR_ANDEXEC:
     case LT_IR_ELSEEXEC: case LT_IR_ALLEXEC: xec(m, n, &x); break;
     default:          tail(m, n, &x);     break;
@@ -5470,7 +5475,8 @@ lt_nemit(lt_nmod_t *m, const lt_blk_t *b)
     if (rc != LT_OK) return rc;
 
     for (uint32_t i = 0; i < b->nins; i++)
-        if (lt_ir_ops[b->ins[i].op].cls == LT_IC_EXEC) m->hasx = 1u;
+        if (lt_ir_ops[b->ins[i].op].cls == LT_IC_EXEC
+            || b->ins[i].op == (uint8_t)LT_IR_BRX) m->hasx = 1u;
     if (m->hasx != 0u) {
         lt_nvstp(w, LT_NV_PE, LT_NV_RZ, LT_NV_RZ, 2u, 0u);
         put(m, w);
