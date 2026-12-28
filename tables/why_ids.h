@@ -35,6 +35,7 @@
 #define LT_W_DEVPRINT  29u
 #define LT_W_CALLFLAT  30u
 #define LT_W_CALLLIVE  31u
+#define LT_W_CALLARGS  32u
 #define LT_W_NODECODE  40u
 #define LT_W_BADTGT    41u
 #define LT_W_BADFIELD  42u

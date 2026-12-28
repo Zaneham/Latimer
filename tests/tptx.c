@@ -2342,3 +2342,257 @@ static void ptx97(void)
     PASS();
 }
 TH_REG("ptx", 97, "a parameter a slot holds is read at the offset asked", ptx97)
+
+static const char CLSRC[] =
+    ".version 8.0\n.target sm_89\n.address_size 64\n"
+    ".func (.param .b32 r) pick (.param .b32 x, .param .b32 y);\n"
+    ".func (.param .b32 r) pick (.param .b32 x, .param .b32 y)\n"
+    "{\n\t.reg .b32 %r<6>;\n\t.reg .pred %p<3>;\n"
+    "\tld.param.u32 %r1, [x];\n"
+    "\tld.param.u32 %r2, [y];\n"
+    "\tsetp.eq.u32 %p1, %r1, 0;\n"
+    "\tst.param.b32 [r], 7;\n"
+    "\t@%p1 ret;\n"
+    "\tsetp.gt.u32 %p2, %r1, 15;\n"
+    "\t@!%p2 bra $L1;\n"
+    "\tsub.u32 %r3, %r1, %r2;\n"
+    "\tst.param.b32 [r], %r3;\n"
+    "\tret;\n"
+    "$L1:\n"
+    "\tadd.u32 %r3, %r1, %r2;\n"
+    "\tst.param.b32 [r], %r3;\n"
+    "\tret;\n}\n"
+    ".func (.param .b32 r) twice (.param .b32 x)\n"
+    "{\n\t.reg .b32 %r<6>;\n"
+    "$L1:\n"
+    "\tld.param.u32 %r1, [x];\n"
+    "\t{\n\t.param .b32 x;\n\tst.param.b32 [x], %r1;\n"
+    "\t.param .b32 y;\n\tst.param.b32 [y], 1;\n\t.param .b32 q;\n"
+    "\tcall.uni (q), pick, (x, y);\n\tld.param.b32 %r2, [q];\n\t}\n"
+    "\tadd.u32 %r3, %r2, %r1;\n"
+    "\tst.param.b32 [r], %r3;\n"
+    "\tret;\n}\n"
+    ".entry k (\n\t.param .u64 x\n)\n"
+    "{\n\t.reg .b32 %r<9>;\n\t.reg .u64 %rd<4>;\n\t.reg .pred %p<2>;\n"
+    "$L1:\n"
+    "\tld.param.u64 %rd1, [x];\n"
+    "\tmov.u32 %r1, %tid.x;\n"
+    "\tmov.u32 %r3, 55;\n"
+    "\t{\n\t.param .b32 x;\n\tst.param.b32 [x+0], %r1;\n"
+    "\t.param .b32 y;\n\tst.param.b32 [y+0], 3;\n\t.param .b32 r;\n"
+    "\tcall.uni (r), pick, (x, y);\n\tld.param.b32 %r2, [r+0];\n\t}\n"
+    "\t{\n\t.param .b32 x;\n\tst.param.b32 [x], %r1;\n\t.param .b32 r;\n"
+    "\tcall.uni (r), twice, (x);\n\tld.param.b32 %r4, [r];\n\t}\n"
+    "\tsetp.lt.u32 %p1, %r1, 20;\n"
+    "\t@!%p1 call (%r3), pick, (%r1, 100);\n"
+    "\tld.param.u64 %rd1, [x];\n"
+    "\tmul.wide.u32 %rd2, %r1, 16;\n"
+    "\tadd.u64 %rd3, %rd1, %rd2;\n"
+    "\tst.global.u32 [%rd3], %r2;\n"
+    "\tst.global.u32 [%rd3+4], %r4;\n"
+    "\tst.global.u32 [%rd3+8], %r3;\n"
+    "\tst.global.u32 [%rd3+12], %r1;\n"
+    "\texit;\n}\n";
+
+static uint32_t CLOUT[128];
+
+static uint32_t pickw(uint32_t x, uint32_t y)
+{
+    return (x == 0u) ? 7u : (x > 15u) ? x - y : x + y;
+}
+
+static int runcl(const char *s, uint32_t n, uint32_t nl)
+{
+    uint32_t fn = 0u;
+
+    if (lt_pmod(&M, s, n) != LT_OK) return 0;
+    while (fn < M.nfn && M.fns[fn].entry == 0u) fn++;
+    if (lt_pkern(&PB, &PVM, &M, fn) != LT_OK) return 0;
+    if (lt_bdef(&PB) != LT_OK) return 0;
+    lt_xini(&XM);
+    if (lt_xemit(&XM, &PB) != LT_OK) return 0;
+    memset(WSLAB, 0, sizeof WSLAB);
+    memset(&XL, 0, sizeof XL);
+    for (uint32_t i = 0; i < 128u; i++) CLOUT[i] = 0xDEADBEEFu;
+    XL.arg[0] = (uint64_t)(uintptr_t)CLOUT;
+    XL.slab   = (uint64_t)(uintptr_t)WSLAB;
+    for (uint32_t k = 0; k < 3u; k++) { XL.lsz[k] = 1u; XL.gsz[k] = 1u; }
+    XL.lsz[0] = nl;
+    return lt_xrun(&XM, &XL) == LT_OK;
+}
+
+static void ptx98(void)
+{
+    TH_NEEDX86();
+
+    CHEQI(runcl(CLSRC, L(CLSRC), 32u), 1);
+    CHEQ(wcnt(&PB, LT_IR_CALL), 0u);
+    CHEQ(wcnt(&PB, LT_IR_RET), 0u);
+    for (uint32_t l = 0; l < 32u; l++) {
+        CHEQX(CLOUT[4u * l], pickw(l, 3u));
+        CHEQX(CLOUT[4u * l + 1u], pickw(l, 1u) + l);
+        CHEQX(CLOUT[4u * l + 2u], l < 20u ? 55u : pickw(l, 100u));
+        CHEQX(CLOUT[4u * l + 3u], l);
+    }
+    PASS();
+}
+TH_REG("ptx", 98, "a call runs the callee's body, each site with names of its own", ptx98)
+
+static const char BVSRC[] =
+    ".version 8.0\n.target sm_89\n.address_size 64\n"
+    ".func (.param .align 8 .b8 r[16]) _Z17a_name_past_the_value_map (\n"
+    "\t.param .align 8 .b8 _Z17a_name_past_the_value_map_param_0[12],\n"
+    "\t.param .b32 c, .param .b32 d, .param .b32 e, .param .b32 f,\n"
+    "\t.param .b32 g, .param .b32 h, .param .b32 i, .param .b32 j)\n"
+    "{\n\t.reg .b32 %r<6>;\n\t.reg .u64 %rd<3>;\n"
+    "\tld.param.u64 %rd1, [_Z17a_name_past_the_value_map_param_0];\n"
+    "\tld.param.s8 %r1, [_Z17a_name_past_the_value_map_param_0+9];\n"
+    "\tld.param.u8 %r2, [_Z17a_name_past_the_value_map_param_0+9];\n"
+    "\tld.param.u32 %r3, [i];\n"
+    "\tld.param.u32 %r4, [j];\n"
+    "\tadd.u32 %r5, %r3, %r4;\n"
+    "\tst.param.b64 [r], %rd1;\n"
+    "\tst.param.b32 [r+8], %r1;\n"
+    "\tst.param.b16 [r+12], %r2;\n"
+    "\tst.param.b16 [r+14], %r5;\n"
+    "\tret;\n}\n"
+    ".func (.reg .u32 %res) inc (.reg .u32 %ptr, .reg .u32 %n)\n"
+    "{\n\tadd.u32 %ptr, %ptr, %n;\n\tmov.u32 %res, %ptr;\n\tret;\n}\n"
+    ".entry k (\n\t.param .u64 po\n)\n"
+    "{\n\t.reg .b32 %r<9>;\n\t.reg .u64 %rd<4>;\n"
+    "\t.param .align 8 .b8 s[12];\n\t.param .align 8 .b8 t[16];\n"
+    "\tld.param.u64 %rd1, [po];\n"
+    "\tmov.u64 %rd2, 0x1122334455667788;\n"
+    "\tmov.u32 %r1, 0xF0;\n"
+    "\tst.param.b64 [s], %rd2;\n"
+    "\tst.param.b8 [s+8], 1;\n"
+    "\tst.param.b8 [s+9], %r1;\n"
+    "\tcall (t), _Z17a_name_past_the_value_map,"
+    " (s, 1, 2, 3, 4, 5, 6, 0x700, 0x89);\n"
+    "\tld.param.v2.b32 {%r2, %r3}, [t];\n"
+    "\tld.param.b32 %r4, [t+8];\n"
+    "\tld.param.b32 %r5, [t+12];\n"
+    "\tcall (%r1), inc, (%r1, 4);\n"
+    "\tcall (%r6), inc, (%r1, 4);\n"
+    "\tst.global.u32 [%rd1], %r2;\n"
+    "\tst.global.u32 [%rd1+4], %r3;\n"
+    "\tst.global.u32 [%rd1+8], %r4;\n"
+    "\tst.global.u32 [%rd1+12], %r5;\n"
+    "\tst.global.u32 [%rd1+16], %r1;\n"
+    "\tst.global.u32 [%rd1+20], %r6;\n"
+    "\texit;\n}\n";
+
+static void ptx99(void)
+{
+    TH_NEEDX86();
+
+    CHEQI(runcl(BVSRC, L(BVSRC), 1u), 1);
+    CHEQ(M.fns[0].rsz, 16u);
+    CHEQ(M.fns[0].psz[0], 12u);
+    CHEQX(CLOUT[0], 0x55667788u);
+    CHEQX(CLOUT[1], 0x11223344u);
+    CHEQX(CLOUT[2], 0xFFFFFFF0u);
+    CHEQX(CLOUT[3], 0x078900F0u);
+    CHEQX(CLOUT[4], 0xF4u);
+    CHEQX(CLOUT[5], 0xF8u);
+    PASS();
+}
+TH_REG("ptx", 99, "a struct goes in and out by value, a register as itself", ptx99)
+
+static const char SHSRC[] =
+    ".version 8.0\n.target sm_89\n.address_size 64\n"
+    ".func (.param .b64 r) own ()\n"
+    "{\n\t.shared .align 4 .b8 one[8];\n\t.local .align 4 .b8 mine[4];\n"
+    "\t.reg .u64 %rd<3>;\n"
+    "\tmov.u64 %rd1, one;\n"
+    "\tst.param.b64 [r], %rd1;\n\tret;\n}\n"
+    ".entry k (\n\t.param .u64 po\n)\n"
+    "{\n\t.reg .u64 %rd<4>;\n"
+    "\tld.param.u64 %rd1, [po];\n"
+    "\tcall (%rd2), own, ();\n"
+    "\tcall (%rd3), own, ();\n"
+    "\tst.global.u64 [%rd1], %rd2;\n"
+    "\tst.global.u64 [%rd1+8], %rd3;\n"
+    "\texit;\n}\n";
+
+static void ptx100(void)
+{
+    TH_NEEDX86();
+
+    CHEQI(runcl(SHSRC, L(SHSRC), 1u), 1);
+    CHEQ(PB.smem, 8u);
+    CHEQ(PB.lmem, 8u);
+    CHEQX(CLOUT[0], CLOUT[2]);
+    CHEQX(CLOUT[1], CLOUT[3]);
+    PASS();
+}
+TH_REG("ptx", 100, "a shared array in a function is one array however many calls reach it", ptx100)
+
+static uint16_t ccode(const char *fns, const char *body)
+{
+    static char txt[4096];
+    uint32_t    fn = 0u;
+    int         k;
+
+    k = snprintf(txt, sizeof txt,
+                 ".version 8.0\n.target sm_89\n.address_size 64\n%s"
+                 ".entry k ()\n{\n\t.reg .b32 %%r<4>;\n%s\texit;\n}\n",
+                 fns, body);
+    if (k <= 0 || (size_t)k >= sizeof txt) return 0u;
+    if (lt_pmod(&M, txt, (uint32_t)k) != LT_OK) return 0u;
+    while (fn < M.nfn && M.fns[fn].entry == 0u) fn++;
+    lt_wclr();
+    if (lt_pkern(&CB, &CVM, &M, fn) == LT_OK) return 0u;
+    return lt_wat(0)->code;
+}
+
+#define ONEF ".func f (.param .b32 a)\n{\n\tret;\n}\n"
+
+static void ptx101(void)
+{
+    static char deep[2048];
+    int         k = snprintf(deep, sizeof deep, ".func f0 ()\n{\n\tret;\n}\n");
+
+    for (uint32_t i = 1; i < 20u; i++)
+        k += snprintf(deep + k, sizeof deep - (size_t)k,
+                      ".func f%u ()\n{\n\tcall f%u;\n\tret;\n}\n", i, i - 1u);
+
+    CHEQI(ccode(".func f ()\n{\n\tcall f;\n\tret;\n}\n", "\tcall f;\n"),
+          LT_W_RECURSE);
+    CHEQI(ccode(".func g ();\n.func f ()\n{\n\tcall g;\n\tret;\n}\n"
+                ".func g ()\n{\n\tcall f;\n\tret;\n}\n", "\tcall f;\n"),
+          LT_W_RECURSE);
+    CHEQI(ccode(deep, "\tcall f14;\n"), 0);
+    CHEQI(ccode(deep, "\tcall f15;\n"), LT_W_TOOFUNC);
+    CHEQI(ccode(ONEF, "\tcall f, (1);\n"), 0);
+    CHEQI(ccode(ONEF, "\tcall f;\n"), LT_W_CALLARGS);
+    CHEQI(ccode(ONEF, "\tcall (%r1), f, (1);\n"), LT_W_CALLARGS);
+    CHEQI(ccode(ONEF, "\tcall f, (1.0);\n"), LT_W_CALLARGS);
+    CHEQI(ccode(ONEF, "\t.param .b64 w;\n\tcall f, (w);\n"), LT_W_CALLARGS);
+    CHEQI(ccode(ONEF, "\tcall g, (1);\n"), LT_W_CALLFLAT);
+    CHEQI(ccode(ONEF, "\tcall %r1, (1), f;\n"), LT_W_INDCALL);
+    CHEQI(ccode(".func f (.param .b32 a)\n{\n\tld.param.u32 %r1, [a+4];\n"
+                "\tret;\n}\n", "\tcall f, (1);\n"), LT_W_PRMOVER);
+    CHEQI(ccode(".func f (.param .b32 a)\n{\n\tmov.u64 %rd1, a;\n\tret;\n}\n",
+                "\tcall f, (1);\n"), LT_W_NOADDR);
+    CHEQI(ccode(".func f ()\n{\n\tbra $Lk;\n}\n", "$Lk:\n\tcall f;\n"),
+          LT_W_LBLOPEN);
+    lt_wclr();
+    PASS();
+}
+TH_REG("ptx", 101, "a call this front end cannot lower in place refuses and says why", ptx101)
+
+static void ptx102(void)
+{
+    static const char c[] =
+        ".version 8.0\n.target sm_89\n.address_size 64\n"
+        ".entry k (\n\t.param .u64 .ptr .global .align 4 po,\n"
+        "\t.param .u32 n\n)\n{\n\texit;\n}\n";
+
+    CHEQI(lt_pmod(&M, c, L(c)), LT_OK);
+    CHEQ(M.fns[0].nparam, 2u);
+    CHEQ(M.fns[0].psz[0], 8u);
+    CHEQ(M.fns[0].psz[1], 4u);
+    PASS();
+}
+TH_REG("ptx", 102, "an alignment is not a count of elements", ptx102)
