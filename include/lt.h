@@ -18,7 +18,7 @@
 #define LT_VER_MAJOR  0u
 #define LT_VER_MINOR  1u
 #define LT_VER_PATCH  0u
-#define LT_VERSION    "0.1.4"
+#define LT_VERSION    "0.1.5"
 
 /* ---- Ceilings ---- */
 
