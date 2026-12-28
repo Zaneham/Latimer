@@ -190,7 +190,7 @@ insn f2fp       op=0x03e alu 1,4,5,6 srcs 0,1,2      in sm80..  dst=23:16 h1=72 
 # separate opcode is because this one is fixed latency on the FMA pipe where
 # NAK's i2f is decoupled.
 
-insn i2fc       op=0x045 alu 1,5,6   srcs 1     mods in sm89..  dst=23:16 sgn=74 dsz=76:75 rnd=79:78 ssz=85:84
+insn i2fc       op=0x045 alu 1,5,6   srcs 1     mods in sm86..  dst=23:16 sgn=74 dsz=76:75 rnd=79:78 ssz=85:84
 
 insn ldg        op=0x381 fixed  in sm70..sm70  dst=23:16 ra=31:24 e=72 off=63:40 pd=83:81 ty=75:73 sco=78:77 ord=80:79 ev=86:84 ub=91
 insn ldg        op=0x981 fixed  in sm75..sm75  dst=23:16 ra=31:24 e=90 ur=37:32 ue=72 rp=66:64 rpn=67 off=63:40 pd=83:81 ty=75:73 sco=78:77 ord=80:79 ev=86:84 ub=91

@@ -37,9 +37,10 @@ source  probed-driver-sm89
 
 insn imadhi     op=0x027 alu 1,4,5,6 srcs 0,1,2  in sm70..  dst=23:16 sgn=73
 
-# The four below were only seen on an sm89 driver. PTX that says .target
-# sm_70 still comes back as sm89 code, so the older parts cannot be asked and
-# the range stays at what was measured.
+# .target alone does not choose what the driver compiles for, so PTX that says
+# sm_70 comes back as sm89 code on an sm89 card. cuLinkCreate with
+# CU_JIT_TARGET does choose, and the rows from sm80 and sm86 were seen that way.
+# b2r, r2b and pcpair never came up there, so they stay at sm89.
 
 # fsel is sel for float operands. selp.b64 and selp.f64 over the same pair of
 # registers compile to programs identical byte for byte apart from bits 3:0
@@ -48,7 +49,7 @@ insn imadhi     op=0x027 alu 1,4,5,6 srcs 0,1,2  in sm70..  dst=23:16 sgn=73
 # parameter, form 4 from a float literal. min.f64 and max.f64 use it for the
 # high word, which is why it shows up in those. Form 6 never appeared.
 
-insn fsel       op=0x008 alu 1,4,5   srcs 0,1    in sm89..  dst=23:16 ps=89:87 pn=90
+insn fsel       op=0x008 alu 1,4,5   srcs 0,1    in sm80..  dst=23:16 ps=89:87 pn=90
 
 # fdivchk is the test div.rn.f32 runs before it trusts the fast reciprocal.
 # It reads the dividend and the divisor and sets the predicate guarding the
@@ -99,7 +100,7 @@ insn fsel       op=0x008 alu 1,4,5   srcs 0,1    in sm89..  dst=23:16 ps=89:87 p
 # its predicate waits on that scoreboard, so it is variable latency on the
 # card. Nothing downstream of the decoder cares.
 
-insn fdivchk    op=0x102 alu 1,4     srcs 0,1    in sm89..  pd=83:81
+insn fdivchk    op=0x102 alu 1,4     srcs 0,1    in sm80..  pd=83:81
 
 # call and ret came out of a kernel with a hand written .func callee. The
 # caller puts the two halves of the return address in R20 and R21 through
@@ -110,8 +111,8 @@ insn fdivchk    op=0x102 alu 1,4     srcs 0,1    in sm89..  pd=83:81
 # same opcode in form 1 with the register pair in slot a, and that is what
 # settles the ladder.
 
-insn call       op=0x143 alu 1,4     srcs 0,1    in sm89..
-insn ret        op=0x150 alu 4       srcs 0,1    in sm89..
+insn call       op=0x143 alu 1,4     srcs 0,1    in sm80..
+insn ret        op=0x150 alu 4       srcs 0,1    in sm80..
 
 # The three relocation numbers, read off the same kernels. 58 sits on the
 # call and names the callee, and it carries no addend because it does not
@@ -208,8 +209,8 @@ insn bra        op=0x944 fixed  in sm70..  is branch rel off  ps=89:87 pn=90 off
 # What the probe settled is still what they compute, not that they exist.
 # So the entry stays where the probe reached until something measures lower.
 
-insn uimad      op=0x0a4 alu 1,2,4 srcs 0,1,2  in sm89..  udst=21:16 pd=83:81
-insn uimad64    op=0x0a5 alu 1,2,4 srcs 0,1,2  in sm89..  udst=21:16 pd=83:81 sgn=73
+insn uimad      op=0x0a4 alu 1,2,4 srcs 0,1,2  in sm80..  udst=21:16 pd=83:81
+insn uimad64    op=0x0a5 alu 1,2,4 srcs 0,1,2  in sm80..  udst=21:16 pd=83:81 sgn=73
 
 # uflo and upopc. Driven from a uniform register set by hand: 0xF0F0F0F0
 # gave 31 and 16, 0x00000100 gave 8 and 1, 0x0000000F gave 3 and 4,
@@ -222,8 +223,8 @@ insn uimad64    op=0x0a5 alu 1,2,4 srcs 0,1,2  in sm89..  udst=21:16 pd=83:81 sg
 # These two carry their range the same way and for the same reason, out of
 # OpFlo at sm70_encode.rs:1568 and OpPopC at sm70_encode.rs:2131.
 
-insn uflo       op=0x0bd alu 1,4   srcs 1 mods in sm89..  udst=21:16 sgn=73 rsa=74 pd=83:81
-insn upopc      op=0x0bf alu 1,4   srcs 1 mods in sm89..  udst=21:16
+insn uflo       op=0x0bd alu 1,4   srcs 1 mods in sm80..  udst=21:16 sgn=73 rsa=74 pd=83:81
+insn upopc      op=0x0bf alu 1,4   srcs 1 mods in sm80..  udst=21:16
 
 # voteu is vote with a uniform destination, and it is what the driver puts
 # in front of an aggregated atomic: the mask it produces then feeds uflo for
@@ -234,7 +235,7 @@ insn upopc      op=0x0bf alu 1,4   srcs 1 mods in sm89..  udst=21:16
 # reaches the register. Setting 73:72 to 3, or the predicate negate at 90,
 # makes the card refuse the instruction outright.
 
-insn voteu      op=0x886 fixed  in sm89..  udst=21:16 vop=73:72 pd=83:81 ps=89:87 pn=90
+insn voteu      op=0x886 fixed  in sm80..  udst=21:16 vop=73:72 pd=83:81 ps=89:87 pn=90
 
 # b2r and r2b move one 32-bit word between the register file and the warp's
 # convergence barriers. The names say the direction and nothing more, because
@@ -382,7 +383,7 @@ insn p2r        op=0x003 alu 4     srcs 0,1    in sm86..  dst=23:16
 # index at 15, the destination field at 9, and the predicate on and off. It
 # writes no register, it touches no memory, and it is not a branch.
 
-insn break      op=0x942 fixed  in sm89..  bar=19:16 ps=89:87 pn=90
+insn break      op=0x942 fixed  in sm80..  bar=19:16 ps=89:87 pn=90
 
 # meet takes no operand at all. Every field outside the predicate is zero in
 # both of Moa's two and in the one the driver built here, and it is not a
@@ -454,7 +455,7 @@ insn meet       op=0x946 fixed  in sm86..  ps=89:87 pn=90
 # Moa's two are both add with 73 clear. There is no reduction in the IR and
 # no way to build one out of what is there, so it decodes and then refuses.
 
-insn redux      op=0x3c4 fixed  in sm89..  udst=21:16 ra=31:24 rop=80:78 sgn=73
+insn redux      op=0x3c4 fixed  in sm80..  udst=21:16 ra=31:24 rop=80:78 sgn=73
 
 # rcp64h and rsq64h are NAK's, at 6 and 7 of mufu's operation field, and
 # Mesa never emits either, so what they hand back had to be read off the
@@ -591,7 +592,7 @@ insn redux      op=0x3c4 fixed  in sm89..  udst=21:16 ra=31:24 rop=80:78 sgn=73
 # and 7 want a uniform register and nothing written here produced one, so
 # they are left off rather than assumed.
 
-insn sad        op=0x014 alu 1,2,3,4,5 srcs 0,1,2  in sm89..  dst=23:16 sgn=73
+insn sad        op=0x014 alu 1,2,3,4,5 srcs 0,1,2  in sm80..  dst=23:16 sgn=73
 
 # vabsd4 is vabsdiff4, four byte lanes of |a - b| merged with c. Only the all
 # unsigned form reaches it; every signedness mix the ISA allows comes back as
@@ -599,7 +600,7 @@ insn sad        op=0x014 alu 1,2,3,4,5 srcs 0,1,2  in sm89..  dst=23:16 sgn=73
 # 75 is the .add secondary operation, from vabsdiff4.u32.u32.u32 against the
 # same with .add. min and max are not legal secondaries for this one.
 
-insn vabsd4     op=0x015 alu 1     srcs 0,1,2  in sm89..  dst=23:16 acc=75
+insn vabsd4     op=0x015 alu 1     srcs 0,1,2  in sm80..  dst=23:16 acc=75
 
 # i2i is the saturating narrowing integer convert and i2ip is the same thing
 # packing two of them into one register. cvt.sat.s8.s32 and its u8, s16 and
@@ -615,8 +616,8 @@ insn vabsd4     op=0x015 alu 1     srcs 0,1,2  in sm89..  dst=23:16 acc=75
 # i2ip's slot c is the third operand cvt.pack takes for a byte destination,
 # and reads RZ for a halfword one.
 
-insn i2i        op=0x038 alu 1     srcs 1      in sm89..  dst=23:16 sgn=76 dsz=77
-insn i2ip       op=0x039 alu 1     srcs 0,1,2  in sm89..  dst=23:16 sgn=76 dsz=77
+insn i2i        op=0x038 alu 1     srcs 1      in sm80..  dst=23:16 sgn=76 dsz=77
+insn i2ip       op=0x039 alu 1     srcs 0,1,2  in sm80..  dst=23:16 sgn=76 dsz=77
 
 # f2ip is the float to packed integer convert. cvt.rzi.u8.f32 and cvt.rni.u8
 # .f32 are the only two things that produced it, and they differ in 79:78,
@@ -624,21 +625,21 @@ insn i2ip       op=0x039 alu 1     srcs 0,1,2  in sm89..  dst=23:16 sgn=76 dsz=7
 # The s8 form, the u16 form and the f64 source all expand instead, so the
 # size and the sign of either end stay unsettled.
 
-insn f2ip       op=0x043 alu 1     srcs 1      in sm89..  dst=23:16 rnd=79:78
+insn f2ip       op=0x043 alu 1     srcs 1      in sm86..  dst=23:16 rnd=79:78
 
 # pmevent's operand is a mask and not an index. pmevent 1, 3 and 7 set bits
 # 33, 35 and 39, pmevent.mask 5 sets bits 32 and 34, and pmevent.mask 0x8000
 # sets bit 47 on its own, so the field is sixteen bits at 47:32 with one bit
 # per event. It is a profiler trigger and there is nothing behind it.
 
-insn pmevent    op=0x001 alu 4                 in sm89..  msk=47:32
+insn pmevent    op=0x001 alu 4                 in sm80..  msk=47:32
 
 # bpt is what brkpt and trap both compile to, byte for byte the same word, so
 # the name covers the pair and nothing here tells them apart. 39:32 read 4 in
 # every instance and bits 84 and 85 were set in every instance; none of them
 # moved, so none of them is named.
 
-insn bpt        op=0x15c alu 4                 in sm89..
+insn bpt        op=0x15c alu 4                 in sm80..
 
 # barred is bar.red, and the barrier it follows is bar at 0x11d, which the
 # driver writes in four forms depending on where the index and the count come
@@ -667,9 +668,9 @@ insn bpt        op=0x15c alu 4                 in sm89..
 # neither is named here, the first because 0xb1d is sm70.spec's and the
 # second because nothing lowers to it. 0x91d decodes and stops.
 
-insn bar        op=0x51d fixed  in sm89..  rb=39:32 cnt=53:42 bsy=80
-insn bar        op=0x91d fixed  in sm89..
-insn barred     op=0x11c alu 1  srcs 0,1  in sm89..  dst=23:16 pd=83:81
+insn bar        op=0x51d fixed  in sm80..  rb=39:32 cnt=53:42 bsy=80
+insn bar        op=0x91d fixed  in sm80..
+insn barred     op=0x11c alu 1  srcs 0,1  in sm80..  dst=23:16 pd=83:81
 
 # ---- What bit 80 of 0xb1d is ----
 #
@@ -719,7 +720,7 @@ fields bar op=0xb1d al=80
 # it is not named. It is not marked a branch either, because its target is a
 # register and a rule saying otherwise would send Latimer to a fixed address.
 
-insn brx        op=0x949 fixed  in sm89..  ra=31:24 ps=89:87 pn=90
+insn brx        op=0x949 fixed  in sm80..  ra=31:24 ps=89:87 pn=90
 
 # isspc answers isspacep. It writes no register and sets a predicate, and
 # 75:73 says which window: 0 global, 1 local, 2 shared, read off three
@@ -728,7 +729,7 @@ insn brx        op=0x949 fixed  in sm89..  ra=31:24 ps=89:87 pn=90
 # builds one of these too, and there it carries a wide field above bit 39
 # that no probe here moved.
 
-insn isspc      op=0x3aa fixed  in sm89..  ra=31:24 spc=75:73 pd=83:81
+insn isspc      op=0x3aa fixed  in sm80..  ra=31:24 spc=75:73 pd=83:81
 
 # The generic address space has its own load, store and atomic, sitting one
 # and two below the global ones rather than sharing them: 0x980 against ldg's
@@ -753,12 +754,12 @@ insn isspc      op=0x3aa fixed  in sm89..  ra=31:24 spc=75:73 pd=83:81
 # and Turing want rows of their own and do not get one here. The store turned
 # up five times in an sm75 image in the wide shape with 80:77 reading 10,
 # which the sm75 split reads as a scope and an order rather than an order
-# alone, so it is left outside the range too. atom was not measured this way
-# and keeps what the probe gave it.
+# alone, so it is left outside the range too. atom was measured with
+# CU_JIT_TARGET instead and goes back to sm80 as well.
 
 insn ld         op=0x980 fixed  in sm80..  dst=23:16 ra=31:24 e=90 ur=37:32 ue=72 off=63:40 ty=75:73 ord=80:77 ev=86:84 ub=91
 insn st         op=0x985 fixed  in sm80..  ra=31:24 e=90 ur=69:64 ue=72 rb=39:32 off=63:40 ty=75:73 ord=80:77 ev=86:84 ub=91
-insn atom       op=0x98a fixed  in sm89..  dst=23:16 aop=90:87 ra=31:24 e=70 ur=69:64 ue=72 off=63:40 rb=39:32 pd=83:81 ub=91 aty=75:73 ord=80:77 ev=86:84
+insn atom       op=0x98a fixed  in sm80..  dst=23:16 aop=90:87 ra=31:24 e=70 ur=69:64 ue=72 off=63:40 rb=39:32 pd=83:81 ub=91 aty=75:73 ord=80:77 ev=86:84
 
 # Three of sm70.spec's entries are ranged sm70..sm70 because that is where
 # NAK writes them, and the driver writes them on sm89 as well. They are the
@@ -776,10 +777,10 @@ insn atom       op=0x98a fixed  in sm89..  dst=23:16 aop=90:87 ra=31:24 e=70 ur=
 # address in a register moved 31:24, and atom.shared.exch put 8 in 90:87
 # where NAK's own atomic operation table puts Exch.
 
-insn ldg        op=0x381 fixed  in sm89..  dst=23:16 ra=31:24 e=72 off=63:40 pd=83:81 ty=75:73 ord=80:77 ev=86:84 ub=91
-insn stg        op=0x386 fixed  in sm89..  ra=31:24 e=72 rb=39:32 off=63:40 ty=75:73 ord=80:77 ev=86:84 ub=91
-insn satom      op=0x38c fixed  in sm89..  dst=23:16 ra=31:24 rb=39:32 off=63:40 aty=75:73 str=79:78 aop=90:87
-insn satom      op=0xf8c fixed  in sm89..  dst=23:16 ra=31:24 rb=39:32 off=63:40 ur=69:64 aty=75:73 str=79:78 aop=90:87 ub=91
+insn ldg        op=0x381 fixed  in sm80..  dst=23:16 ra=31:24 e=72 off=63:40 pd=83:81 ty=75:73 ord=80:77 ev=86:84 ub=91
+insn stg        op=0x386 fixed  in sm80..  ra=31:24 e=72 rb=39:32 off=63:40 ty=75:73 ord=80:77 ev=86:84 ub=91
+insn satom      op=0x38c fixed  in sm80..  dst=23:16 ra=31:24 rb=39:32 off=63:40 aty=75:73 str=79:78 aop=90:87
+insn satom      op=0xf8c fixed  in sm80..  dst=23:16 ra=31:24 rb=39:32 off=63:40 ur=69:64 aty=75:73 str=79:78 aop=90:87 ub=91
 
 # Seven more the sweep turned up, and none of them is named, because none of
 # them settled.
