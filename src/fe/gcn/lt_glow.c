@@ -1235,7 +1235,7 @@ static int32_t op3(lt_glow_t *g, uint32_t op, lt_itype_t ty, int32_t x,
 
 static int32_t bpidx(lt_glow_t *g, const lt_inst_t *i, uint32_t at)
 {
-    int     old = g->tgt < LT_G_GFX1030;
+    int     old = g->tgt < LT_G_GFX1010;
     int32_t x, l;
 
     assert(g != NULL && i != NULL);
