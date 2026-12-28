@@ -27,6 +27,10 @@
 #define LT_MAX_AEDG  64u
 #define LT_MAX_AMIT  4096u
 
+#define LT_AX_NO   0
+#define LT_AX_SKIP 1
+#define LT_AX_PARK 2
+
 /* ---- Registers ---- */
 
 #define V_TID  0u
@@ -113,6 +117,7 @@ typedef struct {
     uint32_t  nmreg;
     uint32_t  mvb;
     uint32_t  park;
+    uint32_t  xpk;
     uint32_t  nbk;
     uint32_t  depth;
     uint32_t  narg;
@@ -134,6 +139,7 @@ typedef struct {
 
 lt_res_t lt_aral(lt_amod_t *a, const lt_blk_t *b);
 lt_res_t lt_amsk(lt_amod_t *a, const lt_blk_t *b);
+int      lt_axok(const lt_blk_t *b, uint32_t i, uint32_t *lo, uint32_t *hi);
 void     lt_aini(lt_amod_t *a, lt_gtgt_t t);
 lt_res_t lt_aemit(lt_amod_t *a, const lt_blk_t *b);
 lt_res_t lt_ahsa(lt_amod_t *a, const char *name);

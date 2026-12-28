@@ -3001,6 +3001,20 @@ static int bback(const lt_blk_t *b, uint32_t j)
     return l >= 0 && (uint32_t)l < b->nlbl && b->lbl[l].at <= (int32_t)j;
 }
 
+static int xnear(const lt_blk_t *b, uint32_t i)
+{
+    int32_t at = (int32_t)b->nins;
+
+    assert(b != NULL);
+    assert(i < b->nins);
+
+    for (uint32_t l = 0; l < b->nlbl; l++)
+        if (b->lbl[l].at > (int32_t)i && b->lbl[l].at < at) at = b->lbl[l].at;
+    for (uint32_t j = i + 1u; (int32_t)j < at; j++)
+        if (lt_ir_ops[b->ins[j].op].cls == LT_IC_EXEC) return 1;
+    return 0;
+}
+
 static void skip(lt_amod_t *a, const lt_blk_t *b, uint32_t i, ins_t k)
 {
     uint32_t best = b->nlbl;
@@ -3009,6 +3023,7 @@ static void skip(lt_amod_t *a, const lt_blk_t *b, uint32_t i, ins_t k)
     for (uint32_t l = 0; l < b->nlbl; l++)
         if (b->lbl[l].at > (int32_t)i && b->lbl[l].at < at) { at = b->lbl[l].at; best = l; }
     if (best == b->nlbl) return;
+    if (k == I_EXECZ && xnear(b, i) != 0) return;
     for (uint32_t j = i + 1u; j < (uint32_t)at && j < b->nins; j++)
         if (b->ins[j].op == (uint8_t)LT_IR_BAR || bback(b, j)) return;
     jmp(a, k, best);
@@ -3101,6 +3116,62 @@ static void ctrl(lt_amod_t *a, const lt_blk_t *b, uint32_t i, const lt_bin_t *n)
         smov(a, c, O_ZERO);
         mput(a, ck, c);
     }
+}
+
+static void xaway(lt_amod_t *a, uint32_t i)
+{
+    uint32_t s = S_STK + 2u * (a->depth - 1u);
+    uint32_t m = mget(a, a->creg[i], 0u);
+
+    assert(a != NULL);
+    assert(a->depth != 0u && a->park != 0u);
+
+    sandn(a, S_A, s, O_EXEC);
+    sandn(a, S_A, S_A, S_PARK);
+    sor(a, m, m, S_A);
+    sor(a, S_PARK, S_PARK, S_A);
+    sandn(a, s, s, S_A);
+    mput(a, a->creg[i], m);
+}
+
+static void xback(lt_amod_t *a, const lt_blk_t *b, uint32_t i)
+{
+    assert(a != NULL && b != NULL);
+    assert(i <= b->nins);
+
+    if (a->xpk == 0u || a->depth == 0u) return;
+    for (uint32_t j = 0; j < i; j++) {
+        const lt_bin_t *n = &b->ins[j];
+        uint32_t        m;
+
+        if (n->op != (uint8_t)LT_IR_BRX || n->a[0] < 0
+            || (uint32_t)n->a[0] >= b->nlbl
+            || b->lbl[n->a[0]].at != (int32_t)i) continue;
+        m = mget(a, a->creg[j], 0u);
+        sor(a, S_STK + 2u * (a->depth - 1u), S_STK + 2u * (a->depth - 1u), m);
+        sandn(a, S_PARK, S_PARK, m);
+        smov(a, m, O_ZERO);
+        mput(a, a->creg[j], m);
+    }
+}
+
+static void xbr(lt_amod_t *a, const lt_blk_t *b, uint32_t i, const lt_bin_t *n)
+{
+    uint32_t lo, hi;
+
+    assert(a != NULL && b != NULL && n != NULL);
+    assert(n->op == (uint8_t)LT_IR_BRX);
+
+    if (n->a[0] < 0 || (uint32_t)n->a[0] >= b->nlbl) {
+        nope(a, LT_W_BADBR, LT_EBAD, lt_irnm(n->op), n->line);
+        return;
+    }
+    if (lt_axok(b, i, &lo, &hi) == LT_AX_NO) {
+        nope(a, LT_W_NOOP, LT_EHOLE, lt_irnm(n->op), n->line);
+        return;
+    }
+    if (a->xpk != 0u && a->depth != 0u) xaway(a, i);
+    skip(a, b, i, I_EXECZ);
 }
 
 static void done(lt_amod_t *a, const lt_blk_t *b, uint32_t i)
@@ -3203,6 +3274,7 @@ static void emask(lt_amod_t *a, const lt_bin_t *n)
         }
         a->depth--;
         smov(a, O_EXEC, S_STK + 2u * a->depth);
+        if (a->xpk != 0u) smov(a, S_STK + 2u * a->depth, O_ZERO);
         return;
     }
     if (n->op == (uint8_t)LT_IR_ELSEEXEC) {
@@ -3532,8 +3604,7 @@ static void step(lt_amod_t *a, const lt_blk_t *b, uint32_t i)
     case LT_IC_CTRL:
         if (n->op == (uint8_t)LT_IR_BR || n->op == (uint8_t)LT_IR_BRC
             || n->op == (uint8_t)LT_IR_BRCU) ctrl(a, b, i, n);
-        else if (n->op == (uint8_t)LT_IR_BRX)
-            nope(a, LT_W_NOOP, LT_EHOLE, lt_irnm(n->op), n->line);
+        else if (n->op == (uint8_t)LT_IR_BRX) xbr(a, b, i, n);
         else if (n->op == (uint8_t)LT_IR_CALL)
             nope(a, LT_W_NOCALL, LT_EHOLE, lt_irnm(n->op), n->line);
         else if (n->op == (uint8_t)LT_IR_TRAP) stop(a, b, i, n);
@@ -3556,6 +3627,8 @@ static void step(lt_amod_t *a, const lt_blk_t *b, uint32_t i)
 
 static void marks(lt_amod_t *a, const lt_blk_t *b, uint32_t i)
 {
+    uint32_t hit = 0u;
+
     for (uint32_t k = 0; k < b->nlbl; k++) {
         uint32_t m;
 
@@ -3566,7 +3639,9 @@ static void marks(lt_amod_t *a, const lt_blk_t *b, uint32_t i)
         if (a->park) sandn(a, S_PARK, S_PARK, m);
         smov(a, m, O_ZERO);
         mput(a, a->lreg[k], m);
+        hit = 1u;
     }
+    if (hit != 0u) xback(a, b, i);
 }
 
 static void patch(lt_amod_t *a, const lt_blk_t *b)

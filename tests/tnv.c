@@ -992,3 +992,32 @@ static void nv56(void)
     PASS();
 }
 TH_REG("nv", 56, "a block past the host's sixteen-bit index is refused, not wrapped", nv56)
+
+static void nv57(void)
+{
+    int32_t  p, l;
+    uint32_t br;
+
+    lt_bini(&B);
+    p = kon(&B, 1, LT_IT_PRED);
+    l = lt_bget(&B, "J", 1u);
+    (void)lt_bemit(&B, LT_IR_PUSHEXEC, LT_IT_NONE, NULL, 0u, 0, 0u);
+    (void)lt_bemit(&B, LT_IR_ANDEXEC, LT_IT_PRED, &p, 1u, 0, 0u);
+    (void)lt_bemit(&B, LT_IR_BRX, LT_IT_NONE, &l, 1u, 0, 0u);
+    (void)kon(&B, 2, LT_IT_U32);
+    CHEQI(lt_bmark(&B, "J", 1u), LT_OK);
+    (void)lt_bemit(&B, LT_IR_POPEXEC, LT_IT_NONE, NULL, 0u, 0, 0u);
+    (void)lt_bemit(&B, LT_IR_EXIT, LT_IT_NONE, NULL, 0u, 0, 0u);
+
+    lt_nini(&NM, "brx", 0u);
+    CHEQI(lt_nemit(&NM, &B), LT_OK);
+    CHEQ(nop(&NM, 0x945u), 1u);
+    CHEQ(nop(&NM, 0x941u), 1u);
+    br = opat(&NM, 0x947u);
+    CHEQX(fld(&NM, br, 89u, 87u), (uint64_t)LT_NV_P0);
+    CHEQX(fld(&NM, br, 14u, 12u), (uint64_t)LT_NV_PT);
+    CHEQX(fld(&NM, br, 81u, 34u),
+          (uint64_t)((opat(&NM, 0x941u) - br - 16u) / 4u));
+    PASS();
+}
+TH_REG("nv", 57, "a branch on a clear EXEC bit parts the warp the way brc does", nv57)

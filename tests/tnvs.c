@@ -799,3 +799,88 @@ TH_REG("nvs", 9, "lane operations on the card agree with x86", nvs09)
 
 static void nvs10(void) { WV = 64u; group(K_W64, N(K_W64)); }
 TH_REG("nvs", 10, "a wave of sixty-four folds across two warps on the card", nvs10)
+
+static void bput(uint32_t op, lt_itype_t t, int32_t d, int32_t p, int32_t q,
+                 int64_t im)
+{
+    int32_t a[3];
+
+    a[0] = d; a[1] = p; a[2] = q;
+    (void)lt_bemit(&B, op, t, a, 3u, im, 0u);
+}
+
+static void sput(uint32_t op, int32_t v)
+{
+    (void)lt_bemit(&B, op, LT_IT_NONE, &v, (v == LT_V_NONE) ? 0u : 1u, 0, 0u);
+}
+
+static void offk(void)
+{
+    int32_t st[3], ac, n, p, c, il, one, lp, ou, en;
+
+    lt_bini(&B);
+    B.wave = 32u;
+    il  = lt_bval(&B);
+    (void)lt_bemit(&B, LT_IR_SREG, LT_IT_U32, &il, 1u, (int64_t)LT_SR_LID_X, 0u);
+    st[0] = lt_bval(&B);
+    st[1] = il;
+    (void)lt_bemit(&B, LT_IR_CVT, LT_IT_U64, st, 2u,
+                   LT_CPACK(LT_RM_RNE, LT_IT_U32), 0u);
+    st[1] = lt_bval(&B);
+    bput(LT_IR_IMUL, LT_IT_U64, st[1], st[0], kon(8, LT_IT_U64), 0);
+    ac  = kon(100, LT_IT_U32);
+    n   = kon(0, LT_IT_U32);
+    one = kon(1, LT_IT_U32);
+    p   = lt_bval(&B);
+    c   = lt_bval(&B);
+    lp  = lt_bget(&B, "$lp", 3u);
+    ou  = lt_bget(&B, "$ou", 3u);
+    en  = lt_bget(&B, "$en", 3u);
+    bput(LT_IR_BAND, LT_IT_U32, p, il, kon(3, LT_IT_U32), 0);
+    bput(LT_IR_CMP, LT_IT_U32, c, p, n, (int64_t)LT_CM_NE);
+    sput(LT_IR_PUSHEXEC, LT_V_NONE);
+    sput(LT_IR_ANDEXEC, c);
+    sput(LT_IR_BRX, en);
+    sput(LT_IR_PUSHEXEC, LT_V_NONE);
+    (void)lt_bmark(&B, "$lp", 3u);
+    bput(LT_IR_CMP, LT_IT_U32, c, n, il, (int64_t)LT_CM_LT);
+    sput(LT_IR_ANDEXEC, c);
+    sput(LT_IR_BRX, ou);
+    bput(LT_IR_IADD, LT_IT_U32, ac, ac, n, 0);
+    bput(LT_IR_IADD, LT_IT_U32, n, n, one, 0);
+    sput(LT_IR_BR, lp);
+    (void)lt_bmark(&B, "$ou", 3u);
+    sput(LT_IR_POPEXEC, LT_V_NONE);
+    bput(LT_IR_IADD, LT_IT_U32, ac, ac, kon(1000, LT_IT_U32), 0);
+    (void)lt_bmark(&B, "$en", 3u);
+    sput(LT_IR_POPEXEC, LT_V_NONE);
+    st[2] = ac;
+    st[0] = arg(3u);
+    (void)lt_bemit(&B, LT_IR_STORE, LT_IT_U32, st, 3u, 0, 0u);
+    sput(LT_IR_EXIT, LT_V_NONE);
+}
+
+static void nvs11(void)
+{
+    uint32_t n = 0u;
+
+    NEEDNV();
+    offk();
+    lt_wclr();
+    lt_xini(&X);
+    CHEQI(lt_xemit(&X, &B), LT_OK);
+    lt_nini(&NM, NS_NAME, 4u);
+    CHEQI(lt_nemit(&NM, &B), LT_OK);
+    CHEQI(lt_nvcub(CUB, (uint32_t)sizeof CUB, &n, &NM.k, NM.code, NM.clen),
+          LT_OK);
+    memset(OX, 0, sizeof OX);
+    memset(ON, 0, sizeof ON);
+    CHECK(runx86());
+    CHECK(runnv());
+    for (uint64_t k = 0; k < NS_LANE; k++) {
+        CHEQ(OX[k], ((k & 3) == 0) ? 100 : 1100 + k * (k - 1) / 2);
+        CHEQ(ON[k], OX[k]);
+    }
+    PASS();
+}
+TH_REG("nvs", 11, "a lane leaves a loop on the card when its own EXEC bit clears", nvs11)

@@ -169,6 +169,10 @@ static void succs(lt_ncf_t *c, const lt_blk_t *b)
             c->tk[k] = (uint8_t)TBRC;
             c->s0[k] = (uint16_t)lblk(c, b, n->na > 1u ? n->a[1] : -1);
             c->s1[k] = (uint16_t)nx;
+        } else if (n->op == (uint8_t)LT_IR_BRX) {
+            c->tk[k] = (uint8_t)TBRC;
+            c->s0[k] = (uint16_t)lblk(c, b, n->na > 0u ? n->a[0] : -1);
+            c->s1[k] = (uint16_t)nx;
         } else if (n->op == (uint8_t)LT_IR_EXIT
                    || n->op == (uint8_t)LT_IR_RET) {
             c->tk[k] = (uint8_t)TEXIT;
