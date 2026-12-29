@@ -94,13 +94,17 @@ insn uiadd3     op=0x090 alu 1,2,4   srcs 0,1,2 mods in sm75..  udst=21:16 x0=79
 # imad and imad64 name slot c's negate rather than taking mods, because
 # mods would take slot a's abs at 73 with it and 73 is signedness here.
 # encode_alu writes the negate at 75 for every ALU instruction, imad
-# included, and it is the one slot modifier either of them is ever seen with.
+# included. Slot b's negate at 63 is there as well, and negb takes that one
+# bit and no other. pythia/asm/lt_negb.sass asked the card: with the addend in
+# slot b, which is forms 3 and 7, bit 63 negates it and bit 75 does nothing,
+# and with the addend in slot c it is the other way about. On lea bit 63
+# negates source one, and once the carry in is enabled it is a bitwise not.
 
-insn imad       op=0x024 alu 1..7    srcs 0,1,2      in sm70..  dst=23:16 pd=83:81 sgn=73 cneg=75
+insn imad       op=0x024 alu 1..7    srcs 0,1,2 negb in sm70..  dst=23:16 pd=83:81 sgn=73 cneg=75
 insn imad64     op=0x025 alu 1..7    srcs 0,1,2      in sm70..  dst=23:16 pd=83:81 sgn=73 cneg=75
 insn idp4       op=0x026 alu 1..7    srcs 0,1,2      in sm70..  dst=23:16 sgna=73 sgnb=74
-insn lea        op=0x011 alu 1..7    srcs 0,1,2      in sm70..  dst=23:16 ineg=72 x=74 sh=79:75 hi=80 pov=83:81
-insn ulea       op=0x091 alu 1,2,4   srcs 0,1,2      in sm75..  udst=21:16 ineg=72 x=74 sh=79:75 hi=80 pov=83:81 ub=91
+insn lea        op=0x011 alu 1..7    srcs 0,1,2 negb in sm70..  dst=23:16 ineg=72 x=74 sh=79:75 hi=80 pov=83:81
+insn ulea       op=0x091 alu 1,2,4   srcs 0,1,2 negb in sm75..  udst=21:16 ineg=72 x=74 sh=79:75 hi=80 pov=83:81 ub=91
 insn shf        op=0x019 alu 1..7    srcs 0,1,2      in sm70..  dst=23:16 ty=74:73 wrap=75 right=76 hi=80
 insn lop3       op=0x012 alu 1..7    srcs 0,1,2      in sm70..  dst=23:16 lut=79:72 pand=80 pd=83:81 ps=89:87 pn=90
 insn isetp      op=0x00c alu 1,4,5,6 srcs 0,1        in sm70..  lcmp=70:68 ln=71 ex=72 sgn=73 setop=75:74 cmp=78:76 pd=83:81 pd1=86:84 acc=89:87 an=90
@@ -165,7 +169,7 @@ insn i2f        op=0x112 alu 1,4,5,6 srcs 1     mods in sm70..  dst=23:16 sub=61
 # and setp on 0x034. Scalar bf16 add and multiply are refused at sm_89 and
 # want sm_90, so nothing here saw them.
 
-insn hadd2      op=0x030 alu 1..7    srcs 0,1   mods16 in sm70..  dst=23:16 sat=77 f32=78 ftz=80 bf16=85
+insn hadd2      op=0x030 alu 1..7    srcs 0,1,2 mods16 in sm70..  dst=23:16 sat=77 f32=78 ftz=80 bf16=85
 insn hfma2      op=0x031 alu 1..7    srcs 0,1,2 mods16 in sm70..  dst=23:16 dnz=76 sat=77 f32=78 relu=79 ftz=80 bf16=85
 insn hmul2      op=0x032 alu 1..7    srcs 0,1   mods16 in sm70..  dst=23:16 dnz=76 sat=77 relu=79 ftz=80 bf16=85
 insn hset2      op=0x033 alu 1..7    srcs 0,1        in sm70..  dst=23:16 bf16=65 setop=70:69 hbf=71 cmp=79:76 ftz=80 ps=89:87 pn=90

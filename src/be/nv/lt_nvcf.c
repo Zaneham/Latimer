@@ -141,9 +141,9 @@ static lt_res_t blocks(lt_ncf_t *c, const lt_blk_t *b)
         if (!isnew(b, i)) continue;
         if (c->nbb >= LT_MAX_NVBB)
             return LT_WHY(LT_W_TOOBB, LT_EFULL, NULL, i, c->nbb, LT_MAX_NVBB);
-        c->bs[c->nbb++] = (uint16_t)i;
+        c->bs[c->nbb++] = i;
     }
-    c->bs[c->nbb] = (uint16_t)b->nins;
+    c->bs[c->nbb] = b->nins;
     return LT_OK;
 }
 

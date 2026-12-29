@@ -28,6 +28,7 @@ glsl450      documents/cuda_compiler/specs/spirv/GLSL.std.450.html
 spirv-hdr    documents/cuda_compiler/specs/spirv/SPIRV-Headers
 metal        documents/cuda_compiler/apple/Metal-Shading-Language-Specification.pdf
 llvm-mc      C:/LLVM/bin/llvm-mc.exe
+clang-cuda   C:/dev/upstream/llvm/llvm-project/clang/lib/CodeGen
 tt-llk       C:/dev/upstream/tt-llk
 tt-umd       C:/dev/upstream/tt-metal/tt_metal/third_party/umd
 linux        documents/cuda_compiler/linux

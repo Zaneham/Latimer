@@ -304,6 +304,7 @@ typedef struct {
     lt_sfn_t        fn[LT_MAX_SFN];
     uint32_t        nfn;
     uint32_t        cur;
+    uint32_t        uni;
     lt_ssite_t      site[LT_MAX_SSITE];
     uint32_t        nsite;
     lt_scbk_t       cbk[LT_MAX_SCBK];

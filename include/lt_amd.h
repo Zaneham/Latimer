@@ -128,6 +128,7 @@ typedef struct {
     uint32_t  maxdim;
     uint32_t  smem;
     uint32_t  lmem;
+    uint32_t  stk;
     uint32_t  gbl;
     uint32_t  gsz;
     uint32_t  trp;

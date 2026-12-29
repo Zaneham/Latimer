@@ -1475,3 +1475,26 @@ static void amd42(void)
     PASS();
 }
 TH_REG("amd", 42, "a sine is reduced against the bits of two over pi, not by v_sin", amd42)
+
+static void amd43(void)
+{
+    static int32_t v[300];
+    int32_t        d;
+
+    lt_bini(&B);
+    B.lmem = 0x1000u;
+    for (uint32_t k = 0; k < 300u; k++) v[k] = kon(&B, (int64_t)k, LT_IT_U32);
+    d = lt_bval(&B);
+    (void)lt_bemit(&B, LT_IR_SREG, LT_IT_U32, &d, 1u, (int64_t)LT_SR_STACK, 0u);
+    (void)un(&B, LT_IR_MOV, LT_IT_U32, d, 0);
+    for (uint32_t k = 300u; k > 0u; k--)
+        (void)un(&B, LT_IR_MOV, LT_IT_U32, v[k - 1u], 0);
+    lt_aini(&A, LT_G_GFX942);
+    CHEQI(lt_aemit(&A, &B), LT_OK);
+    CHNE(A.nspl, 0u);
+    CHECK(A.lmem > 0x1000u);
+    CHECK(has(&A, 0xFFFFFFFFu, 0x1000u));
+    CHECK(!has(&A, 0xFFFFFFFFu, A.lmem));
+    PASS();
+}
+TH_REG("amd", 43, "the stack top a kernel asks for leaves out the slots its own spills took", amd43)

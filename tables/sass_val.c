@@ -57,8 +57,10 @@ const uint8_t lt_svknd[] = {
     LT_SV_NONE,    /* col */
     LT_SV_NUM,     /* comp */
     LT_SV_UNNAMED, /* cop */
+    LT_SV_NONE,    /* d8 */
     LT_SV_NUM,     /* delay */
     LT_SV_NONE,    /* dnz */
+    LT_SV_NUM,     /* dsel */
     LT_SV_REG,     /* dst */
     LT_SV_REG,     /* dst1 */
     LT_SV_UNNAMED, /* dsz */
@@ -85,6 +87,7 @@ const uint8_t lt_svknd[] = {
     LT_SV_NUM,     /* ioff */
     LT_SV_NONE,    /* isa */
     LT_SV_UNNAMED, /* ity */
+    LT_SV_NUM,     /* k8 */
     LT_SV_NONE,    /* kr */
     LT_SV_UNNAMED, /* lcmp */
     LT_SV_UNNAMED, /* lmod */
@@ -146,6 +149,7 @@ const uint8_t lt_svknd[] = {
     LT_SV_PRED,    /* rp */
     LT_SV_NONE,    /* rpn */
     LT_SV_NONE,    /* rsa */
+    LT_SV_NUM,     /* s8 */
     LT_SV_NONE,    /* sat */
     LT_SV_NONE,    /* sc */
     LT_SV_NONE,    /* scal */
@@ -165,6 +169,7 @@ const uint8_t lt_svknd[] = {
     LT_SV_UNNAMED, /* sty */
     LT_SV_UNNAMED, /* sub */
     LT_SV_NUM,     /* swz */
+    LT_SV_NONE,    /* sx */
     LT_SV_NUM,     /* tcbi */
     LT_SV_NUM,     /* tcbo */
     LT_SV_UNNAMED, /* tdim */

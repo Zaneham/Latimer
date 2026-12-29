@@ -75,6 +75,8 @@ typedef struct {
     uint32_t   fn;
     uint32_t   psz;
     uint32_t   nins;
+    uint32_t   rat;
+    uint32_t   rsz;
     int32_t    fat[LT_FA_N];
     uint16_t   fhv;
     uint8_t    used;
@@ -148,6 +150,7 @@ static uint8_t   *PRMP = PRM;
 static lt_nmod_t  NMOD;
 static lt_amod_t  AMOD;
 static uint8_t    CUB[LT_MAX_NVCODE + 4096u];
+static char       PRO[16384];
 
 void
 lt_dheap(void *base, size_t size)
@@ -451,12 +454,44 @@ cuCtxCreate_v2(void **ctx, unsigned flags, CUdevice dev)
     return CUDA_SUCCESS;
 }
 
+/* ---- What the kernels printed ---- */
+
+/* per cuda-ext Device-Side printf */
+static void prdrn(void)
+{
+    lt_prng_t r[2];
+
+    assert(LT_MAX_DKERN != 0u);
+    assert(sizeof PRO != 0u);
+
+    r[1].p   = (const uint8_t *)lt_abase();
+    r[1].at  = (uint64_t)(uintptr_t)r[1].p;
+    r[1].len = (r[1].p != NULL) ? lt_aused() : 0u;
+    for (uint32_t i = 0; ready && i < LT_MAX_DKERN; i++) {
+        lt_dkrn_t *k = &krns[i];
+        uint8_t   *g = !k->card ? k->gp : AMD ? (uint8_t *)k->adm.gp : NULL;
+        uint32_t   n, lost;
+
+        if (k->used == 0u || k->rsz == 0u || g == NULL) continue;
+        r[0].p = g; r[0].at = (uint64_t)(uintptr_t)g;
+        r[0].len = k->card ? k->adm.gsz : k->gcap;
+        n = lt_bprn(g + k->rat, k->rsz, r, 2u, PRO, (uint32_t)sizeof PRO,
+                    &lost);
+        if (lost != 0u)
+            fprintf(stderr, "latimer: %u printf records did not fit and "
+                            "were dropped\n", lost);
+        if (n != 0u) fwrite(PRO, 1u, n, stdout);
+        if (n != 0u) fflush(stdout);
+    }
+}
+
 CUresult
 cuCtxDestroy_v2(void *ctx)
 {
     lt_erec(LT_I_cuCtxDestroy_v2);
 
     (void)ctx;
+    prdrn();
     return ready ? CUDA_SUCCESS : CUDA_ERROR_NOT_INITIALIZED;
 }
 
@@ -465,6 +500,7 @@ cuCtxSynchronize(void)
 {
     lt_erec(LT_I_cuCtxSynchronize);
 
+    prdrn();
     return ready ? CUDA_SUCCESS : CUDA_ERROR_NOT_INITIALIZED;
 }
 
@@ -517,6 +553,7 @@ cuMemcpyDtoH_v2(void *dst, CUdeviceptr src, size_t size)
 
     if (!ready)                  return CUDA_ERROR_NOT_INITIALIZED;
     if (dst == NULL || src == 0u) return CUDA_ERROR_INVALID_VALUE;
+    prdrn();
     memcpy(dst, (const void *)(uintptr_t)src, size);
     LT_OBS(LT_O_COPYOUT, 0u, (uint64_t)src, (uint64_t)size);
     return CUDA_SUCCESS;
@@ -1116,6 +1153,7 @@ cuModuleUnload(void *mod)
     if (!ready)     return CUDA_ERROR_NOT_INITIALIZED;
     if (m == NULL)  return CUDA_ERROR_INVALID_VALUE;
 
+    prdrn();
     for (uint32_t i = 0; i < LT_MAX_DKERN; i++)
         if (krns[i].owner == m) krns[i].used = 0u;
     if (imgof == m) imgof = NULL;
@@ -1362,6 +1400,8 @@ cuModuleGetFunction(void **fn, void *mod, const char *name)
     k->owner = m;
     k->fn    = i;
     k->nins  = blk->nins;
+    k->rat   = blk->pat;
+    k->rsz   = blk->psz;
     k->used  = 1u;
     *fn      = k;
     LT_OBS(LT_O_XLATE, i, (uint64_t)blk->nins, (uint64_t)blk->nval);
@@ -1523,6 +1563,7 @@ cuLaunchKernel(void *fn,
 
     if (!ready)                   return CUDA_ERROR_NOT_INITIALIZED;
     if (k == NULL || k->used == 0u) return CUDA_ERROR_INVALID_VALUE;
+    prdrn();
     if (!k->card && k->x->narg > LT_MAX_KARG) return CUDA_ERROR_INVALID_VALUE;
     if (gx == 0u || gy == 0u || gz == 0u) {
         lt_wput(LT_W_LBLKSHP, LT_EBAD, "grid", 0u, gx, gy * gz);
@@ -1829,6 +1870,7 @@ cuStreamSynchronize(void *s)
 
     if (!ready)    return CUDA_ERROR_NOT_INITIALIZED;
     if (!isstr(s)) return CUDA_ERROR_INVALID_HANDLE;
+    prdrn();
     return CUDA_SUCCESS;
 }
 
@@ -1943,6 +1985,7 @@ cuEventSynchronize(void *e)
 
     if (!ready)    return CUDA_ERROR_NOT_INITIALIZED;
     if (v == NULL) return CUDA_ERROR_INVALID_HANDLE;
+    prdrn();
     return CUDA_SUCCESS;
 }
 

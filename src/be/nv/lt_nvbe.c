@@ -295,8 +295,8 @@ static void bedge(lt_nmod_t *m, const lt_blk_t *b, uint32_t i)
     if (lb < 0 || (uint32_t)lb >= b->nlbl) return;
     if (b->lbl[lb].at < 0 || (uint32_t)b->lbl[lb].at > i) return;
     if (m->lv.nlp >= LT_MAX_NVLP) { m->lv.lpof = 1u; return; }
-    m->lv.lpt[m->lv.nlp] = (uint16_t)b->lbl[lb].at;
-    m->lv.lpi[m->lv.nlp] = (uint16_t)i;
+    m->lv.lpt[m->lv.nlp] = (uint32_t)b->lbl[lb].at;
+    m->lv.lpi[m->lv.nlp] = i;
     m->lv.nlp++;
 }
 
@@ -347,12 +347,12 @@ static void fkeep(lt_nmod_t *m, uint32_t i, uint32_t cb, const lt_bin_t *n)
             int32_t v = n->a[k] + (int32_t)d;
 
             if (v < 0 || (uint32_t)v >= LT_MAX_BVAL) continue;
-            if (m->lv.lo[v] == LT_NV_NOIX) {
-                m->lv.lo[v] = (uint16_t)i;
+            if (m->lv.lo[v] == LT_NV_NOAT) {
+                m->lv.lo[v] = i;
                 m->lv.bk[v] = (uint16_t)cb;
                 m->lv.lc[v] = 0u;
             }
-            m->lv.hi[v] = (uint16_t)i;
+            m->lv.hi[v] = i;
         }
     }
 }
@@ -376,15 +376,15 @@ static void vscan(lt_nmod_t *m, const lt_blk_t *b)
             int32_t v = n->a[k];
 
             if (v < 0 || (uint32_t)v >= LT_MAX_BVAL) continue;
-            if (m->lv.lo[v] != LT_NV_NOIX) {
+            if (m->lv.lo[v] != LT_NV_NOAT) {
                 if (m->lv.bk[v] != (uint16_t)cb) m->lv.lc[v] = 0u;
             } else {
-                m->lv.lo[v] = (uint16_t)i;
+                m->lv.lo[v] = i;
                 m->lv.bk[v] = (uint16_t)cb;
                 m->lv.lc[v] = (k == 0u && k0 == 1u
                                && rdtoo(n, v, ke) == 0) ? 1u : 0u;
             }
-            m->lv.hi[v] = (uint16_t)i;
+            m->lv.hi[v] = i;
         }
         fkeep(m, i, cb, n);
     }
@@ -400,7 +400,7 @@ static void merge(lt_nmod_t *m)
 
         for (uint32_t a = 0; a < m->lv.nlp; a++)
             for (uint32_t c = 0; c < m->lv.nlp; c++) {
-                uint16_t t = m->lv.lpt[c], e = m->lv.lpi[c];
+                uint32_t t = m->lv.lpt[c], e = m->lv.lpi[c];
 
                 if (a == c || m->lv.lpt[a] > e || m->lv.lpi[a] < t) continue;
                 if (t < m->lv.lpt[a]) { m->lv.lpt[a] = t; ch = 1u; }
@@ -417,7 +417,7 @@ static void strch(lt_nmod_t *m, const lt_blk_t *b)
 
     if (m->lv.lpof != 0u) {
         m->lv.lpt[0] = 0u;
-        m->lv.lpi[0] = (uint16_t)(b->nins > 0u ? b->nins - 1u : 0u);
+        m->lv.lpi[0] = b->nins > 0u ? b->nins - 1u : 0u;
         m->lv.nlp    = 1u;
     } else {
         merge(m);
@@ -425,7 +425,7 @@ static void strch(lt_nmod_t *m, const lt_blk_t *b)
     for (uint32_t v = 0; v < b->nval; v++) {
         /* A value mentioned only in the block that defines it is dead
            everywhere else, so no loop can lengthen it. */
-        if (m->lv.lo[v] == LT_NV_NOIX || m->lv.lc[v] != 0u) continue;
+        if (m->lv.lo[v] == LT_NV_NOAT || m->lv.lc[v] != 0u) continue;
         for (uint32_t a = 0; a < m->lv.nlp; a++) {
             if (m->lv.hi[v] < m->lv.lpt[a] || m->lv.lo[v] > m->lv.lpi[a])
                 continue;
@@ -447,8 +447,8 @@ static uint32_t pick(const lt_nmod_t *m, uint32_t w, uint32_t lo)
     for (uint32_t r = m->rbas; r + w <= m->rtop; r += w) {
         /* >= and not >, so a destination cannot take the register of an
            operand dying here: a lowering may read it a few words on. */
-        if (m->lv.ru[r] != LT_NV_NOIX && m->lv.ru[r] >= lo) continue;
-        if (w == 2u && m->lv.ru[r + 1u] != LT_NV_NOIX
+        if (m->lv.ru[r] != LT_NV_NOAT && m->lv.ru[r] >= lo) continue;
+        if (w == 2u && m->lv.ru[r + 1u] != LT_NV_NOAT
             && m->lv.ru[r + 1u] >= lo) continue;
         return r;
     }
@@ -485,7 +485,7 @@ static lt_res_t plan(lt_nmod_t *m, const lt_blk_t *b)
             uint32_t w, r;
 
             if (v < 0 || (uint32_t)v >= LT_MAX_BVAL) continue;
-            if (m->lv.lo[v] == LT_NV_NOIX || m->reg[v] != LT_NV_RZ) continue;
+            if (m->lv.lo[v] == LT_NV_NOAT || m->reg[v] != LT_NV_RZ) continue;
             w = wide(b, v) + 1u;
             r = pick(m, w, m->lv.lo[v]);
             if (r >= m->rtop)
@@ -5428,9 +5428,6 @@ nchk(const lt_nmod_t *m, const lt_blk_t *b)
     assert(m != NULL);
     assert(b != NULL);
 
-    if (b->nins >= LT_NV_NOIX || b->nval >= LT_NV_NOIX)
-        return LT_WHY(LT_W_TOOIDX, LT_EHOLE, NULL, 0u,
-                      (b->nins > b->nval) ? b->nins : b->nval, LT_NV_NOIX);
     if (lt_bdef(b) != LT_OK) return LT_EHOLE;
     if (lanesk(b)) return LT_WHY(LT_W_LANEDIV, LT_EHOLE, NULL, 0u, 0u, 0u);
     if (m->w64 != 0u && wleak(b))

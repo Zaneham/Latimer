@@ -1985,7 +1985,7 @@ static void sreg(lt_amod_t *a, const lt_bin_t *n)
         if (w) vop1(a, I_MOV, d + 1u, S_A + 1u);
         return;
     case LT_SR_STACK:
-        vop1(a, I_MOV, d, imm(a, (int64_t)a->lmem));
+        vop1(a, I_MOV, d, imm(a, (int64_t)a->stk));
         break;
     default:
         nope(a, LT_W_NOOP, LT_EHOLE, lt_irnm(n->op), n->line);
@@ -4004,6 +4004,15 @@ static int hused(const lt_bin_t *n)
     return n->op == (uint8_t)LT_IR_CVT && half(LT_CSTY(n->imm)) != 0;
 }
 
+static int fused(const lt_bin_t *n)
+{
+    assert(n != NULL);
+    assert(n->op < LT_IR_COUNT);
+
+    return n->op == (uint8_t)LT_IR_LLOAD || n->op == (uint8_t)LT_IR_LSTORE
+        || (n->op == (uint8_t)LT_IR_SREG && n->imm == (int64_t)LT_SR_SMEM);
+}
+
 static lt_res_t plan(lt_amod_t *a, const lt_blk_t *b)
 {
     lt_res_t r;
@@ -4019,7 +4028,7 @@ static lt_res_t plan(lt_amod_t *a, const lt_blk_t *b)
     a->nfrg  = 0u;
     a->wave  = b->wave;
     a->smem  = b->smem;
-    a->lmem  = b->lmem;
+    a->lmem  = a->stk = b->lmem;
     a->gbl   = (b->gmem != 0u) ? 1u : 0u;
     a->gsz   = b->gmem;
     a->trp   = 0u;
@@ -4035,9 +4044,7 @@ static lt_res_t plan(lt_amod_t *a, const lt_blk_t *b)
 
         scan(a, b, n);
         if (hused(n) != 0 && a->hb == 0u) a->hb = 1u;
-        if (n->op == (uint8_t)LT_IR_LLOAD
-            || n->op == (uint8_t)LT_IR_LSTORE)
-            a->flat = 1u;
+        if (fused(n) != 0) a->flat = 1u;
         if (n->na == 0u || (lt_ir_ops[n->op].flags & LT_IF_SINK) != 0u) continue;
         if (n->a[0] < 0 || (uint32_t)n->a[0] >= LT_MAX_BVAL) return LT_EBAD;
     }

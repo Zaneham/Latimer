@@ -67,6 +67,7 @@
 #define X_PAD   64u
 #define X_TAIL  (-2)
 #define X_STOP  (-3)
+#define X_ROOM  65536u
 #define LT_PAGE 4096
 
 /* ---- Bytes ---- */
@@ -1664,6 +1665,16 @@ static void emask(lt_xmod_t *x, const lt_bin_t *n)
 
 /* ---- Frame ---- */
 
+static int room(const lt_xmod_t *x)
+{
+    assert(x != NULL);
+    assert(X_ROOM < LT_MAX_CODE);
+
+    if (x->clen + X_ROOM <= LT_MAX_CODE) return 1;
+    (void)LT_WHY(LT_W_CODEFULL, LT_EFULL, NULL, 0u, x->clen, LT_MAX_CODE);
+    return 0;
+}
+
 static int sized(const lt_blk_t *b)
 {
     assert(b != NULL);
@@ -3009,8 +3020,7 @@ lt_xemit(lt_xmod_t *x, const lt_blk_t *b)
     int      dbg = lt_dbon();
 
     if (!sized(b)) return LT_EFULL;
-    if (lt_bfix(b) != LT_OK) return LT_EHOLE;
-    if (lt_bdef(b) != LT_OK) return LT_EHOLE;
+    if (lt_bfix(b) != LT_OK || lt_bdef(b) != LT_OK) return LT_EHOLE;
 
     x->gath = (uint32_t)lt_blsk(b);
     x->rdv  = x->gath | (uint32_t)lt_bbsk(b);
@@ -3033,6 +3043,7 @@ lt_xemit(lt_xmod_t *x, const lt_blk_t *b)
     lane = looph(x, &done);
 
     for (uint32_t i = 0; i < b->nins; i++) {
+        if (!room(x)) return LT_EFULL;
         marks(x, b, i);
         if (dbg) stopck(x, i);
         x->opix = i;

@@ -488,7 +488,7 @@ static void wr(uint64_t *lo, uint64_t *hi, uint32_t h, uint32_t l, uint64_t v)
 static lt_res_t wslot(uint64_t *lo, uint64_t *hi, uint32_t j,
                       const lt_ssrc_t *s, uint32_t mods)
 {
-    const lt_sslot_t *sc = &lt_sslot[mods > 1u ? 1u : 0u][j];
+    const lt_sslot_t *sc = &lt_sslot[mods == 2u ? 1u : 0u][j];
 
     assert(lo != NULL && hi != NULL && s != NULL);
     assert(j < 3u);
@@ -514,6 +514,10 @@ static lt_res_t wslot(uint64_t *lo, uint64_t *hi, uint32_t j,
     case LT_SK_NONE:
     case LT_SK_COUNT:
     default:
+        return LT_OK;
+    }
+    if (mods == 3u) {
+        if (j == 1u && s->kind != LT_SK_IMM) wr(lo, hi, sc->neg, sc->neg, s->neg);
         return LT_OK;
     }
     if (mods != 0u && s->kind != LT_SK_IMM) {

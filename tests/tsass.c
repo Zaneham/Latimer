@@ -363,7 +363,14 @@ static uint8_t   ON[LT_SN_COUNT];
 
 static void xmod(uint32_t k, uint32_t j, uint32_t mods, uint32_t pat)
 {
-    const lt_sslot_t *sl = &lt_sslot[mods > 1u ? 1u : 0u][j];
+    const lt_sslot_t *sl = &lt_sslot[mods == 2u ? 1u : 0u][j];
+
+    if (mods == 3u) {
+        if (j != 1u) return;
+        put(sl->neg, sl->neg, 1);
+        X[k].neg = 1;
+        return;
+    }
 
     put(sl->neg, sl->neg, 1);
     put(sl->abs, sl->abs, pat & 1u);

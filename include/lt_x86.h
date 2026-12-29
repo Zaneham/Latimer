@@ -15,10 +15,10 @@
 
 /* ---- Ceilings ---- */
 
-#define LT_MAX_CODE  (1024u * 1024u)
-#define LT_MAX_XFIX  16384u
+#define LT_MAX_CODE  (16u * 1024u * 1024u)
+#define LT_MAX_XFIX  262144u
 #define LT_MAX_XSLAB (64u * 1024u * 1024u)
-#define LT_MAX_XBAR  8192u
+#define LT_MAX_XBAR  32768u
 #define LT_MAX_XDEP  16u
 #define LT_MAX_XREG  4u
 #define LT_MAX_XLOK  64u

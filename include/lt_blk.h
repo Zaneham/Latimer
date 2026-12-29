@@ -15,10 +15,10 @@
 
 /* ---- Ceilings ---- */
 
-#define LT_MAX_BINS  65536u
-#define LT_MAX_BVAL  65536u
+#define LT_MAX_BINS  262144u
+#define LT_MAX_BVAL  262144u
 #define LT_MAX_VMAP  16384u
-#define LT_MAX_BLBL  1024u
+#define LT_MAX_BLBL  4096u
 #define LT_MAX_VNAME 24u
 #define LT_MAX_GDAT  (64u * 1024u)
 
@@ -52,6 +52,9 @@ typedef struct {
     uint32_t smem;
     uint32_t gmem;
     uint32_t wave;
+    uint32_t pat;
+    uint32_t psz;
+    uint32_t rsm;
     uint8_t  gdat[LT_MAX_GDAT];
 } lt_blk_t;
 
@@ -82,6 +85,15 @@ uint32_t lt_bnarg(const lt_blk_t *b);
 lt_res_t lt_bdef(const lt_blk_t *b);
 int      lt_blsk(const lt_blk_t *b);
 int      lt_bbsk(const lt_blk_t *b);
+
+typedef struct {
+    uint64_t       at;
+    uint64_t       len;
+    const uint8_t *p;
+} lt_prng_t;
+
+uint32_t lt_bprn(uint8_t *ring, uint32_t size, const lt_prng_t *rg,
+                 uint32_t nrg, char *out, uint32_t max, uint32_t *lost);
 
 void     lt_vini(lt_vmap_t *m);
 int32_t  lt_vget(lt_vmap_t *m, lt_blk_t *b, const char *s, uint32_t n);

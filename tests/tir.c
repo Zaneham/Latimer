@@ -267,3 +267,79 @@ static void ir15(void)
     PASS();
 }
 TH_REG("ir", 15, "a dump says which rounding an operation asked for", ir15)
+
+/* ---- The printf ring ---- */
+
+static uint8_t RING[256];
+static char    PTXT[64];
+static char    POUT[256];
+static uint32_t PLOST;
+
+static uint32_t prrec(uint32_t at, const char *fmt, uint32_t n,
+                      const void *arg, uint32_t len)
+{
+    uint64_t fp = (uint64_t)(uintptr_t)fmt;
+
+    memcpy(RING + 8u + at, &fp, 8u);
+    memcpy(RING + 16u + at, &n, 4u);
+    memcpy(RING + 24u + at, arg, len);
+    return at + 16u + 8u * n;
+}
+
+static uint32_t prgo(uint32_t used)
+{
+    lt_prng_t r[1];
+
+    r[0].at  = (uint64_t)(uintptr_t)PTXT;
+    r[0].len = sizeof PTXT;
+    r[0].p   = (const uint8_t *)PTXT;
+    memcpy(RING, &used, 4u);
+    return lt_bprn(RING, (uint32_t)sizeof RING, r, 1u, POUT,
+                   (uint32_t)sizeof POUT, &PLOST);
+}
+
+static void ir18(void)
+{
+    struct { uint64_t s; int32_t d; uint32_t pad; double f; int64_t q; } a;
+    int32_t  b = -7;
+    uint32_t at;
+
+    memset(RING, 0, sizeof RING);
+    memset(PTXT, 0, sizeof PTXT);
+    strcpy(PTXT, "%s:%d %5.2f %lld%%\n");
+    strcpy(PTXT + 32, "here");
+    strcpy(PTXT + 40, "<%3d>");
+    memset(&a, 0, sizeof a);
+    a.s = (uint64_t)(uintptr_t)(PTXT + 32);
+    a.d = -3; a.f = 1.5; a.q = -5000000000ll;
+    at = prrec(0u, PTXT, 4u, &a, (uint32_t)sizeof a);
+    at = prrec(at, PTXT + 40, 1u, &b, 4u);
+
+    CHEQI(prgo(at), 32u);
+    CHSTR(POUT, "here:-3  1.50 -5000000000%\n< -7>");
+    CHEQI(prgo(at), 0u);
+    PASS();
+}
+TH_REG("ir", 18, "a drained ring reads back as the lines the kernel printed, once", ir18)
+
+static void ir19(void)
+{
+    uint64_t far = 16u;
+    uint32_t at;
+
+    memset(RING, 0, sizeof RING);
+    memset(PTXT, 0, sizeof PTXT);
+    strcpy(PTXT, "a%sb\n");
+    at = prrec(0u, PTXT, 1u, &far, 8u);
+    CHEQI(prgo(at), 5u);
+    CHSTR(POUT, "a%sb\n");
+
+    at = prrec(0u, (const char *)(uintptr_t)16u, 1u, &far, 8u);
+    CHEQI(prgo(at), 0u);
+
+    at = prrec(0u, PTXT, 1u, &far, 8u);
+    CHEQI(prgo(at + 4096u), 5u);
+    CHEQI(prgo(8u), 0u);
+    PASS();
+}
+TH_REG("ir", 19, "a string or a format the host cannot reach prints nothing it has not got", ir19)

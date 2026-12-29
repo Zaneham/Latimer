@@ -35,7 +35,10 @@ isa     sass
 format  sm70p
 source  probed-driver-sm89
 
-insn imadhi     op=0x027 alu 1,4,5,6 srcs 0,1,2  in sm70..  dst=23:16 sgn=73
+# pd is the carry out of the whole 64 bit sum, product plus pair, whichever
+# way sgn is set. x=74 carries one in through x1. Both per
+# pythia/asm/lt_mhic.sass on the card.
+insn imadhi     op=0x027 alu 1,4,5,6 srcs 0,1,2  in sm70..  dst=23:16 sgn=73 pd=83:81 x=74 x1=89:87 xn1=90
 
 # .target alone does not choose what the driver compiles for, so PTX that says
 # sm_70 comes back as sm89 code on an sm89 card. cuLinkCreate with
@@ -49,7 +52,9 @@ insn imadhi     op=0x027 alu 1,4,5,6 srcs 0,1,2  in sm70..  dst=23:16 sgn=73
 # parameter, form 4 from a float literal. min.f64 and max.f64 use it for the
 # high word, which is why it shows up in those. Form 6 never appeared.
 
-insn fsel       op=0x008 alu 1,4,5   srcs 0,1    in sm80..  dst=23:16 ps=89:87 pn=90
+# Both slots carry a negate and an abs, and the negate is a sign flip that
+# leaves a NaN's payload alone. Per pythia/asm/lt_negb.sass.
+insn fsel       op=0x008 alu 1,4,5   srcs 0,1 mods in sm80..  dst=23:16 ps=89:87 pn=90
 
 # fdivchk is the test div.rn.f32 runs before it trusts the fast reciprocal.
 # It reads the dividend and the divisor and sets the predicate guarding the
@@ -210,7 +215,8 @@ insn bra        op=0x944 fixed  in sm70..  is branch rel off  ps=89:87 pn=90 off
 # So the entry stays where the probe reached until something measures lower.
 
 insn uimad      op=0x0a4 alu 1,2,4 srcs 0,1,2  in sm80..  udst=21:16 pd=83:81
-insn uimad64    op=0x0a5 alu 1,2,4 srcs 0,1,2  in sm80..  udst=21:16 pd=83:81 sgn=73
+# 74 and 90:87 are the carry in, as on imad64, per pythia/asm/lt_ucar.sass.
+insn uimad64    op=0x0a5 alu 1,2,4 srcs 0,1,2  in sm80..  udst=21:16 pd=83:81 sgn=73 x=74 x1=89:87 xn1=90
 
 # uflo and upopc. Driven from a uniform register set by hand: 0xF0F0F0F0
 # gave 31 and 16, 0x00000100 gave 8 and 1, 0x0000000F gave 3 and 4,
@@ -359,7 +365,10 @@ insn pcpair     op=0x34e fixed  in sm89..  dst=23:16
 
 # The range carries back to sm86 on the same cross-target sweep meet names
 # above, and no further for the same reason.
-insn p2r        op=0x003 alu 4     srcs 0,1    in sm86..  dst=23:16
+# dsel is the byte the predicates go to, and the other three come from slot a,
+# per pythia/asm/lt_p2rb.sass.
+insn p2r        op=0x003 alu 4     srcs 0,1    in sm86..  dst=23:16 dsel=77:76
+insn r2p        op=0x004 alu 4     srcs 0,1    in sm89..
 
 # break is the fifth member of the barrier family, sitting between bsync at
 # 0x941 and call at 0x943, and the name is what it does to a convergence
@@ -706,7 +715,7 @@ insn barred     op=0x11c alu 1  srcs 0,1  in sm80..  dst=23:16 pd=83:81
 # writes this bit for sync and for reduce and never for arrive, and the
 # reading above is what the one experiment that varies nothing else says.
 
-fields bar op=0xb1d al=80
+fields bar op=0xb1d al=80 bmod=78:77 brop=75:74 idx=57:54 cnt=53:42 ps=89:87 pn=90
 
 # brx is the jump table branch, from brx.idx over a .branchtargets list. The
 # driver builds the table in the constant bank at 0x8000, indexes it with an
@@ -855,7 +864,26 @@ insn membar2    op=0x9ab fixed  in sm75..
 
 fields imad     x=74 x1=89:87 xn1=90
 fields imad64   x=74 x1=89:87 xn1=90
-fields lea      x1=89:87 xn1=90
+fields lea      x1=89:87 xn1=90 sx=73
+fields ulea     x1=89:87 xn1=90 sx=73
+
+# sx goes with hi and faults without it. It fills the bits hi shifts in from
+# source nought's own sign, and source two is not read at all. The driver
+# sets it for nearly every 32 bit index it scales into a 64 bit address, so
+# leaving it out is right until the index is negative. ulea has the same bit
+# and the same carry in, both asked on the card. Per pythia/asm/lt_leasx.sass
+# and pythia/asm/lt_ucar.sass.
+
+# ---- The eight bit floats ----
+#
+# f2fp with 74:73 and 90:87 set is not the pack. 74:73=3 with 90:87=4 opens
+# bytes nought and one of source one from e4m3 into two halves, all 256 of
+# them as the format says and a NaN as 0x7FFF. 77=1 with 90:87=9 rounds one
+# binary32 to an e4m3 byte, to nearest even, and anything too big, infinity
+# with it, stops at 448. bf16 clear in the second makes it e5m2, which the
+# card answers and nothing here lowers. Per pythia/asm/lt_fp8.sass.
+
+fields f2fp     s8=74:73 d8=77 k8=90:87
 
 # ---- A bit at 76 on the global load and store ----
 #
@@ -967,6 +995,9 @@ insn depbar     op=0x91a fixed  in sm80..
 # and the comment above isspc has the three kernels that settled it. msk is
 # pmevent's sixteen-bit literal, which is a number rather than a mode.
 
+vals dsel   numeric
+vals s8     numeric
+vals k8     numeric
 vals goff   numeric
 vals soff   numeric
 vals msk    numeric

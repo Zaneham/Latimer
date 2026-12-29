@@ -1303,6 +1303,9 @@ lt_aord(const lt_blk_t *b)
     d.smem = b->smem;
     d.gmem = b->gmem;
     d.wave = b->wave;
+    d.pat  = b->pat;
+    d.psz  = b->psz;
+    d.rsm  = b->rsm;
     if (owrit(&o, b, &d) != LT_OK) return NULL;
     return &d;
 }

@@ -896,8 +896,10 @@ lower fsetp     f32   mod f.geu.xor.ftz -> fftz %t, %0 ; fftz %u, %1 ; cmp %pd, 
 lower fsetp     f32   mod f.num.xor.ftz -> fftz %t, %0 ; fftz %u, %1 ; cmp %pd, %t, %u @num ; bxor %pd, %pd, %acc
 lower fsetp     f32   mod f.nan.xor.ftz -> fftz %t, %0 ; fftz %u, %1 ; cmp %pd, %t, %u @nan ; bxor %pd, %pd, %acc
 
-lower mufu      f32   mod cos    -> fcos  %dst, %1
-lower mufu      f32   mod sin    -> fsin  %dst, %1
+# The card's sin and cos count in turns. cos of a quarter is nought and sin of
+# it is one, and the driver multiplies by one over two pi before it asks. Two
+# pi is not a literal a rule can hold, so both are written out in
+# src/fe/sass/lt_slow.c. Per pythia/asm/lt_trig.sass.
 lower mufu      f32   mod exp2   -> fexp2 %dst, %1
 lower mufu      f32   mod log2   -> flog2 %dst, %1
 lower mufu      f32   mod rcp    -> frcp  %dst, %1
@@ -947,6 +949,8 @@ lower hmul2     f16   -> fmul %t, %0.lo16, %1.lo16 ; fmul %u, %0.hi16, %1.hi16 ;
 lower hfma2     f16   -> fma %t, %0.lo16, %1.lo16, %2.lo16 ; fma %u, %0.hi16, %1.hi16, %2.hi16 ; bshl %t, %t, 16 :b32 ; bshr %t, %t, 16 :b32 ; bshl %u, %u, 16 :b32 ; bor %dst, %t, %u :b32
 lower hadd2     f32   mod cvt -> mov %t, %1.lo16 :f16 ; cvt %dst, %t
 refuse hadd2    mod f32  nosource
+lower hadd2     f32   mod cvt2 -> mov %t, %2.lo16 :f16 ; cvt %dst, %t
+refuse hadd2    mod far  nosource
 
 lower ldg       u8    mod u8     -> load %dst, %base, %off
 lower ldg       i8    mod s8     -> load %dst, %base, %off

@@ -3828,6 +3828,7 @@ let read_sins path name rest =
     | "srcs" :: s :: r -> srcs := smask_of path s; scan r
     | "mods" :: r -> mods := 1; scan r
     | "mods16" :: r -> mods := 2; scan r
+    | "negb" :: r -> mods := 3; scan r
     | "in" :: rng :: r -> let (l, h) = range path rng in lo := l; hi := h; scan r
     | "rel" :: f :: r -> rel := f; fl := "LT_SF_REL" :: !fl; scan r
     | "is" :: r ->
@@ -3957,9 +3958,10 @@ let check_sins path sp names =
             | Some x -> x
             | None -> die path (Printf.sprintf "%s uses undefined form %d" i.smn f) in
           let pre = if i.smods = 2 then "h" else "" in
-          let live = (if i.ssrcs land 1 <> 0 then [ pre ^ "a" ] else [])
+          let one = i.smods = 3 in
+          let live = (if i.ssrcs land 1 <> 0 && not one then [ pre ^ "a" ] else [])
                    @ (if (i.ssrcs lsr fm.bsrc) land 1 <> 0 then [ pre ^ "b" ] else [])
-                   @ (if (i.ssrcs lsr fm.csrc) land 1 <> 0 then [ pre ^ "c" ] else []) in
+                   @ (if (i.ssrcs lsr fm.csrc) land 1 <> 0 && not one then [ pre ^ "c" ] else []) in
           List.iter (fun n ->
             List.iter (fun key ->
               match modbit n key with
@@ -3968,7 +3970,8 @@ let check_sins path sp names =
                 List.iter (fun g ->
                   if overlap m g then
                     die path (Printf.sprintf "%s field %s overlaps the %s modifier"
-                                i.smn g.fnm m.fnm)) all) [ "neg"; "abs"; "swz" ]) live
+                                i.smn g.fnm m.fnm)) all)
+              (if i.smods = 3 then [ "neg" ] else [ "neg"; "abs"; "swz" ])) live
         end
       done) sp.sinsns
 

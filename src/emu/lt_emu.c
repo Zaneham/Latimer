@@ -231,7 +231,7 @@ static const char *
 named(int32_t v)
 {
     assert(LT_MAX_VMAP < 65536u);
-    assert(LT_MAX_BVAL <= 65536u);
+    assert(sizeof NMIX / sizeof NMIX[0] == LT_MAX_BVAL);
 
     if (v < 0 || (uint32_t)v >= LT_MAX_BVAL || NMIX[v] == 0u) return NULL;
     return VMAP.e[NMIX[v] - 1u].name;
