@@ -76,6 +76,8 @@ int lt_evhas(void);
 #define RN_KERN  1024u
 #define RN_SHOW  4u
 #define RN_TSET  16u
+#define RN_SARG  32u
+#define RN_SPTH  260u
 #define LT_RN_EARG 2
 #define RN_CFLT  5
 #define RN_DONE  6
@@ -124,6 +126,8 @@ static lt_tarch_t  TARCH = LT_T_UNK;
 static lt_tcfg_t   TCFG;
 static const char *TSET[RN_TSET];
 static uint32_t    NTSET;
+static const char *SARG[RN_SARG];
+static uint32_t    NSARG;
 static uint32_t    TW[RN_IMG / 4u];
 static uint32_t    NTW;
 static uint64_t    ESEED = 1u;
@@ -347,6 +351,215 @@ static int aptx(uint32_t fn, uint64_t base)
     return 0;
 }
 
+/* ---- What the run states ---- */
+
+typedef enum { SA_VAL = 0, SA_IN, SA_IO, SA_OUT } sakind_t;
+
+typedef struct {
+    sakind_t kind;
+    uint32_t val;
+    uint32_t at;
+    uint32_t bytes;
+    char     path[RN_SPTH];
+} sarg_t;
+
+static sarg_t SA[RN_SARG];
+
+static uint32_t slurp(const char *path, void *into, uint32_t cap);
+
+static int isspec(const char *a)
+{
+    assert(a != NULL);
+    assert(RN_SARG != 0u);
+
+    return strncmp(a, "in:", 3u) == 0 || strncmp(a, "out:", 4u) == 0
+        || strncmp(a, "io:", 3u) == 0 || strncmp(a, "u32:", 4u) == 0
+        || strncmp(a, "i32:", 4u) == 0 || strncmp(a, "f32:", 4u) == 0;
+}
+
+static int snum(const char *s, const char *r, sarg_t *o)
+{
+    char *end = NULL;
+    float f;
+
+    assert(s != NULL && r != NULL);
+    assert(o != NULL);
+
+    if (s[0] == 'f') {
+        f = strtof(r, &end);
+        memcpy(&o->val, &f, 4u);
+    } else if (s[0] == 'u') {
+        o->val = (uint32_t)strtoul(r, &end, 0);
+    } else {
+        o->val = (uint32_t)strtol(r, &end, 0);
+    }
+    return (r[0] == '\0' || end == NULL || *end != '\0') ? -1 : 0;
+}
+
+static int sread(const char *s, sarg_t *o)
+{
+    const char   *r = strchr(s, ':');
+    const char   *cut;
+    char         *end = NULL;
+    unsigned long b;
+    size_t        n;
+
+    assert(s != NULL && o != NULL);
+    assert(isspec(s));
+
+    memset(o, 0, sizeof *o);
+    if (r == NULL) return -1;
+    r++;
+    if (s[0] == 'u' || s[0] == 'f' || s[1] == '3') return snum(s, r, o);
+    o->kind = (s[0] == 'o') ? SA_OUT : (s[1] == 'n') ? SA_IN : SA_IO;
+    n = strlen(r);
+    if (o->kind == SA_OUT) {
+        cut = strrchr(r, ':');
+        if (cut == NULL) return -1;
+        n = (size_t)(cut - r);
+        b = strtoul(cut + 1, &end, 0);
+        if (cut[1] == '\0' || end == NULL || *end != '\0') return -1;
+        if (b == 0ul || b > RN_SCR - RN_HEAD) return -1;
+        o->bytes = (uint32_t)b;
+    }
+    if (n == 0u || n >= sizeof o->path) return -1;
+    memcpy(o->path, r, n);
+    o->path[n] = '\0';
+    return 0;
+}
+
+static int swant(uint32_t i, const char *what)
+{
+    assert(i < RN_SARG);
+    assert(what != NULL);
+
+    fprintf(stderr, "ltrun: argument %u wants %s, and the run states %s\n",
+            i + 1u, what, SARG[i]);
+    NREF++;
+    return -1;
+}
+
+static int scount(uint32_t takes)
+{
+    assert(NSARG <= RN_SARG);
+    assert(takes != NSARG);
+
+    fprintf(stderr, "ltrun: the kernel takes %u argument%s and the run states "
+            "%u\n", takes, takes == 1u ? "" : "s", NSARG);
+    NREF++;
+    return -1;
+}
+
+static int sbuf(uint32_t i, uint32_t j)
+{
+    sarg_t  *a = &SA[i];
+    uint32_t n;
+
+    assert(i < RN_SARG);
+    assert(GAP != 0u && GAP < RN_SCR);
+
+    if (a->kind == SA_VAL) return swant(i, "a buffer");
+    a->at = RN_HEAD + j * GAP;
+    if (a->at + GAP > RN_SCR) return swant(i, "more scratch than is left");
+    if (a->kind == SA_OUT) {
+        if (a->bytes > GAP) return swant(i, "a smaller buffer");
+        memset(SCR + a->at, 0, a->bytes);
+        return 0;
+    }
+    n = slurp(a->path, GOT, GAP + 1u);
+    if (n == 0u) { NREF++; return -1; }
+    if (n > GAP) return swant(i, "a smaller file");
+    memcpy(SCR + a->at, GOT, n);
+    a->bytes = n;
+    return 0;
+}
+
+static int sptx(uint32_t fn)
+{
+    const lt_pfn_t *f = &PM.fns[fn];
+    uint32_t        j = 0u;
+
+    assert(fn < PM.nfn);
+    assert(NSARG <= RN_SARG);
+
+    if (f->nparam != NSARG) return scount(f->nparam);
+    for (uint32_t i = 0; i < f->nparam && i < RN_SARG; i++) {
+        if (f->psz[i] == 8u) {
+            if (sbuf(i, j++) != 0) return -1;
+            continue;
+        }
+        if (SA[i].kind != SA_VAL || f->psz[i] > 4u) return swant(i, "a value");
+        LN.arg[i] = SA[i].val;
+    }
+    return 0;
+}
+
+static int sprm(void)
+{
+    uint32_t i = 0u, j = 0u, vis = 0u;
+
+    assert(PR.n <= LT_MAX_KPRM);
+    assert(NSARG <= RN_SARG);
+
+    for (uint32_t k = 0; k < PR.n && k < LT_MAX_KPRM; k++)
+        if (PR.a[k].kind != LT_KK_HID) vis++;
+    if (vis != NSARG) return scount(vis);
+    for (uint32_t k = 0; k < PR.n && k < LT_MAX_KPRM; k++) {
+        const lt_karg_t *a = &PR.a[k];
+
+        if (a->kind == LT_KK_HID) continue;
+        if (a->kind == LT_KK_PTR || (a->kind == LT_KK_WORD && a->siz == 8u)) {
+            if (sbuf(i++, j++) != 0) return -1;
+            continue;
+        }
+        if (SA[i].kind != SA_VAL || a->siz > 4u || a->off + a->siz > RN_PRM)
+            return swant(i, "a value");
+        for (uint32_t b = 0; b < a->siz; b++)
+            PBLK[a->off + b] = (uint8_t)(SA[i].val >> (b * 8u));
+        i++;
+    }
+    return 0;
+}
+
+static int shand(void)
+{
+    assert(NSARG <= RN_SARG);
+    assert(sizeof SCR == RN_SCR);
+
+    for (uint32_t i = 0; i < NSARG && i < RN_SARG; i++) {
+        const sarg_t *a = &SA[i];
+        FILE         *f;
+        size_t        w;
+
+        if (a->kind != SA_OUT && a->kind != SA_IO) continue;
+        if (a->at + a->bytes > RN_SCR) return 1;
+        f = fopen(a->path, "wb");
+        if (f == NULL) {
+            fprintf(stderr, "ltrun: cannot write %s\n", a->path);
+            return 1;
+        }
+        w = fwrite(SCR + a->at, 1u, a->bytes, f);
+        if (fclose(f) != 0 || w != a->bytes) {
+            fprintf(stderr, "ltrun: %s came out short\n", a->path);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int sgate(void)
+{
+    assert(NSARG <= RN_SARG);
+    assert(ISA != LT_ISA_UNK);
+
+    if (NSARG == 0u) return 0;
+    if (ISA != LT_ISA_TTX && (EMU || HOST == HD_CPU)) return 0;
+    fprintf(stderr, "ltrun: stated arguments run on this CPU and under the "
+            "emulator, and Tensix takes its state by name\n");
+    NREF++;
+    return 1;
+}
+
 /* ---- What came back ---- */
 
 static void dwords(uint32_t at, uint32_t end)
@@ -446,7 +659,7 @@ static int verdict(const char *name, const char *on)
 {
     if (DOCTOR) return vcheck();
     report(name, on);
-    return 0;
+    return shand();
 }
 
 /* ---- One launch on this CPU ---- */
@@ -468,9 +681,12 @@ static int args1(const char *name, uint32_t fn)
         GAP    = LT_T_DSIZE;
         return 0;
     }
-    if (ISA == LT_ISA_PTX)
-        return aptx(fn, (uint64_t)(uintptr_t)(SCR + RN_HEAD));
-    return aprm(name);
+    if (ISA == LT_ISA_PTX) {
+        if (aptx(fn, (uint64_t)(uintptr_t)(SCR + RN_HEAD)) != 0) return -1;
+        return NSARG != 0u ? sptx(fn) : 0;
+    }
+    if (aprm(name) != 0) return -1;
+    return NSARG != 0u ? sprm() : 0;
 }
 
 static int launch(const char *name, int64_t bud)
@@ -1323,7 +1539,7 @@ static int runemu(const char *name, uint32_t fn)
     lt_dbarm(0);
     if (!QUIET) printf("ltrun: emulated, %u problem%s\n", nf, nf == 1u ? "" : "s");
     NRAN++;
-    (void)verdict(name, "the emulator");
+    if (verdict(name, "the emulator") != 0) return 1;
     return nf != 0u;
 }
 
@@ -1335,8 +1551,9 @@ static int one(const char *name, uint32_t fn)
     assert(ISA != LT_ISA_UNK);
 
     lt_wclr();
-    if (EMU) return runemu(name, fn);
     if (ISA == LT_ISA_TTX && !HOSTSET) HOST = HD_CPU;
+    if (sgate() != 0) return 1;
+    if (EMU) return runemu(name, fn);
     if (HOST == HD_NV)  return runnv(name);
 #ifdef LT_ROCM
     if (HOST == HD_AMD) return runamd(name, fn);
@@ -1357,7 +1574,7 @@ static int one(const char *name, uint32_t fn)
 
 /* ---- One kernel a process, so a faulting one costs a kernel ---- */
 
-#define RN_AVN   (20u + RN_TSET)
+#define RN_AVN   (20u + RN_TSET + RN_SARG)
 #define RN_AVW   512u
 
 static char  AVB[RN_AVN][RN_AVW];
@@ -1735,6 +1952,7 @@ static uint32_t mkav(const char *self, const char *file, const char *name)
         put(n++, chip(TARCH));
         for (uint32_t k = 0u; k < NTSET; k++) put(n++, TSET[k]);
     }
+    for (uint32_t k = 0u; k < NSARG; k++) put(n++, SARG[k]);
     AV[n] = NULL;
     return n;
 }
@@ -1777,6 +1995,7 @@ static int probe(const char *self, const char *file, const char *name,
         put(n++, "--from");  put(n++, from != NULL ? from : "cpu");
     }
     put(n++, file);
+    for (uint32_t k = 0u; k < NSARG; k++) put(n++, SARG[k]);
     AV[n] = NULL;
     (void)fflush(stdout);
     return spawn(name);
@@ -2038,6 +2257,12 @@ static int usage(FILE *f)
 "The host is auto-detected: an AMD or NVIDIA card if one is present, else this\n"
 "CPU. --host or LT_HOST forces one. A card path takes a cubin.\n"
 "\n"
+"A run can state its own arguments after the file, one for each parameter in\n"
+"order, spelt the way kath run spells them: in:FILE, io:FILE, out:FILE:BYTES,\n"
+"u32:N, i32:N and f32:X. A buffer still gets its slice of scratch, an out\n"
+"starts at nought, and out and io are written back to their files after the\n"
+"run. That is here and under the emulator, not on a card.\n"
+"\n"
 "Tensix comes as raw instruction words with no container, so the chip is\n"
 "named after the file. It runs here, one Dst filled to the known pattern,\n"
 "with every config field 0, and the Dst that comes back\n"
@@ -2086,6 +2311,25 @@ static int isopt(const char *a, const char *s, const char *l)
     assert(l != NULL);
 
     return (s != NULL && strcmp(a, s) == 0) || strcmp(a, l) == 0;
+}
+
+static int sstate(const char *a)
+{
+    assert(a != NULL);
+    assert(NSARG <= RN_SARG);
+
+    if (NSARG >= RN_SARG) {
+        fprintf(stderr, "ltrun: %u arguments is the most one run states\n",
+                RN_SARG);
+        return -1;
+    }
+    if (sread(a, &SA[NSARG]) != 0) {
+        fprintf(stderr, "ltrun: %s is not in:FILE, io:FILE, out:FILE:BYTES, "
+                "u32:N, i32:N or f32:X\n", a);
+        return -1;
+    }
+    SARG[NSARG++] = a;
+    return 0;
 }
 
 static int takes(const char *a, const char **arg, int *i, int argc, char **argv)
@@ -2145,6 +2389,10 @@ static int flags(int argc, char **argv, const char **file, const char **want,
             fprintf(stderr, "ltrun: %s is not an option. '--help' lists "
                     "them\n", a);
             return -3;
+        }
+        if (isspec(a)) {
+            if (sstate(a) != 0) return -3;
+            continue;
         }
         if (strcmp(a, "wormhole") == 0)  { TARCH = LT_T_WORMHOLE;  continue; }
         if (strcmp(a, "blackhole") == 0) { TARCH = LT_T_BLACKHOLE; continue; }
