@@ -489,6 +489,22 @@ static const char *fsmod(const lt_sinst_t *i, char *o, uint32_t n)
     return (k > 0 && (uint32_t)k < n) ? o : NULL;
 }
 
+static const char *ismod(const lt_sinst_t *i, char *o, uint32_t n)
+{
+    char        b[LT_MAX_SNAME];
+    char        c[LT_MAX_SNAME];
+    const char *m = accm(i, cmpm(i, i->f[LT_SN_SGN] != 0u ? 's' : 'u',
+                                 i->f[LT_SN_EX] != 0u, c, sizeof c),
+                         b, sizeof b);
+    int         k;
+
+    assert(i != NULL && o != NULL);
+
+    if (m == NULL) return NULL;
+    k = snprintf(o, n, "%s", m);
+    return (k > 0 && (uint32_t)k < n) ? o : NULL;
+}
+
 static const char *dsmod(const lt_sinst_t *i, char *o, uint32_t n)
 {
     char        b[LT_MAX_SNAME];
@@ -677,12 +693,8 @@ static const char *smod(const lt_sinst_t *i, char *o, uint32_t n)
     assert(i->mnem != NULL);
 
     if (strcmp(i->mnem, "bra") == 0) return bramod(i);
-    if (strcmp(i->mnem, "isetp") == 0 || strcmp(i->mnem, "uisetp") == 0) {
-        char c[LT_MAX_SNAME];
-
-        return accm(i, cmpm(i, i->f[LT_SN_SGN] != 0u ? 's' : 'u',
-                            i->f[LT_SN_EX] != 0u, c, sizeof c), o, n);
-    }
+    if (strcmp(i->mnem, "isetp") == 0 || strcmp(i->mnem, "uisetp") == 0)
+        return ismod(i, o, n);
     if (strcmp(i->mnem, "fadd") == 0) return famod(i, o, n);
     if (strcmp(i->mnem, "hadd2") == 0) return hamod(i);
     if (rnded(i->mnem)) {

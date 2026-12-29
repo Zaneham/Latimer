@@ -5,16 +5,10 @@
 # less the six scheduling ones. Then unclaimed, where the word does not come
 # back byte for byte from what the decode returned.
 #
-# imulh and the wide imul carry one. The predicate destination sits at 83:81
-# on imad and on imad64, the host writes PT there on imadhi the way a driver
-# does, and spec/sass/sm70p.spec's imadhi entry names dst and sgn and nothing
-# else. So the bits survive the decode and not the rebuild. The entry is the
-# thing to fix, not the host.
-#
 # bpt carries three. The probe found 39:32 reading 4 and bits 84 and 85
 # set in every instance and none of them moved, so spec/sass/sm70p.spec
-# names none of them and the host writes what was seen. Same shape as
-# imadhi above: the bits survive the decode and not the rebuild.
+# names none of them and the host writes what was seen. So the bits
+# survive the decode and not the rebuild.
 
 const.u32      mov    R16 #7 pnot=0 pred=7 quad=f
 const.u32      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
@@ -65,14 +59,14 @@ imul.u64       mov    R17 #0 pnot=0 pred=7 quad=f
 imul.u64       mov    R18 #1 pnot=0 pred=7 quad=f
 imul.u64       mov    R19 #0 pnot=0 pred=7 quad=f
 imul.u64       imad   R20 R16 R18 R255 cneg=0 pd=7 pnot=0 pred=7 sgn=0 x=0 x1=0 xn1=0
-imul.u64       imadhi R21 R16 R18 R255 pnot=0 pred=7 sgn=0 unclaimed=00000000000e00000000000000000000
+imul.u64       imadhi R21 R16 R18 R255 pd=7 pnot=0 pred=7 sgn=0 x=0 x1=0 xn1=0
 imul.u64       imad   R21 R16 R19 R21 cneg=0 pd=7 pnot=0 pred=7 sgn=0 x=0 x1=0 xn1=0
 imul.u64       imad   R21 R17 R18 R21 cneg=0 pd=7 pnot=0 pred=7 sgn=0 x=0 x1=0 xn1=0
 imul.u64       exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
 imul.u64       bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 imulh.u32      mov    R16 #1 pnot=0 pred=7 quad=f
 imulh.u32      mov    R17 #1 pnot=0 pred=7 quad=f
-imulh.u32      imadhi R18 R16 R17 R255 pnot=0 pred=7 sgn=0 unclaimed=00000000000e00000000000000000000
+imulh.u32      imadhi R18 R16 R17 R255 pd=7 pnot=0 pred=7 sgn=0 x=0 x1=0 xn1=0
 imulh.u32      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
 imulh.u32      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 imin.i32       mov    R16 #1 pnot=0 pred=7 quad=f
@@ -614,7 +608,7 @@ sreg.lmem      mov    R16 c0[20] pnot=0 pred=7 quad=f
 sreg.lmem      mov    R17 c0[24] pnot=0 pred=7 quad=f
 sreg.lmem      exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
 sreg.lmem      bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
-bar            bar    al=0 pnot=0 pred=7
+bar            bar    al=0 bmod=0 brop=0 cnt=0 idx=0 pn=0 pnot=0 pred=7 ps=0
 bar            exit   kr=0 na=0 pn=0 pnot=0 pred=7 ps=7
 bar            bra    bs=0 bu=0 off=fffffffffffc pn=0 pnot=0 pred=7 ps=7
 fence          membar mmio=0 pnot=0 pred=7 sc=0 scp=0
@@ -673,7 +667,7 @@ idiv.i32       mov    R11 R0 pnot=0 pred=7 quad=f
 idiv.i32       dmul   R4 R4 R10 pnot=0 pred=7 rnd=0
 idiv.i32       f2i    R1 R4 dsz=2 ftz=0 ntz=0 pnot=0 pred=7 rnd=3 sgn=0 ssz=3
 idiv.i32       imad   R2 R1 R15 R255 cneg=0 pd=7 pnot=0 pred=7 sgn=0 x=0 x1=0 xn1=0
-idiv.i32       imadhi R3 R1 R15 R255 pnot=0 pred=7 sgn=0 unclaimed=00000000000e00000000000000000000
+idiv.i32       imadhi R3 R1 R15 R255 pd=7 pnot=0 pred=7 sgn=0 x=0 x1=0 xn1=0
 idiv.i32       isetp  R2 R14 acc=7 an=0 cmp=4 ex=0 lcmp=7 ln=1 pd=1 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 idiv.i32       isetp  R3 R255 acc=7 an=0 cmp=4 ex=1 lcmp=1 ln=0 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 idiv.i32       sel    R0 R255 #1 pn=1 pnot=0 pred=7 ps=0
@@ -729,7 +723,7 @@ irem.u32       mov    R11 R0 pnot=0 pred=7 quad=f
 irem.u32       dmul   R4 R4 R10 pnot=0 pred=7 rnd=0
 irem.u32       f2i    R1 R4 dsz=2 ftz=0 ntz=0 pnot=0 pred=7 rnd=3 sgn=0 ssz=3
 irem.u32       imad   R2 R1 R15 R255 cneg=0 pd=7 pnot=0 pred=7 sgn=0 x=0 x1=0 xn1=0
-irem.u32       imadhi R3 R1 R15 R255 pnot=0 pred=7 sgn=0 unclaimed=00000000000e00000000000000000000
+irem.u32       imadhi R3 R1 R15 R255 pd=7 pnot=0 pred=7 sgn=0 x=0 x1=0 xn1=0
 irem.u32       isetp  R2 R14 acc=7 an=0 cmp=4 ex=0 lcmp=7 ln=1 pd=1 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 irem.u32       isetp  R3 R255 acc=7 an=0 cmp=4 ex=1 lcmp=1 ln=0 pd=0 pd1=7 pnot=0 pred=7 setop=0 sgn=0
 irem.u32       sel    R0 R255 #1 pn=1 pnot=0 pred=7 ps=0
@@ -750,18 +744,18 @@ imulh.i64      mov    R16 #1 pnot=0 pred=7 quad=f
 imulh.i64      mov    R17 #0 pnot=0 pred=7 quad=f
 imulh.i64      mov    R18 #1 pnot=0 pred=7 quad=f
 imulh.i64      mov    R19 #0 pnot=0 pred=7 quad=f
-imulh.i64      imadhi R0 R16 R18 R255 pnot=0 pred=7 sgn=0 unclaimed=00000000000e00000000000000000000
+imulh.i64      imadhi R0 R16 R18 R255 pd=7 pnot=0 pred=7 sgn=0 x=0 x1=0 xn1=0
 imulh.i64      mov    R4 R0 pnot=0 pred=7 quad=f
 imulh.i64      mov    R5 R255 pnot=0 pred=7 quad=f
 imulh.i64      imad   R1 R16 R19 R4 cneg=0 pd=7 pnot=0 pred=7 sgn=0 x=0 x1=0 xn1=0
-imulh.i64      imadhi R2 R16 R19 R4 pnot=0 pred=7 sgn=0 unclaimed=00000000000e00000000000000000000
+imulh.i64      imadhi R2 R16 R19 R4 pd=7 pnot=0 pred=7 sgn=0 x=0 x1=0 xn1=0
 imulh.i64      mov    R6 R1 pnot=0 pred=7 quad=f
 imulh.i64      mov    R7 R255 pnot=0 pred=7 quad=f
-imulh.i64      imadhi R3 R17 R18 R6 pnot=0 pred=7 sgn=0 unclaimed=00000000000e00000000000000000000
+imulh.i64      imadhi R3 R17 R18 R6 pd=7 pnot=0 pred=7 sgn=0 x=0 x1=0 xn1=0
 imulh.i64      mov    R8 R3 pnot=0 pred=7 quad=f
 imulh.i64      mov    R9 R255 pnot=0 pred=7 quad=f
 imulh.i64      imad   R10 R17 R19 R8 cneg=0 pd=7 pnot=0 pred=7 sgn=0 x=0 x1=0 xn1=0
-imulh.i64      imadhi R11 R17 R19 R8 pnot=0 pred=7 sgn=0 unclaimed=00000000000e00000000000000000000
+imulh.i64      imadhi R11 R17 R19 R8 pd=7 pnot=0 pred=7 sgn=0 x=0 x1=0 xn1=0
 imulh.i64      iadd3  R10 R10 R2 R255 pnot=0 pov0=0 pov1=7 pred=7 x0=7 x1=7 xn0=1 xn1=1
 imulh.i64      iadd3  R11 R11 R255 R255 abs2 pnot=0 pov0=7 pov1=7 pred=7 x0=7 x1=0 xn0=1 xn1=0
 imulh.i64      shf    R0 R255 #1f R17 hi=1 pnot=0 pred=7 right=1 ty=2 wrap=1
