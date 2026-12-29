@@ -993,6 +993,12 @@ lower global_load_ushort    u16  -> load  %vdst, %base, %off
 lower global_load_sshort    i16  -> load  %vdst, %base, %off
 lower global_store_byte     u8   -> store %base, %off, %vdata
 lower global_store_short    u16  -> store %base, %off, %vdata
+lower global_load_u8        u8   -> load  %vdst, %base, %off
+lower global_load_i8        i8   -> load  %vdst, %base, %off
+lower global_load_u16       u16  -> load  %vdst, %base, %off
+lower global_load_i16       i16  -> load  %vdst, %base, %off
+lower global_store_b8       u8   -> store %base, %off, %vdata
+lower global_store_b16      u16  -> store %base, %off, %vdata
 lower global_load_dwordx2   b64  -> load  %vdst, %base, %off
 lower global_load_b64       b64  -> load  %vdst, %base, %off
 lower global_store_dwordx2  b64  -> store %base, %off, %vdata

@@ -2603,3 +2603,32 @@ static void gcn101(void)
     PASS();
 }
 TH_REG("gcn", 101, "the divide helpers round a quotient once, whatever its scale", gcn101)
+
+static void gcn102(void)
+{
+    static const uint32_t w[22] = {               /* per llvm-mc gfx1100 */
+        0xF4080100u, 0xF8000000u, 0x360000FFu, 0x000003FFu,
+        0x30000082u, 0xBF890000u, 0xDC420000u, 0x01040000u,
+        0xDC460001u, 0x02040000u, 0xDC4A0002u, 0x03040000u,
+        0xDC4E0002u, 0x04040000u, 0xBF890000u, 0x4A020501u,
+        0x4A060903u, 0xDC620000u, 0x00060100u, 0xDC660002u,
+        0x00060300u, 0xBFB00000u
+    };
+    static int32_t in[16], out[16];
+
+    TH_NEEDHOST();
+    for (int32_t k = 0; k < 16; k++) {
+        in[k]  = (int32_t)(0xFE80F1C8u + (uint32_t)k * 0x01010101u);
+        out[k] = 0x5A5A5A5A;
+    }
+    run32(w, 22u, (const float *)(void *)in, (float *)(void *)out);
+    for (int32_t k = 0; k < 16; k++) {
+        uint32_t v = (uint32_t)in[k];
+        int32_t  b = (int32_t)(v & 0xFFu) + (int32_t)(int8_t)(uint8_t)(v >> 8);
+        int32_t  h = (int32_t)(v >> 16) + (int32_t)(int16_t)(uint16_t)(v >> 16);
+
+        CHEQX((uint32_t)out[k], ((uint32_t)h << 16) | 0x5A00u | ((uint32_t)b & 0xFFu));
+    }
+    PASS();
+}
+TH_REG("gcn", 102, "a byte or a short in global memory loads and stores at its own width on gfx11", gcn102)

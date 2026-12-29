@@ -26,6 +26,7 @@ typedef struct {
     uint32_t at;
     uint32_t seq;
     int32_t  slot[LT_MAX_EDST];
+    uint8_t  in[LT_MAX_ELAN];
     uint64_t val[LT_MAX_ELAN][LT_MAX_EDST];
 } pend_t;
 
@@ -44,6 +45,7 @@ typedef struct {
     uint8_t  bar;
     int32_t  dst[LT_MAX_EDST];
     int32_t  src[LT_MAX_EDST];
+    uint8_t  in[LT_MAX_ELAN];
 } wstep_t;
 
 #define SB_NONE  7u
@@ -443,7 +445,7 @@ land(lt_emu_t *e, const lt_ivm_t *m, lt_lnch_t *l, int p)
 
     if (q->done != 0u) return;
     for (uint32_t li = 0u; li < WID && base + li < NLAN && q->rd == 0u; li++)
-        for (uint32_t j = 0u; j < q->nr; j++)
+        for (uint32_t j = 0u; j < q->nr && q->in[li] != 0u; j++)
             lt_ivput(m, l, base + li, q->slot[j], q->val[li][j]);
     q->done = 1u;
     e->nland++;
@@ -1083,6 +1085,11 @@ pre(lt_emu_t *e, const lt_ivm_t *m, lt_lnch_t *l, uint32_t w)
     s->end = lend(m->blk, pc);
     s->at  = m->blk->ins[pc].line;
     s->on  = 1u;
+    for (uint32_t li = 0u; li < WID && w * WID + li < NLAN; li++) {
+        uint32_t at = lt_ivat(m, w * WID + li);
+
+        s->in[li] = (uint8_t)(at < m->blk->nins && m->blk->ins[at].line == s->at);
+    }
     if (ISA == LT_ISA_SASS)     spre(e, m, l, w);
     else if (ISA == LT_ISA_TTX) tpre(e, m, l, w);
     else if (ISA == LT_ISA_PTX) ppre(m, w);
@@ -1134,6 +1141,7 @@ mkent(lt_emu_t *e, const lt_ivm_t *m, lt_lnch_t *l, uint32_t w, uint32_t rd,
     q->nr  = s->nd;
     memcpy(q->ctr, s->ctr, sizeof q->ctr);
     memcpy(q->slot, s->dst, sizeof q->slot);
+    memcpy(q->in, s->in, sizeof q->in);
     return q;
 }
 
@@ -1155,7 +1163,7 @@ post(lt_emu_t *e, const lt_ivm_t *m, lt_lnch_t *l, uint32_t w)
     q = mkent(e, m, l, w, 0u, &p);
     if (q == NULL) return;
     for (uint32_t li = 0u; li < WID && base + li < NLAN; li++)
-        for (uint32_t j = 0u; j < s->nd; j++) {
+        for (uint32_t j = 0u; j < s->nd && s->in[li] != 0u; j++) {
             q->val[li][j] = lt_ivval(m, l, base + li, s->dst[j]);
             lt_ivput(m, l, base + li, s->dst[j], OLD[w][li][j]);
         }
