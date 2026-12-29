@@ -83,6 +83,9 @@ typedef struct {
     int32_t  wendo;
     int32_t  curid;
     uint32_t rdv;
+    uint32_t gath;
+    uint32_t nbr;
+    uint32_t kbr;
     uint32_t nbcu;
     int32_t  survo;
     int32_t  mino;

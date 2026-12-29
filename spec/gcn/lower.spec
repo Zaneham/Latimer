@@ -563,10 +563,10 @@
 # multiplying by 2 pi and a rule cannot write a float constant, and the
 # reduction has to happen before the multiply or the error at the far end
 # of the documented range is four orders worse than the hardware's.
-# divhelp is v_div_scale, v_div_fmas, v_div_fixup and v_trig_preop, which
-# write two results, read an exponent as an integer, or walk a ladder of
-# special cases; the fmas is three steps on its own and the sequence is
-# only useful whole.
+# divhelp is v_div_fixup_f16 and v_trig_preop, which read an exponent as
+# an integer or walk a ladder of special cases. v_div_scale, v_div_fmas
+# and v_div_fixup at the other two widths have no rule either, as they
+# are built by hand in src/fe/gcn/lt_glow.c.
 #
 # ABS and NEG reach the operand now. RDNA4 spells the order out, abs
 # applied before neg, and says both are float inputs only and undefined
@@ -802,6 +802,22 @@ lower scratch_load_dword    b32  -> lload  %vdst, %base, %off
 lower scratch_load_b32      b32  -> lload  %vdst, %base, %off
 lower scratch_store_dword   b32  -> lstore %base, %off, %vdata
 lower scratch_store_b32     b32  -> lstore %base, %off, %vdata
+lower scratch_load_ubyte    u8   -> lload  %vdst, %base, %off
+lower scratch_load_sbyte    i8   -> lload  %vdst, %base, %off
+lower scratch_load_ushort   u16  -> lload  %vdst, %base, %off
+lower scratch_load_sshort   i16  -> lload  %vdst, %base, %off
+lower scratch_load_dwordx2  b64  -> lload  %vdst, %base, %off
+lower scratch_load_u8       u8   -> lload  %vdst, %base, %off
+lower scratch_load_i8       i8   -> lload  %vdst, %base, %off
+lower scratch_load_u16      u16  -> lload  %vdst, %base, %off
+lower scratch_load_i16      i16  -> lload  %vdst, %base, %off
+lower scratch_load_b64      b64  -> lload  %vdst, %base, %off
+lower scratch_store_byte    u8   -> lstore %base, %off, %vdata
+lower scratch_store_short   u16  -> lstore %base, %off, %vdata
+lower scratch_store_dwordx2 b64  -> lstore %base, %off, %vdata
+lower scratch_store_b8      u8   -> lstore %base, %off, %vdata
+lower scratch_store_b16     u16  -> lstore %base, %off, %vdata
+lower scratch_store_b64     b64  -> lstore %base, %off, %vdata
 
 lower ds_nop                none -> nop
 lower ds_bpermute_b32       b32  when offset1 = 0 -> shuffle %vdst, %data0, %base
@@ -2599,12 +2615,6 @@ refuse v_sin_f16_e64        turnarg
 refuse v_cos_f16_e32        turnarg
 refuse v_cos_f16_e64        turnarg
 
-refuse v_div_scale_f32      divhelp
-refuse v_div_scale_f64      divhelp
-refuse v_div_fmas_f32       divhelp
-refuse v_div_fmas_f64       divhelp
-refuse v_div_fixup_f32      divhelp
-refuse v_div_fixup_f64      divhelp
 refuse v_div_fixup_f16      divhelp
 refuse v_trig_preop_f64     divhelp
 

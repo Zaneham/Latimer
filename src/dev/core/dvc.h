@@ -24,7 +24,7 @@
 /* ---- The interface version the device answers for, not the one it read ---- */
 
 #define LT_DV_KMAJ   1u
-#define LT_DV_KMIN   9u
+#define LT_DV_KMIN   13u
 
 /* ---- A clock that ticks per reading, because determinism is load-bearing ---- */
 
@@ -47,6 +47,8 @@
 
 /* ---- State ---- */
 
+typedef struct { uint64_t lo, hi; } lt_dsv_t;
+
 struct lt_dvst {
     lt_dnod_t nod;
     char      isab[LT_MAX_DISA];
@@ -58,6 +60,7 @@ struct lt_dvst {
     lt_dprp_t prp[LT_MAX_DPRP];
     lt_dsys_t sys[LT_MAX_DSYS];
     lt_dvm_t  vm[LT_MAX_DVM];
+    lt_dsv_t  sv[LT_MAX_DSVM];
     uint64_t  aplo;
     uint64_t  aphi;
     uint64_t  apfb;
@@ -70,6 +73,7 @@ struct lt_dvst {
     uint32_t  nextq;
     uint32_t  nexte;
     uint32_t  nbo;
+    uint32_t  nsv;
     uint32_t  nq;
     uint32_t  nev;
     uint32_t  nkr;

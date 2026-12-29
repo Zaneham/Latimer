@@ -1045,6 +1045,7 @@
     X(cudaMallocHost) \
     X(cudaMallocManaged) \
     X(cudaMemGetInfo) \
+    X(cudaMemcpy) \
     X(cudaMemcpy2DAsync) \
     X(cudaMemcpyAsync) \
     X(cudaMemcpyPeerAsync) \
@@ -1339,7 +1340,6 @@
     X(cudaMemPrefetchAsync_v2_ptsz) \
     X(cudaMemRangeGetAttribute) \
     X(cudaMemRangeGetAttributes) \
-    X(cudaMemcpy) \
     X(cudaMemcpy2D) \
     X(cudaMemcpy2DArrayToArray) \
     X(cudaMemcpy2DArrayToArray_ptds) \

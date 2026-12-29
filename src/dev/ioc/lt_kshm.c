@@ -59,7 +59,7 @@ static pthread_cond_t  CV = PTHREAD_COND_INITIALIZER;
 static pthread_t       TH;
 static char            ROOT[SH_ROOT];
 static uint8_t         FILEBUF[LT_MAX_KBUF];
-static int             POOL = -1, UFD = -1, KM = 0, RM = 0, TRACE = 0, UP = 0;
+static int             POOL = -1, UFD = -1, UFE = 0, KM = 0, RM = 0, TRACE = 0, UP = 0;
 static dev_t           KDEV, RDEV;
 static ino_t           KINO, RINO;
 static uint8_t        *DBP;
@@ -319,9 +319,13 @@ static uint64_t rung(uint64_t addr)
     v = *slot;
     wp.mode = UFFDIO_WRITEPROTECT_MODE_WP;
     (void)ioctl(UFD, UFFDIO_WRITEPROTECT, &wp);
-    if (v == old && lt_dvqwp(lt_dvix(0u),
-                             lt_dvdbas(lt_dvix(0u))
-                             | ((addr & ~7ull) - (uintptr_t)DBP), &v) != LT_OK)
+    /* An AQL doorbell takes the index of the last packet, and the queue wants
+       how many there are. The first ring stores 0 over 0, so nothing is seen
+       to change and the write pointer says. */
+    if (v != old) return v + 1u;
+    if (lt_dvqwp(lt_dvix(0u),
+                 lt_dvdbas(lt_dvix(0u))
+                 | ((addr & ~7ull) - (uintptr_t)DBP), &v) != LT_OK)
         v = old;
     return v;
 }
@@ -352,6 +356,18 @@ static void *watch(void *arg)
     return NULL;
 }
 
+/* The runtime doesn't check the doorbell mapping it gets back, so the queue
+   has to refuse before there is one. */
+static int mute(void)
+{
+    assert(UFD < 0);
+    assert(LT_KE_NODEV < 0);
+
+    if (UFE != 0) (void)fprintf(stderr, "passing: no queue can run, the kernel refused userfaultfd: %s\n", strerror(UFE));
+    UFE = 0;
+    return (int)LT_WHY(LT_W_KDBELL, LT_KE_NODEV, "userfaultfd", 0u, 0u, 0u);
+}
+
 static int dbell(void *addr, size_t len, int flags)
 {
     struct uffdio_register reg;
@@ -359,9 +375,9 @@ static int dbell(void *addr, size_t len, int flags)
     void *p;
 
     assert(len == LT_MM_DBELL_PAGE);
-    assert(addr != NULL);
+    assert(addr != NULL || (flags & MAP_FIXED) == 0);
 
-    if (UFD < 0) return (int)LT_WHY(LT_W_KDBELL, LT_KE_NODEV, "userfaultfd", 0u, 0u, 0u);
+    if (UFD < 0) return mute();
     if (DBP != NULL) return (int)LT_WHY(LT_W_KDBELL, LT_KE_INVAL, "doorbell page twice", 0u, 0u, 0u);
     p = (void *)syscall(SYS_mmap, addr, len, PROT_READ | PROT_WRITE,
                         MAP_PRIVATE | MAP_ANONYMOUS | (flags & MAP_FIXED), -1, 0);
@@ -395,7 +411,7 @@ static int uffd(void)
     if (ioctl(UFD, UFFDIO_API, &api) != 0) { UFD = -1; return -1; }
     /* The fault address is what picks the doorbell out of the page, so a
        kernel that rounds it up would ring the first one every time. */
-    if ((api.features & LT_UFFD_EXACT) == 0u) { UFD = -1; return -1; }
+    if ((api.features & LT_UFFD_EXACT) == 0u) { UFD = -1; errno = ENOTSUP; return -1; }
     return 0;
 }
 
@@ -435,7 +451,7 @@ static int setup(void)
     if (backing("kfd", &KDEV, &KINO) != 0 || backing("renderD", &RDEV, &RINO) != 0) return -1;
     POOL = (int)syscall(SYS_memfd_create, "passing-pool", MFD_CLOEXEC);
     if (POOL < 0 || ftruncate(POOL, (off_t)lt_dvpool()) != 0) return -1;
-    if (uffd() != 0) tr("uffd", "userfaultfd unavailable, doorbells refuse", errno, 0);
+    if (uffd() != 0) { UFE = errno; tr("uffd", "userfaultfd unavailable, doorbells refuse", UFE, 0); }
     UP = 1;
     return 0;
 }
@@ -721,7 +737,9 @@ int ioctl(int fd, unsigned long req, ...)
         if (k == 1 && arg != NULL && ((req >> 8) & 0xFFu) == LT_KFD_BASE
             && lt_kwhich((uint32_t)req & 0xFFu) == LT_KI_ACQUIRE_VM)
             cp = vmpre(arg, &h);
-        rc = (k == 1) ? lt_kioc(KM, (uint32_t)req, arg) : lt_rioc(RM, (uint32_t)req, arg);
+        if (k == 1 && UFD < 0 && ((req >> 8) & 0xFFu) == LT_KFD_BASE
+            && lt_kwhich((uint32_t)req & 0xFFu) == LT_KI_CREATE_QUEUE) rc = mute();
+        else rc = (k == 1) ? lt_kioc(KM, (uint32_t)req, arg) : lt_rioc(RM, (uint32_t)req, arg);
         if (cp >= 0 && rc == 0 && h != NULL) h->held = cp + 1;
         else if (cp >= 0) (void)syscall(SYS_close, cp);
         pthread_cond_broadcast(&CV);

@@ -128,6 +128,14 @@ typedef struct {
     uint8_t  used;
 } lt_dvmp_t;
 
+typedef struct {
+    uint64_t at;
+    uint64_t size;
+    uint8_t  free;
+} lt_dbks_t;
+
+static lt_dbks_t  bks[LT_MAX_DBKS];
+static uint32_t   nbks;
 static lt_dvva_t  vas[LT_MAX_DVA];
 static lt_dvmh_t  vhs[LT_MAX_DVH];
 static lt_dvmp_t  vms[LT_MAX_DVM];
@@ -158,6 +166,103 @@ lt_dused(void)
 static void *bump(size_t n)
 {
     return lt_abump(n, 16u);
+}
+
+/* ---- Blocks handed back ----
+ *
+ * All three heaps only go up, so what cuMemFree returns is kept here in
+ * address order, joined to a free neighbour, and handed out again before the
+ * heap is asked. A block the table has no room for is never reused. */
+
+static void bkdel(uint32_t i)
+{
+    assert(nbks <= LT_MAX_DBKS);
+    assert(i < nbks);
+
+    memmove(&bks[i], &bks[i + 1u], (nbks - i - 1u) * sizeof bks[0]);
+    nbks--;
+}
+
+static void bkput(uint32_t i, uint64_t at, uint64_t n, uint8_t fr)
+{
+    assert(nbks < LT_MAX_DBKS);
+    assert(i <= nbks);
+
+    memmove(&bks[i + 1u], &bks[i], (nbks - i) * sizeof bks[0]);
+    bks[i].at   = at;
+    bks[i].size = n;
+    bks[i].free = fr;
+    nbks++;
+}
+
+static void *bkget(uint64_t n)
+{
+    uint32_t i = 0u;
+
+    assert(n % D_ALGN == 0u);
+    assert(nbks <= LT_MAX_DBKS);
+
+    while (i < nbks && (bks[i].free == 0u || bks[i].size < n)) i++;
+    if (i == nbks) return NULL;
+    if (bks[i].size > n && nbks < LT_MAX_DBKS) {
+        bkput(i + 1u, bks[i].at + n, bks[i].size - n, 1u);
+        bks[i].size = n;
+    }
+    bks[i].free = 0u;
+    return (void *)(uintptr_t)bks[i].at;
+}
+
+static void *carve(size_t size)
+{
+    uint64_t n = ((uint64_t)size + D_ALGN - 1u) & ~(uint64_t)(D_ALGN - 1u);
+    uint32_t i = nbks;
+    void    *p;
+
+    assert(nbks <= LT_MAX_DBKS);
+    assert(ready != 0);
+
+    if (size == 0u || n < size || n > SIZE_MAX) return NULL;
+    if ((p = bkget(n)) != NULL) return p;
+    p = AMD ? lt_adarn(n, D_ALGN) : CARD ? lt_ndarn(n, D_ALGN)
+                                         : lt_abump((size_t)n, D_ALGN);
+    if (p == NULL || nbks == LT_MAX_DBKS) return p;
+    while (i > 0u && bks[i - 1u].at > (uint64_t)(uintptr_t)p) i--;
+    bkput(i, (uint64_t)(uintptr_t)p, n, 0u);
+    return p;
+}
+
+static void yield(uint64_t at)
+{
+    uint32_t i = 0u;
+
+    assert(nbks <= LT_MAX_DBKS);
+    assert(ready != 0);
+
+    while (i < nbks && bks[i].at != at) i++;
+    if (i == nbks || bks[i].free != 0u) return;
+    bks[i].free = 1u;
+    if (i + 1u < nbks && bks[i + 1u].free != 0u
+        && bks[i].at + bks[i].size == bks[i + 1u].at) {
+        bks[i].size += bks[i + 1u].size;
+        bkdel(i + 1u);
+    }
+    if (i > 0u && bks[i - 1u].free != 0u
+        && bks[i - 1u].at + bks[i - 1u].size == at) {
+        bks[i - 1u].size += bks[i].size;
+        bkdel(i);
+    }
+}
+
+static uint64_t bksum(uint8_t fr)
+{
+    uint64_t n = 0u;
+
+    assert(nbks <= LT_MAX_DBKS);
+    assert(fr <= 1u);
+
+    for (uint32_t i = 0u; i < nbks && i < LT_MAX_DBKS; i++)
+        if (bks[i].free == fr) n += bks[i].size;
+    return n;
 }
 
 /* ---- Which host executes ---- */
@@ -216,6 +321,7 @@ cuInit(unsigned flags)
     imgof = NULL;
     blk   = NULL;
     blkof = NULL;
+    nbks  = 0u;
     lt_azero();
     ready = 1;
     return CUDA_SUCCESS;
@@ -374,8 +480,7 @@ cuMemAlloc_v2(CUdeviceptr *out, size_t size)
     if (!ready)      return CUDA_ERROR_NOT_INITIALIZED;
     if (out == NULL) return CUDA_ERROR_INVALID_VALUE;
 
-    p = AMD ? lt_adarn(size, D_ALGN) : CARD ? lt_ndarn(size, D_ALGN)
-                                    : lt_abump(size, D_ALGN);
+    p = carve(size);
     if (p == NULL) return CUDA_ERROR_OUT_OF_MEMORY;
     *out = (CUdeviceptr)(uintptr_t)p;
     LT_OBS(LT_O_ALLOC, 0u, (uint64_t)*out, (uint64_t)size);
@@ -389,6 +494,7 @@ cuMemFree_v2(CUdeviceptr ptr)
 
     if (!ready) return CUDA_ERROR_NOT_INITIALIZED;
     LT_OBS(LT_O_RELEASE, 0u, (uint64_t)ptr, 0u);
+    yield((uint64_t)ptr);
     return CUDA_SUCCESS;
 }
 
@@ -425,7 +531,7 @@ cuMemHostAlloc(void **out, size_t size, unsigned flags)
     if (!ready)      return CUDA_ERROR_NOT_INITIALIZED;
     if (out == NULL) return CUDA_ERROR_INVALID_VALUE;
 
-    *out = AMD ? lt_adarn(size, 16u) : CARD ? lt_ndarn(size, 16u) : bump(size);
+    *out = carve(size);
     return (*out != NULL) ? CUDA_SUCCESS : CUDA_ERROR_OUT_OF_MEMORY;
 }
 
@@ -434,8 +540,9 @@ cuMemFreeHost(void *ptr)
 {
     lt_erec(LT_I_cuMemFreeHost);
 
-    (void)ptr;
-    return ready ? CUDA_SUCCESS : CUDA_ERROR_NOT_INITIALIZED;
+    if (!ready) return CUDA_ERROR_NOT_INITIALIZED;
+    yield((uint64_t)(uintptr_t)ptr);
+    return CUDA_SUCCESS;
 }
 
 CUresult
@@ -1905,15 +2012,16 @@ cuDeviceTotalMem_v2(size_t *out, CUdevice dev)
 CUresult
 cuMemGetInfo_v2(size_t *freeb, size_t *total)
 {
-    size_t all;
+    uint64_t all, out;
 
     lt_erec(LT_I_cuMemGetInfo_v2);
 
     if (!ready)                        return CUDA_ERROR_NOT_INITIALIZED;
     if (freeb == NULL || total == NULL) return CUDA_ERROR_INVALID_VALUE;
     all    = lt_asize();
-    *total = all;
-    *freeb = (lt_aused() < all) ? all - lt_aused() : 0u;
+    out    = CARD ? bksum(0u) : (uint64_t)lt_aused() - bksum(1u);
+    *total = (size_t)all;
+    *freeb = (out < all) ? (size_t)(all - out) : 0u;
     return CUDA_SUCCESS;
 }
 

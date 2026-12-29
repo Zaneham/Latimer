@@ -228,6 +228,43 @@ lt_dvwlk(lt_dvst_t *d, uint32_t vmid, uint64_t va, uint64_t *pa, uint32_t *sys)
 
 /* ---- A virtual address as something the host can touch ---- */
 
+/* ---- The process's own pages ---- */
+
+static int svin(const lt_dvst_t *d, uint64_t lo, uint64_t hi)
+{
+    assert(d != NULL);
+    assert(d->nsv <= LT_MAX_DSVM);
+
+    for (uint32_t i = 0u; i < d->nsv && i < LT_MAX_DSVM; i++)
+        if (lo >= d->sv[i].lo && hi <= d->sv[i].hi) return 1;
+    return 0;
+}
+
+lt_res_t
+lt_dvsva(lt_dvst_t *d, uint64_t lo, uint64_t hi)
+{
+    uint32_t n = 0u;
+
+    assert(LT_MAX_DSVM > 0u);
+    assert(lo < hi);
+
+    if (!lt_dvon(d)) return LT_W0(LT_W_KNORUN, LT_EBAD);
+    for (uint32_t i = 0u; i < d->nsv && i < LT_MAX_DSVM; i++) {
+        lt_dsv_t v = d->sv[i];
+
+        if (v.hi < lo || v.lo > hi) { d->sv[n++] = v; continue; }
+        if (v.lo < lo) lo = v.lo;
+        if (v.hi > hi) hi = v.hi;
+    }
+    d->nsv = n;
+    if (n >= LT_MAX_DSVM)
+        return LT_WHY(LT_W_KBADARG, LT_EFULL, "svm", 0u, n, LT_MAX_DSVM);
+    d->sv[n].lo = lo;
+    d->sv[n].hi = hi;
+    d->nsv = n + 1u;
+    return LT_OK;
+}
+
 uint8_t *
 lt_dvptr(lt_dvst_t *d, uint32_t vmid, uint64_t va, uint64_t len)
 {
@@ -241,7 +278,8 @@ lt_dvptr(lt_dvst_t *d, uint32_t vmid, uint64_t va, uint64_t len)
     if (d == NULL || len == 0u || va + len < va || vmid >= LT_MAX_DVM)
         return NULL;
     if (d->vm[vmid].on == 0u && !(vmid == 0u && d->apon != 0u))
-        return (lt_dvat(d, va, len) != NULL) ? (uint8_t *)(uintptr_t)va : NULL;
+        return (lt_dvat(d, va, len) != NULL || svin(d, va, va + len))
+             ? (uint8_t *)(uintptr_t)va : NULL;
     if (((va + len - 1u) >> 12) - (va >> 12) >= LT_MAX_DWALK) return NULL;
 
     for (uint64_t off = 0u, n = 0u; off < len; off += n) {

@@ -348,3 +348,26 @@ lt_blsk(const lt_blk_t *b)
     }
     return 0;
 }
+
+/* A lane may stop at a shared access or a cross-lane operation as well as at
+   a barrier. Once a branch has parted them, one can be at the barrier while
+   another still has a store to make in front of it. */
+int
+lt_bbsk(const lt_blk_t *b)
+{
+    int bar = 0, oth = 0, br = 0;
+
+    assert(b != NULL);
+    assert(b->nins <= LT_MAX_BINS);
+
+    for (uint32_t i = 0u; i < b->nins && i < LT_MAX_BINS; i++) {
+        uint32_t op = b->ins[i].op;
+
+        if (op >= lt_ir_opn) continue;
+        if (op == (uint32_t)LT_IR_BAR) bar = 1;
+        if (op == (uint32_t)LT_IR_SLOAD || op == (uint32_t)LT_IR_SSTORE
+            || lt_ir_ops[op].cls == LT_IC_LANE) oth = 1;
+        if (op == (uint32_t)LT_IR_BRC || op == (uint32_t)LT_IR_BRX) br = 1;
+    }
+    return bar != 0 && oth != 0 && br != 0;
+}

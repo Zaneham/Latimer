@@ -81,6 +81,7 @@ lt_res_t lt_bfix(const lt_blk_t *b);
 uint32_t lt_bnarg(const lt_blk_t *b);
 lt_res_t lt_bdef(const lt_blk_t *b);
 int      lt_blsk(const lt_blk_t *b);
+int      lt_bbsk(const lt_blk_t *b);
 
 void     lt_vini(lt_vmap_t *m);
 int32_t  lt_vget(lt_vmap_t *m, lt_blk_t *b, const char *s, uint32_t n);

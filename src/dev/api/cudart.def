@@ -33,6 +33,7 @@ cudaMalloc
 cudaMallocHost
 cudaMallocManaged
 cudaMemGetInfo
+cudaMemcpy
 cudaMemcpy2DAsync
 cudaMemcpyAsync
 cudaMemcpyPeerAsync
@@ -325,7 +326,6 @@ cudaMemPrefetchAsync_v2
 cudaMemPrefetchAsync_v2_ptsz
 cudaMemRangeGetAttribute
 cudaMemRangeGetAttributes
-cudaMemcpy
 cudaMemcpy2D
 cudaMemcpy2DArrayToArray
 cudaMemcpy2DArrayToArray_ptds

@@ -50,7 +50,7 @@ const lt_dpv_t lt_dpv[] = {
     { "location_id", "latimer", 0ull, 0u, 3u, 0u, 0u },
     { "domain", "latimer", 0ull, 0u, 3u, 0u, 0u },
     { "drm_render_minor", "linux k_kfd_topology.c:2124", 128ull, 0u, 3u, 0u, 0u },
-    { "hive_id", "latimer", 0ull, 0u, 3u, 0u, 0u },
+    { "hive_id", "latimer", 1ull, 0u, 3u, 0u, 0u },
     { "num_sdma_xgmi_engines", "latimer", 0ull, 0u, 3u, 0u, 0u },
     { "local_mem_size", "linux k_kfd_topology.c:524", 0ull, 0u, 3u, 0u, 0u },
     { "num_xcc", "probe mi300x-gfx942 topology.txt:6382", 8ull, 0u, 3u, 0u, 0u },

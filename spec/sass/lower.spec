@@ -771,10 +771,10 @@ lower dmul      f64   mod rz     -> fmul %dst, %0, %1 @rtz
 lower dfma      f64   mod rm     -> fma  %dst, %0, %1, %2 @rtn
 lower dfma      f64   mod rp     -> fma  %dst, %0, %1, %2 @rtp
 lower dfma      f64   mod rz     -> fma  %dst, %0, %1, %2 @rtz
-lower fmnmx     f32   mod min    -> fmin %dst, %0, %1
-lower fmnmx     f32   mod max    -> fmax %dst, %0, %1
-lower fmnmx     f32   mod min.ftz -> fftz %t, %1 ; fftz %dst, %0 ; fmin %dst, %dst, %t
-lower fmnmx     f32   mod max.ftz -> fftz %t, %1 ; fftz %dst, %0 ; fmax %dst, %dst, %t
+lower fmnmx     f32   mod min    -> fminnum %dst, %0, %1
+lower fmnmx     f32   mod max    -> fmaxnum %dst, %0, %1
+lower fmnmx     f32   mod min.ftz -> fftz %t, %1 ; fftz %dst, %0 ; fminnum %dst, %dst, %t
+lower fmnmx     f32   mod max.ftz -> fftz %t, %1 ; fftz %dst, %0 ; fmaxnum %dst, %dst, %t
 
 lower fsetp     f32   mod f.eq   -> cmp %pd, %0, %1 @eq
 lower fsetp     f32   mod f.ne   -> cmp %pd, %0, %1 @ne

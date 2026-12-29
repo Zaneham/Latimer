@@ -28,9 +28,9 @@ lower neg       int    -> ineg  %0, %1
 lower neg       float  -> fneg  %0, %1
 lower abs       float  -> fabs  %0, %1
 lower min       int    -> imin  %0, %1, %2
-lower min       float  -> fmin  %0, %1, %2
+lower min       float  -> fminnum %0, %1, %2
 lower max       int    -> imax  %0, %1, %2
-lower max       float  -> fmax  %0, %1, %2
+lower max       float  -> fmaxnum %0, %1, %2
 lower sqrt      float  -> fsqrt %0, %1
 lower rcp       float  -> frcp  %0, %1
 lower rsqrt     float  -> fsqrt %t, %1 ; frcp %0, %t

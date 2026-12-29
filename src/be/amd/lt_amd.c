@@ -44,8 +44,11 @@
 #define A_RND 0x1801u
 
 #define O_NEG1 193u
+#define O_HALF 240u
 #define O_ONEF 242u
-#define O_2PI  248u
+#define O_NHLF 241u
+#define O_NFOR 247u
+#define O_NONE 243u
 
 /* ---- Scratch ---- */
 
@@ -54,7 +57,7 @@ static uint32_t avr(lt_amod_t *a, uint32_t k)
     uint32_t w = (k < V_A) ? 1u : 2u;
 
     assert(a != NULL);
-    assert(k >= V_T && k + w <= V_BASE);
+    assert(k >= V_T && k + w <= a->vtop);
 
     if (k + w > a->smax) a->smax = k + w;
     return a->vbas + k;
@@ -72,9 +75,9 @@ typedef enum {
     I_SANDN32, I_SANDN64, I_SLSHR, I_SSUB32, I_SCMP32, I_SCMP64,
     I_WAIT, I_SCC1, I_EXECZ, I_BRANCH, I_END, I_BAR, I_NOP, I_DEPCTR,
     I_VSCNT, I_LOAD1, I_LOAD2,
-    I_MOV, I_NOT, I_BREV, I_SQRT, I_RCP, I_LOG, I_EXP, I_SIN, I_COS,
+    I_MOV, I_NOT, I_BREV, I_SQRT, I_RCP, I_LOG, I_EXP,
     I_FLOOR, I_CEIL, I_RNDNE, I_TRUNC,
-    I_SQRTD, I_RCPD, I_FLOORD, I_CEILD, I_RNDNED, I_TRUNCD,
+    I_SQRTD, I_RCPD, I_RSQD, I_FLOORD, I_CEILD, I_RNDNED, I_TRUNCD,
     I_CVTFI, I_CVTFU, I_CVTIF, I_CVTUF, I_CVTDF, I_CVTFD, I_CVTDI,
     I_CVTDU, I_CVTID, I_CVTUD, I_CVTFH, I_CVTHF, I_RDFL, I_RCPIF, I_CLZ,
     I_ADD, I_SUB, I_MINI, I_MAXI, I_MINU, I_MAXU, I_AND, I_OR, I_XOR,
@@ -91,7 +94,7 @@ typedef enum {
     I_AAND, I_AOR, I_AXOR,
     I_ASWAP2, I_ACAS2, I_AADD2, I_ASMIN2, I_AUMIN2, I_ASMAX2, I_AUMAX2,
     I_AAND2, I_AOR2, I_AXOR2,
-    I_LDEXP, I_LDEXPD, I_FRMAN, I_FRMAND, I_FREXP, I_FREXPD, I_FADD3,
+    I_LDEXP, I_LDEXPD, I_TPREOP, I_FRMAN, I_FRMAND, I_FREXP, I_FREXPD, I_FADD3,
     I_DR32, I_DR64, I_DRU8, I_DRI8, I_DRU16, I_DRI16,
     I_DW32, I_DW64, I_DW8, I_DW16, I_DSBPM, I_PERM,
     I_WBL2, I_INV, I_GL1, I_GL0, I_SETRND, I_RNDMODE,
@@ -139,13 +142,12 @@ static const ai_t ins[I_COUNT] = {
     [I_RCP]     = { "v_rcp_f32",            F_VOP1, { 0x22,  0x2A  } },
     [I_LOG]     = { "v_log_f32",            F_VOP1, { 0x21,  0x27  } },
     [I_EXP]     = { "v_exp_f32",            F_VOP1, { 0x20,  0x25  } },
-    [I_SIN]     = { "v_sin_f32",            F_VOP1, { 0x29,  0x35  } },
-    [I_COS]     = { "v_cos_f32",            F_VOP1, { 0x2A,  0x36  } },
     [I_FLOOR]   = { "v_floor_f32",          F_VOP1, { 0x1F,  0x24  } },
     [I_CEIL]    = { "v_ceil_f32",           F_VOP1, { 0x1D,  0x22  } },
     [I_RNDNE]   = { "v_rndne_f32",          F_VOP1, { 0x1E,  0x23  } },
     [I_TRUNC]   = { "v_trunc_f32",          F_VOP1, { 0x1C,  0x21  } },
     [I_SQRTD]   = { "v_sqrt_f64",           F_VOP1, { 0x28,  0x34  } },
+    [I_RSQD]    = { "v_rsq_f64",            F_VOP1, { 0x26,  0x31  } },  /* per llvm-mc v_rsq_f64 */
     [I_RCPD]    = { "v_rcp_f64",            F_VOP1, { 0x25,  0x2F  } },
     [I_FLOORD]  = { "v_floor_f64",          F_VOP1, { 0x1A,  0x1A  } },
     [I_CEILD]   = { "v_ceil_f64",           F_VOP1, { 0x18,  0x18  } },
@@ -261,6 +263,7 @@ static const ai_t ins[I_COUNT] = {
     [I_FADD3]   = { "v_add_f32_e64",        F_VOP3, { 0x101, 0x103 } },
     [I_LDEXP]   = { "v_ldexp_f32",          F_VOP3, { 0x288, 0x31C } },
     [I_LDEXPD]  = { "v_ldexp_f64",          F_VOP3, { 0x284, 0x32B } },
+    [I_TPREOP]  = { "v_trig_preop_f64",     F_VOP3, { 0x292, 0x32F } },  /* per llvm-mc v_trig_preop_f64 */
     [I_FRMAN]   = { "v_frexp_mant_f32",     F_VOP1, { 0x34,  0x40  } },
     [I_FRMAND]  = { "v_frexp_mant_f64",     F_VOP1, { 0x31,  0x3D  } },
     [I_FREXP]   = { "v_frexp_exp_i32_f32",  F_VOP1, { 0x33,  0x3F  } },
@@ -328,31 +331,90 @@ static uint32_t imm(lt_amod_t *a, int64_t v)
     return O_LIT;
 }
 
+/* ---- Wait states ---- */
+
+/* hc counts them, one an instruction and n + 1 for s_nop n. hs and hv say
+   when the vector unit last finished writing a register. A jump brings
+   enough scalar work of its own to clear every row here. */
+
+static void hgap(lt_amod_t *a, uint32_t at)
+{
+    uint32_t n = at - a->hc;
+
+    assert(a != NULL);
+    assert(a->hc >= at || n <= 5u);
+
+    if (a->t11 != 0u || a->hc >= at) return;
+    dw(a, 0xBF800000u | (n - 1u));
+    a->hc = at;
+}
+
+static void hsrd(lt_amod_t *a, uint32_t s, uint32_t n)
+{
+    assert(a != NULL);
+    assert(n <= 5u);
+
+    if (s < 128u) hgap(a, a->hs[s] + n);
+}
+
+static void hswr(lt_amod_t *a, uint32_t s, uint32_t n)
+{
+    assert(a != NULL);
+    assert(s + n <= 128u);
+
+    a->hc++;
+    for (uint32_t k = 0; k < n; k++) a->hs[s + k] = a->hc;
+}
+
+static void hvwr(lt_amod_t *a, uint32_t v)
+{
+    assert(a != NULL);
+    assert(v < LT_MAX_AVGPR);
+
+    a->hc++;
+    a->hv[v]      = a->hc;
+    a->hv[v + 1u] = a->hc;
+}
+
+static void hlane(lt_amod_t *a, uint32_t s0)
+{
+    assert(a != NULL);
+    assert(s0 < O_VG + LT_MAX_AVGPR);
+
+    /* per cdna3-isa 4.5 table 10 */
+    if (s0 >= O_VG) hgap(a, a->hv[s0 - O_VG] + 1u);
+}
+
 static void sop1(lt_amod_t *a, ins_t k, uint32_t sd, uint32_t s0)
 {
     dw(a, 0xBE800000u | (sd << 16) | (opc(a, k) << 8) | s0);
     if (s0 == O_LIT) dw(a, a->lit);
+    a->hc++;
 }
 
 static void sop2(lt_amod_t *a, ins_t k, uint32_t sd, uint32_t s0, uint32_t s1)
 {
     dw(a, 0x80000000u | (opc(a, k) << 23) | (sd << 16) | (s1 << 8) | s0);
     if (s0 == O_LIT || s1 == O_LIT) dw(a, a->lit);
+    a->hc++;
 }
 
 static void sopc(lt_amod_t *a, ins_t k, uint32_t s0, uint32_t s1)
 {
     dw(a, 0xBF000000u | (opc(a, k) << 16) | (s1 << 8) | s0);
+    a->hc++;
 }
 
 static void sopp(lt_amod_t *a, ins_t k, uint32_t simm)
 {
     dw(a, 0xBF800000u | (opc(a, k) << 16) | (simm & 0xFFFFu));
+    a->hc += (k == I_NOP) ? (simm & 15u) + 1u : 1u;
 }
 
 static void sopk(lt_amod_t *a, ins_t k, uint32_t sd, uint32_t simm)
 {
     dw(a, 0xB0000000u | (opc(a, k) << 23) | (sd << 16) | (simm & 0xFFFFu));
+    a->hc++;
 }
 
 static void smem(lt_amod_t *a, ins_t k, uint32_t sd, uint32_t sb, uint32_t off)
@@ -364,43 +426,69 @@ static void smem(lt_amod_t *a, ins_t k, uint32_t sd, uint32_t sb, uint32_t off)
         dw(a, 0xF4000000u | (opc(a, k) << 18) | (sd << 6) | sb);
         dw(a, (O_NULL << 25) | (off & 0x1FFFFFu));
     }
+    a->hc++;
 }
 
 static void vop1(lt_amod_t *a, ins_t k, uint32_t vd, uint32_t s0)
 {
+    if (k == I_RDFL) hlane(a, s0);
+    else             hsrd(a, s0, 2u);
     dw(a, 0x7E000000u | (vd << 17) | (opc(a, k) << 9) | s0);
     if (s0 == O_LIT) dw(a, a->lit);
+    if (k == I_RDFL) hswr(a, vd, 1u);
+    else             hvwr(a, vd);
 }
 
 static void vop2(lt_amod_t *a, ins_t k, uint32_t vd, uint32_t s0, uint32_t v1)
 {
+    int co = (k == I_ADDCO9 || k == I_SUBCO9 || k == I_ADDC || k == I_SUBC);
+
+    hsrd(a, s0, 2u);
+    /* per llvm-amdgpu hasVDecCoExecHazard */
+    if (k == I_CND || k == I_ADDC || k == I_SUBC) hsrd(a, O_VCC, 2u);
     dw(a, (opc(a, k) << 25) | (vd << 17) | (v1 << 9) | s0);
     if (s0 == O_LIT) dw(a, a->lit);
+    hvwr(a, vd);
+    if (co) { a->hs[O_VCC] = a->hc; a->hs[O_VCC + 1u] = a->hc; }
 }
 
 static void vopc(lt_amod_t *a, uint32_t op, uint32_t s0, uint32_t v1)
 {
+    hsrd(a, s0, 2u);
     dw(a, 0x7C000000u | (op << 17) | (v1 << 9) | s0);
     if (s0 == O_LIT) dw(a, a->lit);
+    hswr(a, O_VCC, 2u);
 }
 
 static void vop3(lt_amod_t *a, ins_t k, uint32_t vd, uint32_t s0, uint32_t s1,
                  uint32_t s2, uint32_t neg)
 {
+    if (k == I_RDLANE) { hlane(a, s0); hsrd(a, s1, 4u); }
+    if (k == I_DFMAS || k == I_DFMASD) hsrd(a, O_VCC, 4u);
+    if (k == I_CND3) hsrd(a, s2 + 1u, 2u);
+    hsrd(a, s0, 2u);
+    hsrd(a, s1, 2u);
+    hsrd(a, s2, 2u);
     dw(a, (a->t11 ? 0xD4000000u : 0xD0000000u) | (opc(a, k) << 16) | vd);
     dw(a, (neg << 29) | (s2 << 18) | (s1 << 9) | s0);
+    if (k == I_RDLANE) hswr(a, vd, 1u);
+    else               hvwr(a, vd);
 }
 
 static void vop3c(lt_amod_t *a, ins_t k, uint32_t vd, uint32_t s0, uint32_t s1)
 {
+    hsrd(a, s0, 2u);
+    hsrd(a, s1, 2u);
     dw(a, (a->t11 ? 0xD4008000u : 0xD0008000u) | (opc(a, k) << 16) | vd);
     dw(a, (s1 << 9) | s0);
+    hvwr(a, vd);
 }
 
 static void vop3b(lt_amod_t *a, ins_t k, uint32_t vd, uint32_t s0, uint32_t s1)
 {
     dw(a, 0xD4000000u | (opc(a, k) << 16) | (O_VCC << 8) | vd);
     dw(a, (s1 << 9) | s0);
+    hswr(a, O_VCC, 2u);
 }
 
 static void dscale(lt_amod_t *a, ins_t k, uint32_t vd, uint32_t s0,
@@ -412,6 +500,9 @@ static void dscale(lt_amod_t *a, ins_t k, uint32_t vd, uint32_t s0,
     dw(a, (a->t11 ? 0xD4000000u : 0xD0000000u) | (opc(a, k) << 16)
           | (O_VCC << 8) | vd);
     dw(a, (s2 << 18) | (s1 << 9) | s0);
+    hvwr(a, vd);
+    a->hs[O_VCC]      = a->hc;
+    a->hs[O_VCC + 1u] = a->hc;
 }
 
 static void flat(lt_amod_t *a, ins_t k, uint32_t vd, uint32_t va, uint32_t vdata,
@@ -423,12 +514,14 @@ static void flat(lt_amod_t *a, ins_t k, uint32_t vd, uint32_t va, uint32_t vdata
     if (!a->t11) dw(a, 0xDC000000u | (opc(a, k) << 18) | (glc << 16) | (seg << 14));
     else         dw(a, 0xDC000000u | (opc(a, k) << 18) | (seg << 16) | (glc << 14));
     dw(a, (vd << 24) | (sa << 16) | (vdata << 8) | va);
+    a->hc++;
 }
 
 static void ds(lt_amod_t *a, ins_t k, uint32_t vd, uint32_t va, uint32_t vdata)
 {
     dw(a, 0xD8000000u | (opc(a, k) << (a->t11 ? 18 : 17)));
     dw(a, (vd << 24) | (vdata << 8) | va);
+    a->hc++;
 }
 
 static void mai(lt_amod_t *a, ins_t k, uint32_t vd, uint32_t s0, uint32_t s1,
@@ -440,6 +533,7 @@ static void mai(lt_amod_t *a, ins_t k, uint32_t vd, uint32_t s0, uint32_t s1,
     /* per cdna3-isa 13.3.6.1 */
     dw(a, 0xD3800000u | (opc(a, k) << 16) | vd);
     dw(a, (s2 << 18) | (s1 << 9) | s0);
+    a->hc++;
 }
 
 static void wmma(lt_amod_t *a, ins_t k, uint32_t vd, uint32_t s0, uint32_t s1,
@@ -457,6 +551,7 @@ static void raw(lt_amod_t *a, ins_t k)
 {
     dw(a, rawdw[opc(a, k) & 3u]);
     dw(a, 0u);
+    a->hc++;
 }
 
 /* ---- Operands ---- */
@@ -1013,6 +1108,231 @@ static void ftz(lt_amod_t *a, uint32_t d, int32_t x, int w)
     if (w) vop2(a, I_CND, d, O_ZERO, vr(a, x));
 }
 
+static void quod(lt_amod_t *a, uint32_t d, uint32_t x, uint32_t y)
+{
+    uint32_t s = O_VG + avr(a, V_A), m = O_VG + avr(a, V_C);
+    uint32_t r = O_VG + avr(a, V_B), e = O_VG + avr(a, V_D);
+
+    assert(a != NULL);
+    assert(d < 256u);
+
+    dscale(a, I_DSCALED, s - O_VG, y, y, x);
+    dscale(a, I_DSCALED, m - O_VG, x, y, x);
+    trans(a, I_RCPD, r - O_VG, s);
+    for (uint32_t k = 0; k < 2u; k++) {
+        vop3(a, I_FMAD, e - O_VG, s, r, O_ONEF, 1u);
+        vop3(a, I_FMAD, r - O_VG, r, e, r, 0u);
+    }
+    vop3(a, I_FMULD, e - O_VG, m, r, 0u, 0u);
+    vop3(a, I_FMAD, s - O_VG, s, e, m, 1u);
+    vop3(a, I_DFMASD, m - O_VG, s, r, e, 0u);
+    vop3(a, I_DFIXUPD, d, m, y, x, 0u);
+}
+
+static void quo(lt_amod_t *a, uint32_t d, uint32_t x, uint32_t y)
+{
+    uint32_t ds = avr(a, V_A), ns = ds + 1u;
+    uint32_t r  = avr(a, V_B), q  = r + 1u;
+    uint32_t e  = avr(a, V_C);
+
+    assert(a != NULL);
+    assert(d < 256u);
+
+    dscale(a, I_DSCALE, ds, y, y, x);
+    dscale(a, I_DSCALE, ns, x, y, x);
+
+    trans(a, I_RCP, r, O_VG + ds);
+    vop3(a, I_FMA, e, O_VG + r, O_VG + ds, O_ONEF, 2u);
+    vop3(a, I_FMA, r, O_VG + e, O_VG + r, O_VG + r, 0u);
+
+    vop2(a, I_FMUL, q, O_VG + ns, r);
+    vop3(a, I_FMA, e, O_VG + q, O_VG + ds, O_VG + ns, 2u);
+    vop3(a, I_FMA, q, O_VG + e, O_VG + r, O_VG + q, 0u);
+    vop3(a, I_FMA, e, O_VG + q, O_VG + ds, O_VG + ns, 2u);
+
+    vop3(a, I_DFMAS, q, O_VG + e, O_VG + r, O_VG + q, 0u);
+    vop3(a, I_DFIXUP, d, O_VG + q, y, x, 0u);
+}
+
+/* v_sqrt_f32, v_log_f32 and v_rcp_f32 take a denormal as zero and v_exp_f32
+   gives zero for one, whatever the mode says, so the argument goes in scaled
+   and the answer comes out scaled back. */
+
+static void fup(lt_amod_t *a, uint32_t d, uint32_t x, int64_t lim, uint32_t k)
+{
+    uint32_t t = avr(a, V_T);
+
+    assert(a != NULL);
+    assert(d < 256u && x < 256u);
+
+    vopc(a, cbase(a, (uint32_t)LT_IT_F32) + 4u, imm(a, lim), x);
+    vop3(a, I_CND3, t, O_ZERO, imm(a, (int64_t)k), O_VCC, 0u);
+    vop3(a, I_LDEXP, d, O_VG + x, O_VG + t, 0u, 0u);
+}
+
+static void flg(lt_amod_t *a, uint32_t d, uint32_t x)
+{
+    uint32_t y = avr(a, V_A), t = avr(a, V_T);
+
+    assert(a != NULL);
+    assert(d < 256u && x < 256u);
+
+    fup(a, y, x, 0x00800000, 32u);
+    trans(a, I_LOG, y, O_VG + y);
+    vop1(a, I_CVTFI, t, O_VG + t);
+    vop2(a, I_FSUB, d, O_VG + y, t);
+}
+
+static void fex(lt_amod_t *a, uint32_t d, uint32_t x)
+{
+    uint32_t y = avr(a, V_A), t = avr(a, V_T);
+
+    assert(a != NULL);
+    assert(d < 256u && x < 256u);
+
+    vopc(a, cbase(a, (uint32_t)LT_IT_F32) + 4u, imm(a, 0xC2FC0000), x);
+    vop3(a, I_CND3, t, O_ZERO, imm(a, 64), O_VCC, 0u);
+    vop1(a, I_CVTFI, y, O_VG + t);
+    vop2(a, I_FADD, y, O_VG + y, x);
+    trans(a, I_EXP, y, O_VG + y);
+    vop2(a, I_SUB, t, O_ZERO, t);
+    vop3(a, I_LDEXP, d, O_VG + y, O_VG + t, 0u, 0u);
+}
+
+/* v_sqrt_f32 is good to one ulp. The residuals of its two neighbours say
+   which of the three is nearest. per llvm-amdgpu lowerFSQRTF32 */
+static void fsq(lt_amod_t *a, uint32_t d, uint32_t x)
+{
+    uint32_t y = avr(a, V_A), s = y + 1u, t = avr(a, V_T);
+    uint32_t dn = avr(a, V_B), up = dn + 1u;
+    uint32_t p = avr(a, V_C), q = p + 1u;
+
+    assert(a != NULL);
+    assert(d < 256u && x < 256u);
+
+    fup(a, y, x, 0x0F800000, 32u);
+    vop3(a, I_CND3, t, O_ZERO, imm(a, -16), O_VCC, 0u);
+    trans(a, I_SQRT, s, O_VG + y);
+    vop2(a, I_ADD, dn, O_NEG1, s);
+    vop2(a, I_ADD, up, O_ONE, s);
+    vop3(a, I_FMA, p, O_VG + dn, O_VG + s, O_VG + y, 1u);
+    vop3(a, I_FMA, q, O_VG + up, O_VG + s, O_VG + y, 1u);
+    vopc(a, cbase(a, (uint32_t)LT_IT_F32) + 6u, O_ZERO, p);
+    vop2(a, I_CND, s, O_VG + s, dn);
+    vopc(a, cbase(a, (uint32_t)LT_IT_F32) + 1u, O_ZERO, q);
+    vop2(a, I_CND, s, O_VG + s, up);
+    vop3(a, I_LDEXP, d, O_VG + s, O_VG + t, 0u, 0u);
+}
+
+/* per llvm-amdgpu lowerFSQRTF64 */
+static void fsqd(lt_amod_t *a, uint32_t d, uint32_t x)
+{
+    /* per llvm-mc v_cmp_class_f64 */
+    static const uint16_t cls[2] = { 0x12, 0x7F };
+    uint32_t y = avr(a, V_A), g = avr(a, V_B), h = avr(a, V_C);
+    uint32_t e = avr(a, V_D), t = avr(a, V_T);
+
+    assert(a != NULL);
+    assert(d < 256u && x < 256u);
+
+    vop1(a, I_MOV, e, O_ZERO);
+    vop1(a, I_MOV, e + 1u, imm(a, 0x10000000));
+    vopc(a, cbase(a, (uint32_t)LT_IT_F64) + 1u, O_VG + x, e);
+    vop3(a, I_CND3, t, O_ZERO, O_ONE, O_VCC, 0u);
+    vop2(a, I_SHL, e, imm(a, 8), t);
+    vop3(a, I_LDEXPD, y, O_VG + x, O_VG + e, 0u, 0u);
+    trans(a, I_RSQD, h, O_VG + y);
+    vop3(a, I_FMULD, g, O_VG + y, O_VG + h, 0u, 0u);
+    vop3(a, I_FMULD, h, O_VG + h, O_HALF, 0u, 0u);
+    vop3(a, I_FMAD, e, O_VG + h, O_VG + g, O_HALF, 1u);
+    vop3(a, I_FMAD, g, O_VG + g, O_VG + e, O_VG + g, 0u);
+    vop3(a, I_FMAD, h, O_VG + h, O_VG + e, O_VG + h, 0u);
+    for (uint32_t k = 0; k < 2u; k++) {
+        vop3(a, I_FMAD, e, O_VG + g, O_VG + g, O_VG + y, 1u);
+        vop3(a, I_FMAD, g, O_VG + e, O_VG + h, O_VG + g, 0u);
+    }
+    vop2(a, I_SHL, t, imm(a, 7), t);
+    vop2(a, I_SUB, t, O_ZERO, t);
+    vop3(a, I_LDEXPD, g, O_VG + g, O_VG + t, 0u, 0u);
+    vop1(a, I_MOV, t, imm(a, 0x260));
+    vopc(a, cls[a->t11 ? 1u : 0u], O_VG + y, t);
+    vop2(a, I_CND, d, O_VG + g, y);
+    vop2(a, I_CND, d + 1u, O_VG + g + 1u, y + 1u);
+}
+
+/* x times 2 over pi, less every whole turn. v_trig_preop_f64 hands out 2
+   over pi 53 bits at a time with the bits that only make turns already gone,
+   so two helpings do for any single. Leaves the quarter in V_T and what is
+   left of it, in radians, in V_A. per cdna3-isa 12.11 */
+static void fturn(lt_amod_t *a, uint32_t x)
+{
+    uint32_t v = O_VG + avr(a, V_A), p = O_VG + avr(a, V_B);
+    uint32_t q = O_VG + avr(a, V_C), h = O_VG + avr(a, V_D);
+
+    assert(a != NULL);
+    assert(x < 256u);
+
+    vop1(a, I_CVTDF, v - O_VG, O_VG + x);
+    vop3(a, I_TPREOP, p - O_VG, v, O_ZERO, 0u, 0u);
+    vop3(a, I_FMULD, h - O_VG, v, p, 0u, 0u);
+    vop3(a, I_FMAD, p - O_VG, v, p, h, 4u);
+    vop3(a, I_TPREOP, q - O_VG, v, O_ONE, 0u, 0u);
+    vop3(a, I_FMAD, p - O_VG, v, q, p, 0u);
+
+    vop3(a, I_LDEXPD, q - O_VG, h, imm(a, -2), 0u, 0u);
+    vop1(a, I_RNDNED, q - O_VG, q);
+    vop3(a, I_FMAD, h - O_VG, q, O_NFOR, h, 0u);
+    vop3(a, I_FADDD, h - O_VG, h, p, 0u, 0u);
+    vop1(a, I_RNDNED, q - O_VG, h);
+    vop1(a, I_CVTID, avr(a, V_T), q);
+    vop3(a, I_FMAD, h - O_VG, q, O_NONE, h, 0u);
+
+    vop1(a, I_MOV, q - O_VG, imm(a, 0x54442D18));
+    vop1(a, I_MOV, q - O_VG + 1u, imm(a, 0x3FF921FB));
+    vop3(a, I_FMULD, h - O_VG, h, q, 0u, 0u);
+    vop1(a, I_CVTFD, avr(a, V_A), h);
+}
+
+/* v_sin_f32 takes turns, and a turn held in a single has lost the angle long
+   before its limit of 256. These are the two short series over an eighth of a
+   turn either side, with the coefficients of Moshier's Cephes sinf.c. */
+static void ftrig(lt_amod_t *a, int co, uint32_t d, uint32_t x)
+{
+    uint32_t r = avr(a, V_A), z = r + 1u, t = avr(a, V_T);
+    uint32_t s = avr(a, V_B), c = s + 1u, k = avr(a, V_C);
+
+    assert(a != NULL);
+    assert(co == 0 || co == 1);
+
+    fturn(a, x);
+    vop2(a, I_FMUL, z, O_VG + r, r);
+    vop1(a, I_MOV, s, imm(a, 0xB94CA1F9));
+    vop1(a, I_MOV, k, imm(a, 0x3C08839E));
+    vop3(a, I_FMA, s, O_VG + z, O_VG + s, O_VG + k, 0u);
+    vop1(a, I_MOV, k, imm(a, 0xBE2AAAA3));
+    vop3(a, I_FMA, s, O_VG + z, O_VG + s, O_VG + k, 0u);
+    vop2(a, I_FMUL, s, O_VG + s, z);
+    vop3(a, I_FMA, s, O_VG + s, O_VG + r, O_VG + r, 0u);
+    vop2(a, I_AND, k, imm(a, 0x80000000), r);
+    vop2(a, I_OR, s, O_VG + s, k);
+
+    vop1(a, I_MOV, c, imm(a, 0x37CCF5CE));
+    vop1(a, I_MOV, k, imm(a, 0xBAB6061A));
+    vop3(a, I_FMA, c, O_VG + z, O_VG + c, O_VG + k, 0u);
+    vop1(a, I_MOV, k, imm(a, 0x3D2AAAA5));
+    vop3(a, I_FMA, c, O_VG + z, O_VG + c, O_VG + k, 0u);
+    vop3(a, I_FMA, c, O_VG + z, O_VG + c, O_NHLF, 0u);
+    vop3(a, I_FMA, c, O_VG + c, O_VG + z, O_ONEF, 0u);
+
+    if (co) vop2(a, I_ADD, t, O_ONE, t);
+    vop2(a, I_AND, k, O_ONE, t);
+    vopc(a, cbase(a, (uint32_t)LT_IT_U32) + 5u, O_ZERO, k);
+    vop2(a, I_CND, s, O_VG + s, c);
+    vop2(a, I_AND, t, imm(a, 2), t);
+    vop2(a, I_SHL, t, imm(a, 30), t);
+    vop2(a, I_XOR, d, O_VG + s, t);
+}
+
 static void fun(lt_amod_t *a, const lt_bin_t *n)
 {
     uint32_t d = vr(a, n->a[0]);
@@ -1035,8 +1355,8 @@ static void fun(lt_amod_t *a, const lt_bin_t *n)
         if (w) vop1(a, I_MOV, d, vo(a, x));
         vop2(a, I_AND, w ? d + 1u : d, imm(a, 0x7FFFFFFF), w ? vr(a, x) + 1u : vr(a, x));
         return;
-    case LT_IR_FSQRT:  trans(a, w ? I_SQRTD : I_SQRT, d, vo(a, x)); return;
-    case LT_IR_FRCP:   trans(a, w ? I_RCPD : I_RCP, d, vo(a, x));   return;
+    case LT_IR_FSQRT:  if (w) fsqd(a, d, vr(a, x)); else fsq(a, d, vr(a, x)); return;
+    case LT_IR_FRCP:   if (w) quod(a, d, O_ONEF, vo(a, x)); else quo(a, d, O_ONEF, vo(a, x)); return;
     case LT_IR_FFLOOR: vop1(a, w ? I_FLOORD : I_FLOOR, d, vo(a, x)); return;
     case LT_IR_FCEIL:  vop1(a, w ? I_CEILD : I_CEIL, d, vo(a, x));   return;
     case LT_IR_FROUND: vop1(a, w ? I_RNDNED : I_RNDNE, d, vo(a, x)); return;
@@ -1054,10 +1374,9 @@ static void fun(lt_amod_t *a, const lt_bin_t *n)
         fail(a, LT_EHOLE);
         return;
     }
-    if (n->op == (uint8_t)LT_IR_FLOG2) { trans(a, I_LOG, d, vo(a, x)); return; }
-    if (n->op == (uint8_t)LT_IR_FEXP2) { trans(a, I_EXP, d, vo(a, x)); return; }
-    vop2(a, I_FMUL, avr(a, V_T), O_2PI, vr(a, x));
-    trans(a, (n->op == (uint8_t)LT_IR_FSIN) ? I_SIN : I_COS, d, O_VG + avr(a, V_T));
+    if (n->op == (uint8_t)LT_IR_FLOG2) { flg(a, d, vr(a, x)); return; }
+    if (n->op == (uint8_t)LT_IR_FEXP2) { fex(a, d, vr(a, x)); return; }
+    ftrig(a, n->op == (uint8_t)LT_IR_FCOS, d, vr(a, x));
 }
 
 static void fma3(lt_amod_t *a, const lt_bin_t *n)
@@ -1074,59 +1393,16 @@ static void fma3(lt_amod_t *a, const lt_bin_t *n)
     }
 }
 
-static void fdivd(lt_amod_t *a, const lt_bin_t *n)
-{
-    uint32_t d = vr(a, n->a[0]);
-    uint32_t x = vo(a, n->a[1]), y = vo(a, n->a[2]);
-
-    assert(a != NULL && n != NULL);
-    assert(d < 256u);
-
-    dscale(a, I_DSCALED, avr(a, V_A), y, y, x);
-    dscale(a, I_DSCALED, avr(a, V_C), x, y, x);
-    trans(a, I_RCPD, avr(a, V_B), O_VG + avr(a, V_A));
-    vop3(a, I_FMAD, d, O_VG + avr(a, V_A), O_VG + avr(a, V_B), O_ONEF, 1u);
-    vop3(a, I_FMAD, avr(a, V_B), O_VG + avr(a, V_B), O_VG + d, O_VG + avr(a, V_B), 0u);
-    vop3(a, I_FMAD, d, O_VG + avr(a, V_A), O_VG + avr(a, V_B), O_ONEF, 1u);
-    vop3(a, I_FMAD, avr(a, V_B), O_VG + avr(a, V_B), O_VG + d, O_VG + avr(a, V_B), 0u);
-    vop3(a, I_FMULD, d, O_VG + avr(a, V_C), O_VG + avr(a, V_B), 0u, 0u);
-    vop3(a, I_FMAD, avr(a, V_A), O_VG + avr(a, V_A), O_VG + d, O_VG + avr(a, V_C), 1u);
-    vop3(a, I_DFMASD, avr(a, V_C), O_VG + avr(a, V_A), O_VG + avr(a, V_B), O_VG + d, 0u);
-    vop3(a, I_DFIXUPD, d, O_VG + avr(a, V_C), y, x, 0u);
-}
-
 static void fdiv(lt_amod_t *a, const lt_bin_t *n)
 {
-    uint32_t ds = avr(a, V_A), ns = ds + 1u;
-    uint32_t r  = avr(a, V_B), q  = r + 1u;
-    uint32_t e  = avr(a, V_C);
-    uint32_t x, y;
+    uint32_t w = lt_itbits(n->ty);
 
     assert(a != NULL && n != NULL);
-    assert(V_C + 1u < V_BASE);
+    assert(n->na >= 3u);
 
-    if (lt_itbits(n->ty) == 64u) { fdivd(a, n); return; }
-    if (lt_itbits(n->ty) != 32u) {
-        nope(a, LT_W_NOTYPE, LT_EHOLE, lt_itnm(n->ty), n->line);
-        return;
-    }
-    x = vo(a, n->a[1]);
-    y = vo(a, n->a[2]);
-
-    dscale(a, I_DSCALE, ds, y, y, x);
-    dscale(a, I_DSCALE, ns, x, y, x);
-
-    trans(a, I_RCP, r, O_VG + ds);
-    vop3(a, I_FMA, e, O_VG + r, O_VG + ds, O_ONEF, 2u);
-    vop3(a, I_FMA, r, O_VG + e, O_VG + r, O_VG + r, 0u);
-
-    vop2(a, I_FMUL, q, O_VG + ns, r);
-    vop3(a, I_FMA, e, O_VG + q, O_VG + ds, O_VG + ns, 2u);
-    vop3(a, I_FMA, q, O_VG + e, O_VG + r, O_VG + q, 0u);
-    vop3(a, I_FMA, e, O_VG + q, O_VG + ds, O_VG + ns, 2u);
-
-    vop3(a, I_DFMAS, q, O_VG + e, O_VG + r, O_VG + q, 0u);
-    vop3(a, I_DFIXUP, vr(a, n->a[0]), O_VG + q, y, x, 0u);
+    if (w == 64u)      quod(a, vr(a, n->a[0]), vo(a, n->a[1]), vo(a, n->a[2]));
+    else if (w == 32u) quo(a, vr(a, n->a[0]), vo(a, n->a[1]), vo(a, n->a[2]));
+    else               nope(a, LT_W_NOTYPE, LT_EHOLE, lt_itnm(n->ty), n->line);
 }
 
 static int coff(int64_t mode, int isf)
@@ -3675,6 +3951,11 @@ static void scan(lt_amod_t *a, const lt_blk_t *b, const lt_bin_t *n)
 {
     int64_t k;
 
+    if (lt_itbits(n->ty) == 64u
+        && (n->op == (uint8_t)LT_IR_FDIV || n->op == (uint8_t)LT_IR_FRCP
+            || n->op == (uint8_t)LT_IR_FSQRT)) a->vtop = V_D + 2u;
+    if (n->op == (uint8_t)LT_IR_FSIN || n->op == (uint8_t)LT_IR_FCOS)
+        a->vtop = V_D + 2u;
     if (n->op == (uint8_t)LT_IR_SREG) {
         if (n->imm == (int64_t)LT_SR_LID_Y || n->imm == (int64_t)LT_SR_GID_Y)
             if (a->maxdim < 1u) a->maxdim = 1u;
@@ -3714,6 +3995,15 @@ static void scan(lt_amod_t *a, const lt_blk_t *b, const lt_bin_t *n)
     if (n->op == (uint8_t)LT_IR_TRAP) a->trp = 1u;
 }
 
+static int hused(const lt_bin_t *n)
+{
+    assert(n != NULL);
+    assert(n->op < LT_IR_COUNT);
+
+    if (half(n->ty) != 0) return 1;
+    return n->op == (uint8_t)LT_IR_CVT && half(LT_CSTY(n->imm)) != 0;
+}
+
 static lt_res_t plan(lt_amod_t *a, const lt_blk_t *b)
 {
     lt_res_t r;
@@ -3737,14 +4027,14 @@ static lt_res_t plan(lt_amod_t *a, const lt_blk_t *b)
     a->flat  = (b->lmem != 0u) ? 1u : 0u;
     a->pack  = ((lt_copt() & LT_OF_REGPACK) != 0u) ? 1u : 0u;
     a->smax  = 0u;
-    a->vlow  = (a->pack != 0u) ? V_T : V_BASE;
+    a->vtop  = V_BASE;
     a->vbas  = 0u;
 
     for (uint32_t i = 0; i < b->nins; i++) {
         const lt_bin_t *n = &b->ins[i];
 
         scan(a, b, n);
-        if (half(n->ty) != 0 && a->hb == 0u) a->hb = 1u;
+        if (hused(n) != 0 && a->hb == 0u) a->hb = 1u;
         if (n->op == (uint8_t)LT_IR_LLOAD
             || n->op == (uint8_t)LT_IR_LSTORE)
             a->flat = 1u;
@@ -3766,7 +4056,7 @@ static lt_res_t plan(lt_amod_t *a, const lt_blk_t *b)
     if (a->nfrg != 0u) { a->frg = (a->nvgpr + 3u) & ~3u;
                          a->nvgpr = a->frg + a->nfrg; }
     if (a->pack != 0u) { a->vbas = (a->nvgpr + 1u) & ~1u;
-                         a->nvgpr = a->vbas + V_BASE; }
+                         a->nvgpr = a->vbas + a->vtop; }
     if (a->nvgpr > LT_MAX_AVGPR)
         return LT_WHY(LT_W_NOHREG, LT_EFULL, "vgpr", 0u, a->nvgpr,
                       LT_MAX_AVGPR);
@@ -3895,6 +4185,7 @@ lt_aini(lt_amod_t *a, lt_gtgt_t t)
     a->tgt = t;
     a->t11 = (t == LT_G_GFX1100) ? 1u : 0u;
     a->w64 = a->t11 ? 0u : 1u;
+    a->hc  = 8u;
 }
 
 lt_res_t
@@ -3909,6 +4200,8 @@ lt_aemit(lt_amod_t *a, const lt_blk_t *b)
     if (b->nval > LT_MAX_BVAL || b->nlbl > LT_MAX_BLBL)  return LT_EFULL;
     if (lt_bfix(b) != LT_OK)                            return LT_EHOLE;
     if (lt_bdef(b) != LT_OK)                            return LT_EHOLE;
+    b = lt_aord(b);
+    if (b == NULL)                                      return LT_EFULL;
 
     r = plan(a, b);
     if (r != LT_OK) return r;

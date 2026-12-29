@@ -4,6 +4,7 @@
  * (c) 2026 Zane Hambly.
  */
 
+#include <math.h>
 #include "tharns.h"
 #include "lt_gas.h"
 #include "lt_gcn.h"
@@ -2569,3 +2570,36 @@ static void gcn100(void)
     PASS();
 }
 TH_REG("gcn", 100, "a backward permute on RDNA 1 keeps five bits of its index, the way RDNA 2 does", gcn100)
+
+static void gcn101(void)
+{
+    static const uint32_t w[35] = {               /* per llvm-mc gfx1100 */
+        0xF4080100u, 0xF8000000u, 0x360000FFu, 0x000003FFu,
+        0x30000082u, 0xBF890000u, 0xDC520000u, 0x01040000u,
+        0xBF890000u, 0x7E0402FFu, 0x40400000u, 0xD6FC0803u,
+        0x04060502u, 0xD6FC6A04u, 0x04060501u, 0x7E0A5503u,
+        0xD6130006u, 0x23CA0B03u, 0xD6130005u, 0x04160B06u,
+        0xD5080007u, 0x02020B04u, 0xD6130008u, 0x24120F03u,
+        0xD6130007u, 0x041E0B08u, 0xD6130008u, 0x24120F03u,
+        0xD6370007u, 0x041E0B08u, 0xD6270007u, 0x04060507u,
+        0xDC6A0000u, 0x00060700u, 0xBFB00000u
+    };
+    static float in[16] = {
+        1.0f, -1.0f, 2.0f, 0.0f, -0.0f, 1e-45f, 1.5e-39f, 3.0f,
+        3.4e38f, -3.4e38f, 1e-30f, 1e30f, 7.0f, 0.1f, INFINITY, -INFINITY
+    };
+    static float out[16];
+
+    TH_NEEDHOST();
+    run32(w, 35u, in, out);
+    for (int32_t k = 0; k < 16; k++) {
+        float    q = in[k] / 3.0f;
+        uint32_t g, e;
+
+        memcpy(&g, &out[k], sizeof g);
+        memcpy(&e, &q, sizeof e);
+        CHEQX(g, e);
+    }
+    PASS();
+}
+TH_REG("gcn", 101, "the divide helpers round a quotient once, whatever its scale", gcn101)

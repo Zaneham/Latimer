@@ -685,6 +685,20 @@ static CUresult copy1(void *dst, const void *src, size_t n, int kind,
 }
 
 cudaError_t
+cudaMemcpy(void *dst, const void *src, size_t n, int kind)
+{
+    lt_erec(LT_I_cudaMemcpy);
+
+    assert(LT_MAX_CFAT > 0u);
+    assert(sizeof(size_t) >= 4u);
+
+    if (start() != cudaSuccess) return LASTE;
+    if (n == 0u) return cudaSuccess;
+    if (dst == NULL || src == NULL) return keep(cudaErrorInvalidValue);
+    return cerr(copy1(dst, src, n, kind, NULL));
+}
+
+cudaError_t
 cudaMemcpyAsync(void *dst, const void *src, size_t n, int kind,
                 cudaStream_t s)
 {

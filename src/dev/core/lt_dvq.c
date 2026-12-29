@@ -12,6 +12,14 @@
 #include <string.h>
 #include <assert.h>
 
+/* struct kfd_context_save_area_header, field and width as lt_dvg64 takes them.
+   Whatever killed the queue, it says illegal instruction. The dump has the
+   real reason. */
+#define CS_SIZE    40u          /* per linux kfd_ioctl.h:1103 */
+#define CS_PAYLOAD 0x00080018u  /* per linux kfd_ioctl.h:1112 */
+#define CS_EVENT   0x00040020u  /* per linux kfd_ioctl.h:1113 */
+#define CS_ILLEGAL 0x8u         /* per linux kfd_ioctl.h:964 */
+
 /* ---- Finding one ---- */
 
 static uint32_t qix(const lt_dvst_t *d, uint32_t id)
@@ -182,6 +190,43 @@ lt_dvnq(const lt_dvst_t *d)
 }
 
 lt_res_t
+lt_dvqcs(lt_dvst_t *d, uint32_t id, uint64_t csa)
+{
+    lt_dq_t *q = qbyid(d, id);
+
+    assert(LT_MAX_DQ > 0u);
+    assert(d == NULL || d->nq <= LT_MAX_DQ);
+
+    if (q == NULL) return LT_WHY(LT_W_KNOQ, LT_EBAD, "create_queue", 0u, id,
+                                 0u);
+    q->csa = csa;
+    return LT_OK;
+}
+
+/* The runtime leaves an address and an event at the head of the save area.
+   The exception goes to the one and the other is set, and that is what wakes
+   the callback hsa_queue_create was given. 0 says nothing was left there. */
+static int payload(lt_dvst_t *d, const lt_dq_t *q)
+{
+    const uint8_t *h;
+    uint8_t       *p;
+    lt_devt_t     *e;
+
+    assert(d != NULL && q != NULL);
+    assert(CS_SIZE == 40u);
+
+    if (q->csa == 0u) return 0;
+    h = lt_dvptr(d, q->vmid, q->csa, CS_SIZE);
+    if (h == NULL) return 0;
+    p = lt_dvptr(d, q->vmid, lt_dvg64(h, CS_PAYLOAD), 8u);
+    e = ebyid(d, lt_dvg32(h, CS_EVENT));
+    if (p == NULL || e == NULL) return 0;
+    lt_dvp64(p, 0x00080000u, lt_dvg64(p, 0x00080000u) | CS_ILLEGAL);
+    e->set = 1u;
+    return 1;
+}
+
+lt_res_t
 lt_dvkill(lt_dvst_t *d, lt_dq_t *q, uint16_t why)
 {
     assert(q != NULL);
@@ -189,7 +234,7 @@ lt_dvkill(lt_dvst_t *d, lt_dq_t *q, uint16_t why)
 
     q->dead = 1u;
     q->why  = why;
-    lt_dvexc(d);
+    if (payload(d, q) == 0) lt_dvexc(d);
     return LT_EHOLE;
 }
 

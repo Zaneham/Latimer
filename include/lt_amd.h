@@ -26,6 +26,7 @@
 #define LT_MAX_ARLY  12u
 #define LT_MAX_AEDG  64u
 #define LT_MAX_AMIT  4096u
+#define LT_MAX_AOBB  8192u
 
 #define LT_AX_NO   0
 #define LT_AX_SKIP 1
@@ -38,6 +39,7 @@
 #define V_A    2u
 #define V_B    4u
 #define V_C    6u
+#define V_D    8u
 #define V_BASE 8u
 
 #define S_KARG 0u
@@ -104,6 +106,7 @@ typedef struct {
     uint32_t  rly;
     uint32_t  vbas;
     uint32_t  vlow;
+    uint32_t  vtop;
     uint32_t  smax;
     uint8_t   pack;
     uint32_t  nspl;
@@ -130,6 +133,9 @@ typedef struct {
     uint32_t  trp;
     uint32_t  flat;
     uint32_t  lit;
+    uint32_t  hc;
+    uint32_t  hs[128];
+    uint32_t  hv[LT_MAX_AVGPR + 1u];
     uint32_t  nerr;
     lt_res_t  res;
     uint8_t   gdat[LT_MAX_GDAT];
@@ -138,6 +144,7 @@ typedef struct {
 /* ---- src/be/amd ---- */
 
 lt_res_t lt_aral(lt_amod_t *a, const lt_blk_t *b);
+const lt_blk_t *lt_aord(const lt_blk_t *b);
 lt_res_t lt_amsk(lt_amod_t *a, const lt_blk_t *b);
 int      lt_axok(const lt_blk_t *b, uint32_t i, uint32_t *lo, uint32_t *hi);
 void     lt_aini(lt_amod_t *a, lt_gtgt_t t);
