@@ -22,7 +22,6 @@
 
 /* ---- Ceilings ---- */
 
-#define SC_MAX_IMG  (8u * 1024u * 1024u)
 #define SC_MAX_TXT  (32u * 1024u * 1024u)
 #define SC_MAX_WORD 65536u
 #define SC_MAX_BKT  256u
@@ -33,7 +32,7 @@
 typedef enum { G_NONE = 0, G_SASS, G_GCN, G_PTX, G_TTX } guest_t;
 
 static guest_t   RUNG;
-static uint8_t   IMG[SC_MAX_IMG];
+static uint8_t   IMG[LT_MAX_IMG];
 static char      TXT[SC_MAX_TXT];
 static lt_img_t  M;
 static lt_pmod_t PM;
@@ -911,6 +910,12 @@ static guest_t sniff(const char *path)
 
     if (f == NULL) { fprintf(stderr, "scan: cannot read %s\n", path); return G_NONE; }
     n = (uint32_t)fread(IMG, 1u, sizeof IMG, f);
+    if (n == sizeof IMG && fgetc(f) != EOF) {
+        fprintf(stderr, "scan: %s is over %u MB, raise LT_MAX_IMG\n",
+                path, LT_MAX_IMG >> 20);
+        fclose(f);
+        return G_NONE;
+    }
     fclose(f);
     if (n == 0u) return G_NONE;
 

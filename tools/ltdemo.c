@@ -18,6 +18,8 @@
 #include <stdint.h>
 #include <stddef.h>
 
+#include "lt.h"
+
 #ifdef _WIN32
 #  include <windows.h>
 #  define DM_DRV "nvcuda.dll"
@@ -30,7 +32,6 @@
 /* ---- Ceilings ---- */
 
 #define DM_MAX_N    1024u
-#define DM_MAX_IMG  (8u * 1024u * 1024u)
 #define DM_MAX_PATH 4096u
 
 /* ---- Driver entry points ---- */
@@ -73,7 +74,7 @@ static dm_gph_t  f_gph;
 
 /* ---- State ---- */
 
-static unsigned char IMG[DM_MAX_IMG];
+static unsigned char IMG[LT_MAX_IMG];
 static uint32_t      A[DM_MAX_N];
 static uint32_t      B[DM_MAX_N];
 static uint32_t      C[DM_MAX_N];
@@ -166,6 +167,12 @@ static uint32_t slurp(const char *path)
 
     if (f == NULL) { fprintf(stderr, "ltdemo: cannot read %s\n", path); return 0u; }
     n = (uint32_t)fread(IMG, 1u, sizeof IMG - 1u, f);
+    if (n == sizeof IMG - 1u && fgetc(f) != EOF) {
+        fprintf(stderr, "ltdemo: %s is over %u MB, raise LT_MAX_IMG\n",
+                path, LT_MAX_IMG >> 20);
+        fclose(f);
+        return 0u;
+    }
     fclose(f);
     IMG[n] = '\0';
     if (n == 0u) fprintf(stderr, "ltdemo: %s is empty\n", path);

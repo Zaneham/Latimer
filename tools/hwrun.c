@@ -16,6 +16,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "lt.h"
+
 #ifdef _WIN32
 #  include <windows.h>
 #else
@@ -24,7 +26,6 @@
 
 /* ---- Ceilings ---- */
 
-#define HR_MAX_IMG  (8u * 1024u * 1024u)
 #define HR_NWORD    16u
 #define HR_MAX_PAT  16u
 #define HR_MAX_ARG  32u
@@ -67,7 +68,7 @@ static hr_lnch_t  f_lnch;
 static hr_sync_t  f_sync;
 static hr_estr_t  f_estr;
 
-static uint8_t  IMG[HR_MAX_IMG];
+static uint8_t  IMG[LT_MAX_IMG];
 static uint32_t INW[HR_NWORD];
 static uint32_t OUTW[HR_NWORD];
 
@@ -184,6 +185,12 @@ int main(int argc, char **argv)
     f = fopen(argv[1], "rb");
     if (f == NULL) { fprintf(stderr, "hwrun: cannot read %s\n", argv[1]); return 1; }
     n = (uint32_t)fread(IMG, 1u, sizeof IMG, f);
+    if (n == sizeof IMG && fgetc(f) != EOF) {
+        fprintf(stderr, "hwrun: %s is over %u MB, raise LT_MAX_IMG\n",
+                argv[1], LT_MAX_IMG >> 20);
+        fclose(f);
+        return 1;
+    }
     fclose(f);
     if (n == 0u) { fprintf(stderr, "hwrun: %s is empty\n", argv[1]); return 1; }
 

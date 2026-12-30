@@ -14,11 +14,10 @@
 #include <stdio.h>
 #include <string.h>
 
-#define AS_MAX_IMG  (8u * 1024u * 1024u)
 #define AS_MAX_BIT  128u
 #define AS_MAX_BKT  64u
 
-static uint8_t    IMG[AS_MAX_IMG];
+static uint8_t    IMG[LT_MAX_IMG];
 static lt_img_t   M;
 static lt_skd_t   KD;
 static lt_sinst_t I;
@@ -118,6 +117,11 @@ static uint32_t rdbin(const char *path, void *dst, uint32_t max)
 
     if (f == NULL) return 0u;
     n = fread(dst, 1u, max, f);
+    if (n == max && fgetc(f) != EOF) {
+        fprintf(stderr, "ltas: %s is over %u MB, raise LT_MAX_IMG\n",
+                path, max >> 20);
+        n = 0u;
+    }
     (void)fclose(f);
     return (uint32_t)n;
 }
@@ -128,7 +132,7 @@ static int cubin(const char *path)
     uint32_t  n = rdbin(path, IMG, sizeof IMG);
 
     assert(path != NULL);
-    assert(sizeof IMG == AS_MAX_IMG);
+    assert(sizeof IMG == LT_MAX_IMG);
 
     if (n == 0u) { fprintf(stderr, "ltas: cannot read %s\n", path); return 1; }
     lt_wclr();

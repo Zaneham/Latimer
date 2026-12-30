@@ -29,7 +29,6 @@
 
 /* ---- Ceilings ---- */
 
-#define RT_MAX_IMG  (8u * 1024u * 1024u)
 #define RT_SCRAT    (256u * 1024u)
 #define RT_HEAD     (64u * 1024u)
 #define RT_MAX_BKT  256u
@@ -107,7 +106,7 @@ typedef struct {
 static bkt_t    BKT[RT_MAX_BKT];
 static uint32_t NBKT;
 
-static uint8_t    IMG[RT_MAX_IMG];
+static uint8_t    IMG[LT_MAX_IMG];
 static uint8_t    CUB[LT_MAX_NVIMG];
 static uint8_t    SEED[RT_SCRAT];
 static uint8_t    GOT1[RT_SCRAT];
@@ -347,6 +346,12 @@ static int rdfile(const char *path)
 
     if (f == NULL) { fprintf(stderr, "ltrt: cannot read %s\n", path); return 1; }
     NIMG = (uint32_t)fread(IMG, 1u, sizeof IMG, f);
+    if (NIMG == sizeof IMG && fgetc(f) != EOF) {
+        fprintf(stderr, "ltrt: %s is over %u MB, raise LT_MAX_IMG\n",
+                path, LT_MAX_IMG >> 20);
+        fclose(f);
+        return 1;
+    }
     fclose(f);
     return NIMG == 0u ? 1 : 0;
 }
