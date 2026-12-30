@@ -173,7 +173,7 @@ static void amd02(void)
 
     lt_aini(&A, LT_G_GFX942);
     CHEQI(lt_aemit(&A, &B), LT_OK);
-    CHEQI(A.clen, 44u);
+    CHEQI(A.clen, 48u);
     CHEQX(dwat(&A, 0u),  0x7E100287u);
     CHEQX(dwat(&A, 4u),  0x7E120283u);
     CHEQX(dwat(&A, 8u),  0x68141308u);
@@ -183,8 +183,9 @@ static void amd02(void)
     CHEQX(dwat(&A, 24u), 0x7C901309u);
     CHEQX(dwat(&A, 28u), 0x7E0202FFu);
     CHEQX(dwat(&A, 32u), 0x7FC00000u);
-    CHEQX(dwat(&A, 36u), 0x00120309u);
-    CHEQX(dwat(&A, 40u), 0xBF810000u);
+    CHEQX(dwat(&A, 36u), 0xBF800000u);
+    CHEQX(dwat(&A, 40u), 0x00120309u);
+    CHEQX(dwat(&A, 44u), 0xBF810000u);
 
     lt_aini(&A, LT_G_GFX1100);
     CHEQI(lt_aemit(&A, &B), LT_OK);
@@ -1110,7 +1111,7 @@ static void amd32(void)
                 lt_bini(&B);
                 v = kon(&B, -3, S[s]);
                 (void)un(&B, LT_IR_CVT, D[d], v,
-                         (int64_t)LT_CPACK(LT_RM_RNE, S[s]));
+                         LT_CPACK(LT_RM_RNE, S[s]));
 
                 lt_wclr();
                 lt_aini(&A, G[t]);
@@ -1137,7 +1138,7 @@ static void amd33(void)
                 lt_bini(&B);
                 v = kon(&B, 0x4049, S[s]);
                 (void)un(&B, LT_IR_CVT, D[d], v,
-                         (int64_t)LT_CPACK(LT_RM_RNE, S[s]));
+                         LT_CPACK(LT_RM_RNE, S[s]));
 
                 lt_wclr();
                 lt_aini(&A, G[t]);
@@ -1342,3 +1343,158 @@ static void amd37(void)
     PASS();
 }
 TH_REG("amd", 37, "an off lane waits at its label while the loop restores the rest", amd37)
+
+/* Two ways out of a loop meet at $r, and the front end wrote the block that
+   leads there from the break after it. */
+static void brko(void)
+{
+    int32_t x, p, q, st[3], br[2], lp, bk, rd;
+
+    lt_bini(&B);
+    x  = un(&B, LT_IR_SREG, LT_IT_U32, LT_V_NONE, LT_SR_LID_X);
+    p  = lt_bval(&B);
+    q  = lt_bval(&B);
+    st[0] = un(&B, LT_IR_ARG, LT_IT_U64, kon(&B, 0, LT_IT_U32), 0);
+    st[1] = kon(&B, 0, LT_IT_U64);
+    st[2] = x;
+    lp = lt_bget(&B, "$l", 2u);
+    bk = lt_bget(&B, "$b", 2u);
+    rd = lt_bget(&B, "$r", 2u);
+    (void)lt_bmark(&B, "$l", 2u);
+    bput(LT_IR_CMP, LT_IT_U32, p, x, kon(&B, 9, LT_IT_U32), (int64_t)LT_CM_GT);
+    br[0] = p; br[1] = bk;
+    (void)lt_bemit(&B, LT_IR_BRC, LT_IT_PRED, br, 2u, 0, 0u);
+    bput(LT_IR_IADD, LT_IT_U32, x, x, kon(&B, 1, LT_IT_U32), 0);
+    bput(LT_IR_CMP, LT_IT_U32, q, x, kon(&B, 5, LT_IT_U32), (int64_t)LT_CM_LT);
+    br[0] = q; br[1] = lp;
+    (void)lt_bemit(&B, LT_IR_BRC, LT_IT_PRED, br, 2u, 0, 0u);
+    (void)lt_bmark(&B, "$r", 2u);
+    (void)lt_bemit(&B, LT_IR_STORE, LT_IT_U32, st, 3u, 0, 0u);
+    sput(LT_IR_EXIT, LT_V_NONE);
+    (void)lt_bmark(&B, "$b", 2u);
+    sput(LT_IR_BR, rd);
+}
+
+static void amd38(void)
+{
+    const lt_blk_t *o;
+
+    brko();
+    CHECK(B.lbl[1].at > B.lbl[2].at);
+    o = lt_aord(&B);
+    CHECK(o != NULL && o != &B);
+    CHECK(o->lbl[0].at < o->lbl[1].at);
+    CHECK(o->lbl[1].at < o->lbl[2].at);
+
+    branchy(&B);
+    CHECK(lt_aord(&B) == &B);
+    PASS();
+}
+TH_REG("amd", 38, "a block sits below everything that leads to it", amd38)
+
+static void amd39(void)
+{
+    int32_t x, p, v, br[2], el, en;
+
+    lt_bini(&B);
+    B.wave = 32u;
+    x  = un(&B, LT_IR_SREG, LT_IT_U32, LT_V_NONE, LT_SR_LID_X);
+    p  = bin(&B, LT_IR_CMP, LT_IT_U32, x, kon(&B, 3, LT_IT_U32));
+    v  = lt_bval(&B);
+    el = lt_bget(&B, "$e", 2u);
+    en = lt_bget(&B, "$n", 2u);
+    br[0] = p; br[1] = el;
+    (void)lt_bemit(&B, LT_IR_BRC, LT_IT_PRED, br, 2u, 0, 0u);
+    sput(LT_IR_BR, en);
+    (void)lt_bmark(&B, "$e", 2u);
+    br[0] = v; br[1] = kon(&B, 7, LT_IT_U32);
+    (void)lt_bemit(&B, LT_IR_MOV, LT_IT_U32, br, 2u, 0, 0u);
+    (void)lt_bmark(&B, "$n", 2u);
+    (void)un(&B, LT_IR_MOV, LT_IT_U32, v, 0);
+    sput(LT_IR_EXIT, LT_V_NONE);
+
+    lt_aini(&A, LT_G_GFX942);
+    CHEQI(lt_aemit(&A, &B), LT_OK);
+    CHNE(A.vdv[v], 0u);
+    PASS();
+}
+TH_REG("amd", 39, "what the far arm of a branch writes is not the same in every lane", amd39)
+
+static void amd40(void)
+{
+    int32_t x, y;
+
+    lt_bini(&B);
+    x = kon(&B, 0x3FF0000000000000, LT_IT_F64);
+    y = kon(&B, (int64_t)0xC008000000000000u, LT_IT_F64);
+    bput(LT_IR_FDIV, LT_IT_F64, x, x, y, 0);
+    lt_aini(&A, LT_G_GFX942);
+    CHEQI(lt_aemit(&A, &B), LT_OK);
+    CHEQ(A.vtop, 10u);
+    /* The first residual goes to scratch, not over the dividend. */
+    CHECK(has(&A, 0xFFFFFFFFu, 0xD1CC0008u));
+
+    lt_bini(&B);
+    x = kon(&B, 0x3F800000, LT_IT_F32);
+    (void)bin(&B, LT_IR_FDIV, LT_IT_F32, x, x);
+    lt_aini(&A, LT_G_GFX942);
+    CHEQI(lt_aemit(&A, &B), LT_OK);
+    CHEQ(A.vtop, 8u);
+    PASS();
+}
+TH_REG("amd", 40, "a double divide keeps its dividend when the answer goes back over it", amd40)
+
+static void amd41(void)
+{
+    int32_t st[3], p, h;
+
+    lt_bini(&B);
+    p = un(&B, LT_IR_ARG, LT_IT_U64, kon(&B, 0, LT_IT_U32), 0);
+    h = bin(&B, LT_IR_LOAD, LT_IT_B16, p, kon(&B, 0, LT_IT_U64));
+    st[0] = p;
+    st[1] = kon(&B, 4, LT_IT_U64);
+    st[2] = un(&B, LT_IR_CVT, LT_IT_F32, h, LT_CPACK(LT_RM_RNE, LT_IT_F16));
+    (void)lt_bemit(&B, LT_IR_STORE, LT_IT_F32, st, 3u, 0, 0u);
+    sput(LT_IR_EXIT, LT_V_NONE);
+
+    lt_aini(&A, LT_G_GFX942);
+    CHEQI(lt_aemit(&A, &B), LT_OK);
+    CHNE(A.hb, 0u);
+    PASS();
+}
+TH_REG("amd", 41, "a half that only ever widens still gets its scratch", amd41)
+
+static void amd42(void)
+{
+    lt_bini(&B);
+    (void)un(&B, LT_IR_FSIN, LT_IT_F32, kon(&B, 0x501502F9, LT_IT_F32), 0);
+    lt_aini(&A, LT_G_GFX942);
+    CHEQI(lt_aemit(&A, &B), LT_OK);
+    CHECK(has(&A, 0xFFFF0000u, 0xD2920000u));
+    CHECK(!has(&A, 0xFE01FE00u, 0x7E005200u));
+    PASS();
+}
+TH_REG("amd", 42, "a sine is reduced against the bits of two over pi, not by v_sin", amd42)
+
+static void amd43(void)
+{
+    static int32_t v[300];
+    int32_t        d;
+
+    lt_bini(&B);
+    B.lmem = 0x1000u;
+    for (uint32_t k = 0; k < 300u; k++) v[k] = kon(&B, (int64_t)k, LT_IT_U32);
+    d = lt_bval(&B);
+    (void)lt_bemit(&B, LT_IR_SREG, LT_IT_U32, &d, 1u, (int64_t)LT_SR_STACK, 0u);
+    (void)un(&B, LT_IR_MOV, LT_IT_U32, d, 0);
+    for (uint32_t k = 300u; k > 0u; k--)
+        (void)un(&B, LT_IR_MOV, LT_IT_U32, v[k - 1u], 0);
+    lt_aini(&A, LT_G_GFX942);
+    CHEQI(lt_aemit(&A, &B), LT_OK);
+    CHNE(A.nspl, 0u);
+    CHECK(A.lmem > 0x1000u);
+    CHECK(has(&A, 0xFFFFFFFFu, 0x1000u));
+    CHECK(!has(&A, 0xFFFFFFFFu, A.lmem));
+    PASS();
+}
+TH_REG("amd", 43, "the stack top a kernel asks for leaves out the slots its own spills took", amd43)

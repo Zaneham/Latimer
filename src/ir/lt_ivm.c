@@ -1736,7 +1736,7 @@ spin(const lt_ivm_t *m, lt_lnch_t *l, int hold)
         if (live == 0u) return held != 0u;
         if (!prog) {
             if (held != 0u && nbar == m->blk->nins) return 1;
-            sync1(m, l, held != 0u ? nbar : mpc);
+            sync1(m, l, nbar != m->blk->nins ? nbar : mpc);
         }
     }
 }

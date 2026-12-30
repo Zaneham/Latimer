@@ -367,7 +367,7 @@ static void kfd10(void)
     CHECK(fd > 0);
     memset(a, 0, sizeof a);
     CHEQI(lt_kioc(fd, rq(LT_KI_GET_TILE_CONFIG), a), LT_KE_NOSYS);
-    CHEQI(lt_kioc(fd, rq(LT_KI_SVM), a), LT_KE_NOSYS);
+    CHEQI(lt_kioc(fd, rq(LT_KI_CRIU_OP), a), LT_KE_NOSYS);
     CHEQI(lt_kioc(fd, rq(LT_KI_DBG_TRAP), a), LT_KE_NOSYS);
     CHEQI(lt_kioc(fd, rq(LT_KI_SMI_EVENTS), a), LT_KE_NOSYS);
     CHECK(lt_wn() > 0u);
@@ -1277,3 +1277,54 @@ static void kfd32(void)
 }
 TH_REG("kfd", 32, "an operation the host cannot emit refuses before the launch",
        kfd32)
+
+static uint8_t HOST[8192] __attribute__((aligned(4096)));
+
+static void kfd33(void)
+{
+    uint64_t p = (uint64_t)(uintptr_t)HOST, db = 0u;
+    uint32_t qid = 0u, id, one = rq(LT_KI_SVM) + (8u << 16);
+    uint8_t  a[LT_KS_SVM + 8u], e[LT_KS_CREATE_EVENT];
+    int      fd = bringup();
+
+    CHECK(fd > 0);
+    memset(SLAB, 0, sizeof SLAB);
+    memset(HOST, 0, sizeof HOST);
+    memset(a, 0, sizeof a);
+    CHECK(lt_dvptr(dv(), 0u, p, 8u) == NULL);
+    lt_dvp64(a, LT_KF_SVM_START_ADDR, p);
+    lt_dvp64(a, LT_KF_SVM_SIZE, sizeof HOST);
+    lt_dvp64(a, LT_KF_SVM_NATTR, 1u);
+    lt_dvp64(a, 0x00040018u, 9u);
+    CHEQI(lt_kioc(fd, one, a), LT_KE_INVAL);
+    lt_dvp64(a, LT_KF_SVM_START_ADDR, p + 8u);
+    lt_dvp64(a, 0x00040018u, 5u);
+    CHEQI(lt_kioc(fd, one, a), LT_KE_INVAL);
+    lt_dvp64(a, LT_KF_SVM_START_ADDR, p);
+    lt_dvp64(a, LT_KF_SVM_OP, 1u);
+    CHEQI(lt_kioc(fd, one, a), LT_KE_NOSYS);
+    CHECK(lt_dvptr(dv(), 0u, p, 8u) == NULL);
+    lt_dvp64(a, LT_KF_SVM_OP, 0u);
+    CHEQI(lt_kioc(fd, one, a), 0);
+    CHECK(lt_dvptr(dv(), 0u, p, sizeof HOST) == HOST);
+    CHECK(lt_dvptr(dv(), 0u, p, sizeof HOST + 1u) == NULL);
+
+    /* A queue that dies writes why where the save area says to. */
+    CHEQI(mkq(fd, 0u, &qid, &db), 0);
+    memset(e, 0, sizeof e);
+    lt_dvp64(e, LT_KF_CREATE_EVENT_EVENT_TYPE, LT_KC_EVENT_SIGNAL);
+    CHEQI(lt_kioc(fd, rq(LT_KI_CREATE_EVENT), e), 0);
+    id = lt_dvg32(e, LT_KF_CREATE_EVENT_EVENT_ID);
+    lt_dvp64(HOST, 0x00080018u, p + 4096u);
+    lt_dvp64(HOST, 0x00040020u, id);
+    CHEQI(lt_dvqcs(dv(), qid, p), LT_OK);
+    lt_dvp64(SLAB, LT_AQ_DISPATCH_HEADER, LT_AQ_PT_AGENT);
+    lt_wclr();
+    CHEQI(lt_kring(dv(), db & (LT_MM_DBELL_PAGE - 1u), 1u), LT_KE_INVAL);
+    CHEQ(lt_dvg64(HOST + 4096u, 0x00080000u), 8u);
+    CHEQI(lt_dvev(dv(), id)->set, 1);
+    (void)lt_kclos(fd);
+    PASS();
+}
+TH_REG("kfd", 33, "a dead queue answers in the process's own memory, once that is shared",
+       kfd33)

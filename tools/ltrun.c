@@ -120,6 +120,7 @@ static const char *FROM;
 static const char *FPATH;
 static uint32_t    GRP;
 static uint8_t     GSEG[LT_MAX_GDAT];
+static char        PRO[LT_MAX_GDAT];
 static int         EMU;
 static int         LSET;
 static lt_tarch_t  TARCH = LT_T_UNK;
@@ -689,6 +690,26 @@ static int args1(const char *name, uint32_t fn)
     return NSARG != 0u ? sprm() : 0;
 }
 
+/* ---- What the kernel printed ---- */
+
+static void prdrn(void)
+{
+    lt_prng_t r[2];
+    uint32_t  n, lost;
+
+    assert(B.psz <= LT_MAX_GDAT);
+    assert(B.pat <= LT_MAX_GDAT - B.psz);
+
+    if (B.psz == 0u) return;
+    r[0].at = (uint64_t)(uintptr_t)GSEG; r[0].len = LT_MAX_GDAT; r[0].p = GSEG;
+    r[1].at = (uint64_t)(uintptr_t)SCR;  r[1].len = RN_SCR;      r[1].p = SCR;
+    n = lt_bprn(GSEG + B.pat, B.psz, r, 2u, PRO, (uint32_t)sizeof PRO, &lost);
+    if (n != 0u) fwrite(PRO, 1u, n, stdout);
+    if (lost != 0u)
+        fprintf(stderr, "ltrun: %u printf records did not fit and were dropped\n",
+                lost);
+}
+
 static int launch(const char *name, int64_t bud)
 {
     assert(name != NULL);
@@ -703,9 +724,10 @@ static int launch(const char *name, int64_t bud)
     for (uint32_t g = 0; g < BLOCKS; g++) {
         LN.gid[0] = g;
         GRP       = g;
-        if (go() != LT_OK) { refuse("the run", name); return 1; }
+        if (go() != LT_OK) { prdrn(); refuse("the run", name); return 1; }
         if (bud >= 0 && lt_dbhit()) break;
     }
+    prdrn();
     return 0;
 }
 

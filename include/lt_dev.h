@@ -25,6 +25,7 @@
 #define LT_MAX_DSTRM  16u
 #define LT_MAX_DEVT   32u
 #define LT_MAX_DVA    8u
+#define LT_MAX_DBKS   8192u
 #define LT_MAX_DVH    256u
 #define LT_MAX_DVM    256u
 #define LT_VMGRAN     4096u

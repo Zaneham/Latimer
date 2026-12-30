@@ -15,6 +15,8 @@
 #include <stdint.h>
 #include <assert.h>
 
+#include "lt.h"
+
 #ifdef _WIN32
 #  include <windows.h>
 #else
@@ -23,7 +25,6 @@
 
 /* ---- Ceilings ---- */
 
-#define ML_MAX_IMG  (8u * 1024u * 1024u)
 #define ML_NWORD    16u
 #define ML_MAXLN    1024u
 #define ML_WAITM    0x03F0000000000000ull
@@ -66,7 +67,7 @@ static ml_lnch_t  f_lnch;
 static ml_sync_t  f_sync;
 static ml_estr_t  f_estr;
 
-static uint8_t  IMG[ML_MAX_IMG];
+static uint8_t  IMG[LT_MAX_IMG];
 static uint32_t INW[ML_MAXLN * ML_NWORD];
 static uint32_t OUTW[ML_MAXLN * ML_NWORD];
 static uint32_t IMGN;
@@ -332,9 +333,15 @@ static int open1(const char *path)
     assert(path != NULL);
     if (f == NULL) { fprintf(stderr, "mlrun: cannot read %s\n", path); return 1; }
     IMGN = (uint32_t)fread(IMG, 1u, sizeof IMG, f);
+    if (IMGN == sizeof IMG && fgetc(f) != EOF) {
+        fprintf(stderr, "mlrun: %s is over %u MB, raise LT_MAX_IMG\n",
+                path, LT_MAX_IMG >> 20);
+        fclose(f);
+        return 1;
+    }
     fclose(f);
     if (IMGN == 0u) { fprintf(stderr, "mlrun: %s is empty\n", path); return 1; }
-    assert(IMGN <= ML_MAX_IMG);
+    assert(IMGN <= LT_MAX_IMG);
     return 0;
 }
 

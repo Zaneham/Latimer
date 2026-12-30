@@ -147,6 +147,7 @@ cudaError_t cudaMemGetInfo(size_t *freeb, size_t *total);
 
 /* ---- Transfer ---- */
 
+cudaError_t cudaMemcpy(void *dst, const void *src, size_t n, int kind);
 cudaError_t cudaMemcpyAsync(void *dst, const void *src, size_t n, int kind,
                             cudaStream_t s);
 cudaError_t cudaMemcpy2DAsync(void *dst, size_t dp, const void *src,

@@ -1789,10 +1789,11 @@ static void slow53(void)
     begin();
     ins(0x107, 1); dst(0u); breg(1u);
     put(76, 75, 2u); put(85, 84, 2u); put(80, 80, 1u);
-    CHEQI(low(0), LT_EHOLE);
+    CHEQI(low(0), LT_OK);
+    CHEQI(count(LT_IR_FFTZ), 1u);
     PASS();
 }
-TH_REG("slow", 53, "frnd takes its rounding from the field and flush to zero refuses", slow53)
+TH_REG("slow", 53, "frnd takes its rounding from the field and flushes what it rounds when asked", slow53)
 
 /* ---- Double precision ---- */
 
@@ -1940,10 +1941,10 @@ static void slow58(void)
     CHEQI(lt_sdec(&I, W[0], W[1], SM), LT_OK);
     CHSTR(I.mnem, "sgxt");
     CHEQI(I.f[LT_SN_SGN], 1u);
-    CHEQI(low(0), LT_EHOLE);
+    CHEQI(low(0), LT_OK);
     PASS();
 }
-TH_REG("slow", 58, "a prmt whose selector is a register lowers, and sgxt refuses for want of a rule", slow58)
+TH_REG("slow", 58, "a prmt whose selector is a register lowers, and so does sgxt", slow58)
 
 static void slow59(void)
 {
@@ -2273,14 +2274,14 @@ static void slow67(void)
 {
     begin();
     ins(0x108, 1); dst(0u); breg(1u); put(79, 74, 6u);
-    CHEQI(low(0), LT_EHOLE);
+    CHEQI(low(0), LT_OK);
 
     begin();
     ins(0x108, 1); dst(0u); breg(1u); put(79, 74, 7u);
     CHEQI(low(0), LT_EHOLE);
     PASS();
 }
-TH_REG("slow", 67, "the two 64 bit mufu seeds have no operation to become", slow67)
+TH_REG("slow", 67, "the 64 bit rcp seed lowers and the rsqrt one refuses", slow67)
 
 /* ---- Local memory ---- */
 
@@ -4081,7 +4082,7 @@ static void slow143(void)
     CHEQI(cvtw(0x111u, 3u, 0u, 0u), LT_EHOLE);
     CHEQI(cvtw(0x111u, 3u, 3u, 1u), LT_OK);
     CHEQI(cvtw(0x105u, 2u, 2u, 0u), LT_OK);
-    CHEQI(cvtw(0x111u, 1u, 3u, 0u), LT_EHOLE);
+    CHEQI(cvtw(0x111u, 1u, 3u, 0u), LT_OK);
     CHEQI(cvtw(0x106u, 2u, 1u, 0u), LT_EHOLE);
     CHEQI(cvtw(0x112u, 3u, 3u, 0u), LT_OK);
     CHEQI(cvtw(0x113u, 3u, 2u, 0u), LT_EHOLE);
@@ -4212,7 +4213,10 @@ static void slow145(void)
     static const th_rel_t R = { 8u, TC_RABS, 3u, 0 };
 
     bankcd();
-    CHECK(gref(&R, "vprintf", LT_W_DEVPRINT, "vprintf"));
+    CHECK(lower2(build3(&R, "vprintf")));
+    CHEQI(lt_slgrf(&S, &IM2, "caller"), LT_OK);
+    CHEQI(S.nsite, 1u);
+    CHEQI(S.site[0].callee, (uint32_t)LT_MAX_SFN);
     PASS();
 }
 TH_REG("slow", 145, "a call through a bank slot naming vprintf is device printf", slow145)
@@ -4405,6 +4409,267 @@ static void slow164(void)
     PASS();
 }
 TH_REG("slow", 164, "a read past the bank, or of a bank the module has not got, refuses", slow164)
+
+/* ---- A jump through a table the module lays out ---- */
+
+static uint32_t build5(const th_rel_t *brel, uint32_t nbrel)
+{
+    th_cub2_t d;
+
+    memset(&d, 0, sizeof d);
+    d.kn    = "caller";
+    d.code  = CODE;
+    d.clen  = 0xd0u;
+    d.fnm   = "callee";
+    d.fcode = FCODE;
+    d.flen  = 0x20u;
+    d.cb0   = 0x170u;
+    d.bank  = BANK;
+    d.blen  = (uint32_t)sizeof BANK;
+    d.bnum  = 4u;
+    d.brel  = brel;
+    d.nbrel = nbrel;
+    d.glb   = GLB;
+    d.glen  = (uint32_t)sizeof GLB;
+    d.gval  = 8u;
+    return th_cub2(CB2, (uint32_t)sizeof CB2, &d);
+}
+
+static void ldcx(uint32_t rd, uint32_t ra, uint32_t bank, uint32_t off)
+{
+    ins(0xb82, 0); dst(rd); areg(ra); bcb(bank, off); put(75, 73, 4u);
+}
+
+static void jtarms(void)
+{
+    static const uint32_t T[4] = { 0x60u, 0x80u, 0xa0u, 0xffffffffu };
+
+    memcpy(BANK, T, sizeof BANK);
+    mvi(4); dst(6u); bimm(11u);                         word(0x60u);
+    ins(0x947, 0); put(89, 87, 7u); put(81, 34, 12u);   word(0x70u);
+    mvi(4); dst(6u); bimm(22u);                         word(0x80u);
+    ins(0x947, 0); put(89, 87, 7u); put(81, 34, 4u);    word(0x90u);
+    mvi(4); dst(6u); bimm(33u);                         word(0xa0u);
+    ins(0x986, 0); areg(4u); breg(6u);
+    put(90, 90, 1u); put(75, 73, 4u);
+    put(69, 64, 63u); put(91, 91, 1u);                  word(0xb0u);
+    ins(0x94d, 0); put(89, 87, 7u);                     word(0xc0u);
+}
+
+static void jtcode(uint32_t off)
+{
+    SM = LT_S_SM89;
+    memset(CODE, 0, sizeof CODE);
+    memset(FCODE, 0, sizeof FCODE);
+
+    mvi(5); dst(4u); bcb(0u, 0x160u);                   word(0x00u);
+    mvi(5); dst(5u); bcb(0u, 0x164u);                   word(0x10u);
+    mvi(5); dst(1u); bcb(0u, 0x168u);                   word(0x20u);
+    ldcx(2u, 1u, 4u, off);                              word(0x30u);
+    mvi(4); dst(3u); bimm(0u);                          word(0x40u);
+    ins(0x949, 0); areg(2u); put(89, 87, 7u);           word(0x50u);
+    jtarms();
+
+    ins(0x94d, 0); put(89, 87, 7u);                     fword(0x00u);
+    ins(0x94d, 0); put(89, 87, 7u);                     fword(0x10u);
+}
+
+static int jtrun(uint32_t idx)
+{
+    memset(&LN, 0, sizeof LN);
+    memset(OUT, 0, sizeof OUT);
+    P[0] = (uint64_t)(uintptr_t)OUT;
+    P[1] = idx;
+    LN.arg[0] = (uint64_t)(uintptr_t)P;
+    LN.gmem   = (uint64_t)(uintptr_t)B.gdat;
+    LN.lsz[0] = 1u;
+    LN.gsz[0] = 1u;
+    return th_go(&LN);
+}
+
+static void slow169(void)
+{
+    static const uint32_t WANT[3] = { 11u, 22u, 33u };
+
+    TH_NEEDHOST();
+    jtcode(0u);
+    CHECK(lower2(build5(NULL, 0u)));
+    CHEQI(lt_slimg(&S, &IM2, "caller"), LT_OK);
+    CHEQI(count(LT_IR_BRC), 3u);
+    CHEQI(count(LT_IR_TRAP), 1u);
+    CHEQI(lt_bfix(&B), LT_OK);
+    CHECK(th_emit(&B));
+
+    for (uint32_t k = 0; k < 3u; k++) {
+        CHECK(jtrun(4u * k));
+        CHEQI(OUT[0], WANT[k]);
+    }
+    PASS();
+}
+TH_REG("slow", 169, "a jump through a table of code offsets reaches the arm its index picks", slow169)
+
+static void slow170(void)
+{
+    TH_NEEDHOST();
+    jtcode(4u);
+    CHECK(lower2(build5(NULL, 0u)));
+    CHEQI(lt_slimg(&S, &IM2, "caller"), LT_OK);
+    CHEQI(count(LT_IR_BRC), 2u);
+    CHEQI(lt_bfix(&B), LT_OK);
+    CHECK(th_emit(&B));
+
+    CHECK(jtrun(0u));
+    CHEQI(OUT[0], 22u);
+    CHECK(jtrun(4u));
+    CHEQI(OUT[0], 33u);
+    PASS();
+}
+TH_REG("slow", 170, "a table that starts part way into its bank takes its arms from there on", slow170)
+
+static void slow171(void)
+{
+    static const th_rel_t R = { 8u, TC_RABS, 4u, 0 };
+
+    jtcode(0u);
+    mvi(4); dst(2u); bimm(0x60u);                       word(0x30u);
+    CHECK(lower2(build5(NULL, 0u)));
+    CHECK(bkref(LT_W_NOSOURCE, "brx"));
+
+    jtcode(0u);
+    ins(0x947, 0); put(89, 87, 0u); put(81, 34, 4u);    word(0x20u);
+    mvi(5); dst(1u); bcb(0u, 0x168u);                   word(0x40u);
+    ldcx(2u, 1u, 4u, 0u);                               word(0x30u);
+    CHECK(lower2(build5(NULL, 0u)));
+    CHECK(bkref(LT_W_NOSOURCE, "brx"));
+
+    jtcode(0u);
+    CHECK(lower2(build5(&R, 1u)));
+    CHECK(bkref(LT_W_NORELOC, "ldc"));
+    PASS();
+}
+TH_REG("slow", 171, "a brx whose register is not one plain table word refuses", slow171)
+
+static void slow172(void)
+{
+    TH_NEEDHOST();
+    jtcode(4u);
+    ldcx(6u, 1u, 4u, 4u);                               word(0x30u);
+    ins(0x947, 0); put(89, 87, 7u); put(81, 34, 24u);   word(0x40u);
+    ins(0x94d, 0); put(89, 87, 7u);                     word(0x50u);
+    CHECK(lower2(build5(NULL, 0u)));
+    CHEQI(lt_slimg(&S, &IM2, "caller"), LT_OK);
+    CHEQI(lt_bfix(&B), LT_OK);
+    CHECK(th_emit(&B));
+    CHECK(jtrun(4u));
+    CHEQX(OUT[0], 0xa0u);
+    CHECK(jtrun(0u));
+    CHEQX(OUT[0], 0x80u);
+
+    jtcode(0u);
+    ldcx(6u, 255u, 0u, 0x168u);                         word(0x30u);
+    ins(0x947, 0); put(89, 87, 7u); put(81, 34, 24u);   word(0x40u);
+    ins(0x94d, 0); put(89, 87, 7u);                     word(0x50u);
+    CHECK(lower2(build5(NULL, 0u)));
+    CHEQI(lt_slimg(&S, &IM2, "caller"), LT_OK);
+    CHEQI(lt_bfix(&B), LT_OK);
+    CHECK(th_emit(&B));
+    CHECK(jtrun(77u));
+    CHEQI(OUT[0], 77u);
+
+    jtcode(0u);
+    ldcx(6u, 1u, 4u, 0u); put(79, 78, 1u);              word(0x30u);
+    CHECK(lower2(build5(NULL, 0u)));
+    CHECK(bkref(LT_W_NOMOD, "lmod"));
+    PASS();
+}
+TH_REG("slow", 172, "ldc reads its bank at the register's offset, and the modes nobody measured refuse", slow172)
+
+/* ---- sgxt ---- */
+
+static int sgx(uint32_t x, uint32_t n, uint32_t sgn, int imm)
+{
+    begin89();
+    movi(1u, x);
+    movi(3u, n);
+    if (imm) { ins(0x01a, 4); dst(2u); areg(1u); bimm(n); }
+    else     { ins(0x01a, 1); dst(2u); areg(1u); breg(3u); }
+    put(73, 73, sgn);
+    if (low(0) != LT_OK) return 0;
+    OUT[0] = 0x5a5a5a5au;
+    return store2(2u);
+}
+
+static void slow173(void)
+{
+    TH_NEEDHOST();
+    CHECK(sgx(0xffffffa5u, 6u, 0u, 1));
+    CHEQX(OUT[0], 0x25u);
+    CHECK(sgx(0xffffffa5u, 6u, 1u, 0));
+    CHEQX(OUT[0], 0xffffffe5u);
+    CHECK(sgx(0x00000065u, 6u, 1u, 1));
+    CHEQX(OUT[0], 0xffffffe5u);
+    CHECK(sgx(0xffffffa5u, 0u, 1u, 0));
+    CHEQX(OUT[0], 0u);
+    CHECK(sgx(0x800000a5u, 32u, 0u, 0));
+    CHEQX(OUT[0], 0x800000a5u);
+    CHECK(sgx(0x800000a5u, 40u, 1u, 0));
+    CHEQX(OUT[0], 0x800000a5u);
+
+    begin89();
+    lt_wclr();
+    ins(0x01a, 4); dst(2u); areg(1u); bimm(6u); put(75, 75, 1u);
+    CHEQI(low(0), LT_EHOLE);
+    CHEQI(lt_wat(0)->code, LT_W_NOMOD);
+    PASS();
+}
+TH_REG("slow", 173, "sgxt keeps the low bits its count names, and the wrap regime refuses", slow173)
+
+/* ---- vote with a predicate out ---- */
+
+static int vot(uint32_t vop, uint32_t pn)
+{
+    begin89();
+    ins(0x806, 0); dst(255u); put(73, 72, vop);
+    put(83, 81, 0u); put(89, 87, 7u); put(90, 90, pn);
+    if (low(0) != LT_OK) return 0;
+    movi(6u, 5u);
+    ins(0x007, 4); dst(2u); areg(6u); bimm(9u); put(89, 87, 0u);
+    if (low(0) != LT_OK) return 0;
+    OUT[0] = 0u;
+    return store2(2u);
+}
+
+static void slow174(void)
+{
+    TH_NEEDHOST();
+    CHECK(vot(0u, 0u));
+    CHEQI(OUT[0], 5u);
+    CHEQI(count(LT_IR_VALL), 1u);
+    CHECK(vot(0u, 1u));
+    CHEQI(OUT[0], 9u);
+    CHECK(vot(1u, 0u));
+    CHEQI(OUT[0], 5u);
+    CHEQI(count(LT_IR_VANY), 1u);
+    CHECK(vot(1u, 1u));
+    CHEQI(OUT[0], 9u);
+    CHECK(vot(2u, 1u));
+    CHEQI(OUT[0], 5u);
+
+    begin89();
+    lt_wclr();
+    ins(0x806, 0); dst(255u); put(73, 72, 3u);
+    put(83, 81, 0u); put(89, 87, 7u);
+    CHEQI(low(0), LT_EHOLE);
+    CHEQI(lt_wat(0)->code, LT_W_FIELDVAL);
+
+    begin89();
+    lt_wclr();
+    ins(0x886, 0); put(21, 16, 63u); put(83, 81, 0u); put(89, 87, 7u);
+    CHEQI(low(0), LT_OK);
+    CHEQI(count(LT_IR_VALL), 1u);
+    PASS();
+}
+TH_REG("slow", 174, "vote hands its predicate all, any or agreement, and voteu hands a uniform one", slow174)
 
 static void slow165(void)
 {
@@ -4660,3 +4925,450 @@ static void slow159(void)
     PASS();
 }
 TH_REG("slow", 159, "bpt stops the wave rather than lowering to nothing", slow159)
+
+/* ---- Device printf ---- */
+
+static char     PTX[1024];
+static uint32_t PLOST;
+
+static uint32_t build6(void)
+{
+    static const th_rel_t R[2] = {
+        { 0u, TC_RABS, 4u, 0 }, { 8u, TC_RABS, 3u, 0 }
+    };
+    th_cub2_t d;
+
+    memset(&d, 0, sizeof d);
+    d.kn    = "caller";
+    d.code  = CODE;
+    d.clen  = 0xc0u;
+    d.fnm   = "callee";
+    d.fcode = FCODE;
+    d.flen  = 0x20u;
+    d.cb0   = 0x168u;
+    d.bank  = BANK;
+    d.blen  = (uint32_t)sizeof BANK;
+    d.bnum  = 4u;
+    d.brel  = R;
+    d.nbrel = 2u;
+    d.unm   = "vprintf";
+    d.glb   = GLB;
+    d.glen  = (uint32_t)sizeof GLB;
+    d.gval  = 8u;
+    return th_cub2(CB2, (uint32_t)sizeof CB2, &d);
+}
+
+static void prcode(const char *fmt)
+{
+    SM = LT_S_SM89;
+    memset(CODE, 0, sizeof CODE);
+    memset(FCODE, 0, sizeof FCODE);
+    memset(BANK, 0, sizeof BANK);
+    memset(GLB, 0, sizeof GLB);
+    strncpy((char *)GLB + 8, fmt, sizeof GLB - 9u);
+
+    mvi(5); dst(8u); bcb(0u, 0x160u);           word(0x00u);
+    mvi(5); dst(9u); bcb(0u, 0x164u);           word(0x10u);
+    mvi(5); dst(6u); bcb(0u, 0x160u);           word(0x20u);
+    mvi(5); dst(7u); bcb(0u, 0x164u);           word(0x30u);
+    mvi(5); dst(4u); bcb(4u, 0u);               word(0x40u);
+    mvi(5); dst(5u); bcb(4u, 4u);               word(0x50u);
+    mvi(4); dst(0u); bimm(8u);                  word(0x60u);
+    ins(0xb82, 0); dst(2u); areg(0u);
+    bcb(4u, 0u); put(75, 73, 5u);               word(0x70u);
+    mvi(4); dst(0u); bimm(0u);                  word(0x80u);
+    ins(0x143, 1); areg(2u); breg(0u);          word(0x90u);
+    ins(0x986, 0); areg(8u); breg(4u);
+    put(90, 90, 1u); put(75, 73, 4u);
+    put(69, 64, 63u); put(91, 91, 1u);          word(0xa0u);
+    ins(0x94d, 0); put(89, 87, 7u);             word(0xb0u);
+
+    ins(0x94d, 0); put(89, 87, 7u);             fword(0x00u);
+    ins(0x94d, 0); put(89, 87, 7u);             fword(0x10u);
+}
+
+static uint32_t prrun(uint32_t a0, uint32_t a1, uint32_t lanes)
+{
+    lt_prng_t r[1];
+
+    if (!lower2(build6())) return 0u;
+    if (lt_slimg(&S, &IM2, "caller") != LT_OK) return 0u;
+    if (lt_bfix(&B) != LT_OK || !th_emit(&B)) return 0u;
+
+    memset(&LN, 0, sizeof LN);
+    OUT[0] = a0; OUT[1] = a1;
+    P[0] = (uint64_t)(uintptr_t)OUT;
+    LN.arg[0] = (uint64_t)(uintptr_t)P;
+    LN.gmem   = (uint64_t)(uintptr_t)B.gdat;
+    LN.lsz[0] = lanes;
+    LN.gsz[0] = 1u;
+    if (!th_go(&LN)) return 0u;
+    r[0].at  = LN.gmem;
+    r[0].len = B.gmem;
+    r[0].p   = B.gdat;
+    return lt_bprn(B.gdat + B.pat, B.psz, r, 1u, PTX, (uint32_t)sizeof PTX,
+                   &PLOST);
+}
+
+static void slow175(void)
+{
+    TH_NEEDHOST();
+    prcode("n=%d m=%u\n");
+    CHEQI(prrun(42u, 7u, 1u), 9u);
+    CHSTR(PTX, "n=42 m=7\n");
+    CHEQI(OUT[0], 2u);
+    CHECK(B.psz != 0u && B.pat + B.psz <= B.gmem);
+
+    prcode("100%% of none\n");
+    CHEQI(prrun(42u, 7u, 1u), 13u);
+    CHSTR(PTX, "100% of none\n");
+    CHEQI(OUT[0], 0u);
+    PASS();
+}
+TH_REG("slow", 175, "a kernel that calls vprintf leaves its line for the host and gets its count back", slow175)
+
+static void slow176(void)
+{
+    TH_NEEDHOST();
+    prcode("x%%y");
+    CHEQI(prrun(5u, 0u, 4u), 12u);
+    CHSTR(PTX, "x%yx%yx%yx%y");
+    CHEQI(OUT[0], 0u);
+    PASS();
+}
+TH_REG("slow", 176, "every lane that prints gets a record of its own", slow176)
+
+static void slow187(void)
+{
+    TH_NEEDHOST();
+    prcode("x%%y");
+    CHEQI(prrun(5u, 0u, 300u), 255u * 3u);
+    CHEQI(PLOST, 45u);
+    CHEQI(prrun(5u, 0u, 2u), 6u);
+    CHEQI(PLOST, 0u);
+    PASS();
+}
+TH_REG("slow", 187, "a ring that fills drops the records that do not fit and says how many", slow187)
+
+/* ---- What the card was asked ---- */
+
+static int fmp(uint32_t a, uint32_t b, uint32_t pd, uint32_t ftz)
+{
+    begin89();
+    movi(1u, a);
+    movi(2u, b);
+    ins(0x020, 1); dst(0u); areg(1u); breg(2u);
+    put(86, 84, pd); put(80, 80, ftz);
+    if (low(0) != LT_OK) return 0;
+    OUT[0] = 0x55u;
+    return store2(0u);
+}
+
+static void slow177(void)
+{
+    TH_NEEDHOST();
+    CHECK(fmp(0x40400000u, 0x40a00000u, 3u, 0u));
+    CHEQX(OUT[0], 0x40f00000u);
+    CHECK(fmp(0x40400000u, 0x40a00000u, 1u, 0u));
+    CHEQX(OUT[0], 0x3ff00000u);
+    CHECK(fmp(0x40400000u, 0x40a00000u, 7u, 0u));
+    CHEQX(OUT[0], 0x42f00000u);
+    CHECK(fmp(0x7f000000u, 0x40000000u, 3u, 0u));
+    CHEQX(OUT[0], 0x7f000000u);
+    CHECK(fmp(0x00ffffffu, 0x3fc00001u, 2u, 0u));
+    CHEQX(OUT[0], 0x00600000u);
+    CHECK(fmp(0x00ffffffu, 0x3fc00001u, 2u, 1u));
+    CHEQX(OUT[0], 0u);
+
+    begin89();
+    lt_wclr();
+    ins(0x020, 1); dst(0u); areg(1u); breg(2u); put(86, 84, 0u);
+    CHEQI(low(0), LT_EHOLE);
+    CHEQI(lt_wat(0)->code, LT_W_FIELDVAL);
+    PASS();
+}
+TH_REG("slow", 177, "fmul scales its product by the power of two its pdiv names before it rounds", slow177)
+
+static int i2s(uint32_t ss, uint32_t sg, uint32_t sub)
+{
+    begin89();
+    movi(1u, 0x84838281u);
+    ins(0x106, 1); dst(0u); breg(1u);
+    put(76, 75, 2u); put(85, 84, ss); put(74, 74, sg); put(61, 60, sub);
+    if (low(0) != LT_OK) return 0;
+    OUT[0] = 0x55u;
+    return store2(0u);
+}
+
+static void slow178(void)
+{
+    TH_NEEDHOST();
+    CHECK(i2s(0u, 0u, 3u));
+    CHEQX(OUT[0], 0x43040000u);
+    CHECK(i2s(0u, 1u, 0u));
+    CHEQX(OUT[0], 0xc2fe0000u);
+    CHECK(i2s(0u, 1u, 2u));
+    CHEQX(OUT[0], 0xc2fa0000u);
+    CHECK(i2s(1u, 0u, 1u));
+    CHEQX(OUT[0], 0x47048300u);
+    CHECK(i2s(1u, 1u, 0u));
+    CHEQX(OUT[0], 0xc6fafe00u);
+    CHECK(i2s(2u, 0u, 3u));
+    CHEQX(OUT[0], 0x4f048383u);
+    lt_wclr();
+    CHECK(!i2s(1u, 0u, 2u));
+    CHEQI(lt_wat(0)->code, LT_W_FIELDVAL);
+    PASS();
+}
+TH_REG("slow", 178, "i2f reads the byte or the half its sub names, and a half past the second refuses", slow178)
+
+static int fst(uint32_t a, uint32_t b, uint32_t cmp, uint32_t pn)
+{
+    begin89();
+    movi(1u, a);
+    movi(2u, b);
+    ins(0x00a, 1); dst(0u); areg(1u); breg(2u);
+    put(79, 76, cmp); put(89, 87, 7u); put(90, 90, pn);
+    if (low(0) != LT_OK) return 0;
+    OUT[0] = 0x55u;
+    return store2(0u);
+}
+
+static void slow179(void)
+{
+    TH_NEEDHOST();
+    CHECK(fst(0x3f800000u, 0x40000000u, 1u, 0u));
+    CHEQX(OUT[0], 0x3f800000u);
+    CHECK(fst(0x3f800000u, 0x40000000u, 4u, 0u));
+    CHEQX(OUT[0], 0u);
+    CHECK(fst(0x3f800000u, 0x7fc00000u, 8u, 0u));
+    CHEQX(OUT[0], 0x3f800000u);
+    CHECK(fst(0x3f800000u, 0x7fc00000u, 9u, 0u));
+    CHEQX(OUT[0], 0x3f800000u);
+    CHECK(fst(0x3f800000u, 0x40000000u, 1u, 1u));
+    CHEQX(OUT[0], 0u);
+    PASS();
+}
+TH_REG("slow", 179, "fset writes one or nought as a float, and its predicate has to hold as well", slow179)
+
+static int lng(uint32_t a, uint32_t b, uint32_t sh)
+{
+    begin89();
+    movi(1u, a);
+    movi(2u, b);
+    movi(6u, 5u);
+    ins(0x011, 1); dst(0u); areg(1u); breg(2u); creg(255u);
+    put(72, 72, 1u); put(79, 75, sh); put(83, 81, 0u);
+    put(89, 87, 7u); put(90, 90, 1u);
+    if (low(0) != LT_OK) return 0;
+    ins(0x007, 4); dst(3u); areg(6u); bimm(9u); put(89, 87, 0u);
+    if (low(0) != LT_OK) return 0;
+    movcb(4u, 0x160u);
+    movcb(5u, 0x164u);
+    stg(4u, 3u);
+    ins(0x010, 4); dst(4u); areg(4u); bimm(4u); creg(255u);
+    put(79, 77, 7u); put(80, 80, 1u);
+    put(89, 87, 7u); put(90, 90, 1u);
+    put(83, 81, 7u); put(86, 84, 7u);
+    if (low(0) != LT_OK) return 0;
+    stg(4u, 0u);
+    sexit();
+    OUT[0] = OUT[1] = 0x55u;
+    return runs();
+}
+
+static void slow180(void)
+{
+    TH_NEEDHOST();
+    CHECK(lng(5u, 100u, 2u));
+    CHEQX(OUT[1], 0x50u);
+    CHEQI(OUT[0], 5u);
+    CHECK(lng(100u, 5u, 2u));
+    CHEQX(OUT[1], 0xfffffe75u);
+    CHEQI(OUT[0], 9u);
+    CHECK(lng(0u, 0u, 0u));
+    CHEQX(OUT[1], 0u);
+    CHEQI(OUT[0], 5u);
+    PASS();
+}
+TH_REG("slow", 180, "lea with its first source negated subtracts, and the predicate is set where nothing was borrowed", slow180)
+
+static int f2m(uint32_t h1, uint32_t bf)
+{
+    begin89();
+    movi(1u, 0x3f800000u);
+    movi(2u, 0x40000000u);
+    movi(3u, 0xaaaabbbbu);
+    ins(0x03e, 1); dst(0u); areg(1u); breg(2u); creg(3u);
+    put(78, 78, 1u); put(72, 72, h1); put(76, 76, bf);
+    if (low(0) != LT_OK) return 0;
+    OUT[0] = 0x55u;
+    return store2(0u);
+}
+
+static void slow181(void)
+{
+    TH_NEEDHOST();
+    CHECK(f2m(0u, 0u));
+    CHEQX(OUT[0], 0xbbbb4000u);
+    CHECK(f2m(1u, 0u));
+    CHEQX(OUT[0], 0xaaaa4000u);
+    CHECK(f2m(1u, 1u));
+    CHEQX(OUT[0], 0xaaaa4000u);
+    PASS();
+}
+TH_REG("slow", 181, "f2fp with merge keeps a half of its third source above the one it converts", slow181)
+
+static int r2p(uint32_t v, uint32_t mask, uint32_t p)
+{
+    begin89();
+    movi(1u, v);
+    movi(6u, 5u);
+    ins(0x004, 4); areg(1u); bimm(0x7fu);
+    if (low(0) != LT_OK) return 0;
+    movi(1u, ~v);
+    ins(0x004, 4); areg(1u); bimm(mask);
+    if (low(0) != LT_OK) return 0;
+    ins(0x007, 4); dst(2u); areg(6u); bimm(9u); put(89, 87, p);
+    if (low(0) != LT_OK) return 0;
+    OUT[0] = 0x55u;
+    return store2(2u);
+}
+
+static void slow182(void)
+{
+    TH_NEEDHOST();
+    CHECK(r2p(0x5au, 0x7eu, 1u));
+    CHEQI(OUT[0], 9u);
+    CHECK(r2p(0x5au, 0x7eu, 2u));
+    CHEQI(OUT[0], 5u);
+    CHECK(r2p(0x5au, 0x1eu, 6u));
+    CHEQI(OUT[0], 5u);
+    CHECK(r2p(0x5au, 0x1eu, 4u));
+    CHEQI(OUT[0], 9u);
+    CHECK(r2p(0x5au, 0x00u, 0u));
+    CHEQI(OUT[0], 9u);
+    PASS();
+}
+TH_REG("slow", 182, "r2p moves the bits its mask names into the predicates and leaves the rest", slow182)
+
+static int exq(uint32_t bit, uint32_t pn)
+{
+    begin89();
+    movi(1u, bit);
+    movi(2u, 7u);
+    ins(0x004, 4); areg(1u); bimm(1u);
+    if (low(0) != LT_OK) return 0;
+    ins(0x94d, 0); put(89, 87, 0u); put(90, 90, pn);
+    if (low(0x40u) != LT_OK) return 0;
+    OUT[0] = 0x55u;
+    return store2(2u);
+}
+
+static void slow183(void)
+{
+    TH_NEEDHOST();
+    CHECK(exq(1u, 0u));
+    CHEQX(OUT[0], 0x55u);
+    CHECK(exq(1u, 1u));
+    CHEQI(OUT[0], 7u);
+    CHECK(exq(0u, 0u));
+    CHEQI(OUT[0], 7u);
+    CHECK(exq(0u, 1u));
+    CHEQX(OUT[0], 0x55u);
+    PASS();
+}
+TH_REG("slow", 183, "exit with a predicate of its own ends only the lanes where it holds", slow183)
+
+static void slow184(void)
+{
+    uint32_t want;
+
+    TH_NEEDHOST();
+    begin89();
+    movi(4u, (uint32_t)(uintptr_t)OUT);
+    ins(0x030u, 1); dst(6u); areg(255u); breg(4u);
+    put(72, 72, 1u); put(78, 78, 1u); put(61, 60, 3u);
+    CHEQI(low(0), LT_OK);
+    CHECK(store2(6u));
+    want = OUT[0];
+
+    begin89();
+    ins(0x030u, 3); dst(6u); areg(255u); bcb(0u, 0x160u);
+    put(72, 72, 1u); put(78, 78, 1u); put(61, 60, 3u);
+    CHEQI(low(0), LT_OK);
+    CHECK(store2(6u));
+    CHEQX(OUT[0], want);
+
+    begin89();
+    lt_wclr();
+    ins(0x030u, 3); dst(6u); areg(4u); bcb(0u, 0x160u);
+    CHEQI(low(0), LT_EHOLE);
+    PASS();
+}
+TH_REG("slow", 184, "hadd2 with the f32 bit converts a half out of the constant bank as it does out of a register", slow184)
+
+static void slow185(void)
+{
+    begin89();
+    ins(0x947, 0); put(32, 32, 1u); put(14, 12, 0u);
+    put(89, 87, 7u); put(81, 34, 4u);
+    CHEQI(low(0), LT_OK);
+    CHEQI(count(LT_IR_BRC), 1u);
+    CHEQI(count(LT_IR_BR), 1u);
+
+    begin89();
+    ins(0x947, 0); put(32, 32, 1u); put(89, 87, 1u); put(81, 34, 4u);
+    CHEQI(low(0), LT_OK);
+    CHEQI(count(LT_IR_BRC), 1u);
+    PASS();
+}
+TH_REG("slow", 185, "a bra marked uniform with no second predicate is the branch it would be unmarked", slow185)
+
+static int f2z(uint32_t v, uint32_t rnd, uint32_t ftz)
+{
+    begin89();
+    movi(1u, v);
+    ins(0x105, 1); dst(0u); breg(1u);
+    put(76, 75, 2u); put(85, 84, 2u); put(79, 78, rnd); put(80, 80, ftz);
+    put(77, 77, 1u); put(72, 72, 1u);
+    if (low(0) != LT_OK) return 0;
+    OUT[0] = 0x55u;
+    return store2(0u);
+}
+
+static int frz(uint32_t v, uint32_t rnd, uint32_t ftz)
+{
+    begin89();
+    movi(1u, v);
+    ins(0x107, 1); dst(0u); breg(1u);
+    put(76, 75, 2u); put(85, 84, 2u); put(79, 78, rnd); put(80, 80, ftz);
+    if (low(0) != LT_OK) return 0;
+    OUT[0] = 0x55u;
+    return store2(0u);
+}
+
+static void slow186(void)
+{
+    TH_NEEDHOST();
+    CHECK(frz(1u, 2u, 0u));
+    CHEQX(OUT[0], 0x3f800000u);
+    CHECK(frz(1u, 2u, 1u));
+    CHEQX(OUT[0], 0u);
+    CHECK(frz(0x80000001u, 1u, 0u));
+    CHEQX(OUT[0], 0xbf800000u);
+    CHECK(frz(0x80000001u, 1u, 1u));
+    CHEQX(OUT[0], 0x80000000u);
+    CHECK(frz(0x00800000u, 2u, 1u));
+    CHEQX(OUT[0], 0x3f800000u);
+    CHECK(f2z(1u, 2u, 0u));
+    CHEQI(OUT[0], 1u);
+    CHECK(f2z(1u, 2u, 1u));
+    CHEQI(OUT[0], 0u);
+    CHECK(f2z(0x80000001u, 1u, 0u));
+    CHEQX(OUT[0], 0xffffffffu);
+    CHECK(f2z(0x80000001u, 1u, 1u));
+    CHEQI(OUT[0], 0u);
+    PASS();
+}
+TH_REG("slow", 186, "frnd and f2i with flush to zero take a denormal for nought before they round", slow186)

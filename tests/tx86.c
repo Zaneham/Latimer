@@ -2043,3 +2043,25 @@ static void x8660(void)
     PASS();
 }
 TH_REG("x86", 60, "a shared store is seen by every lane before the next instruction, barrier or not", x8660)
+
+static void x8661(void)
+{
+    static uint32_t vo[8];
+    int32_t i, k, v, br[2];
+
+    lt_bini(&B);
+    i = un(&B, LT_IR_SREG, LT_IT_U64, LT_V_NONE, LT_SR_LID_X);
+    k = lt_bget(&B, "$on", 3u);
+    br[0] = pred(&B, i, 3, LT_CM_LT); br[1] = k;
+    CHEQI(lt_bemit(&B, LT_IR_BRC, LT_IT_PRED, br, 2u, 0, 0u), LT_OK);
+    CHEQI(lt_bemit(&B, LT_IR_EXIT, LT_IT_NONE, NULL, 0u, 0, 0u), LT_OK);
+    CHEQI(lt_bmark(&B, "$on", 3u), LT_OK);
+    v = un(&B, LT_IR_REDADD, LT_IT_U32, kon(&B, 1, LT_IT_U32), 0);
+    for (int j = 0; j < 8; j++) vo[j] = 99u;
+    CHEQI(wave(&B, v, vo), 0);
+    GO(lt_xrun(&X, &LN));
+
+    for (int j = 0; j < 8; j++) CHEQI(vo[j], (j < 3) ? 3u : 99u);
+    PASS();
+}
+TH_REG("x86", 61, "a lane that has left has no part in a later sum", x8661)

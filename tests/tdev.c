@@ -745,3 +745,177 @@ static void dev21(void)
     PASS();
 }
 TH_REG("dev", 21, "a parameter wider than a slot is read at every offset, not just its first eight bytes", dev21)
+
+static void dev22(void)
+{
+    CUdeviceptr a = 0, b = 0, c = 0, d = 0;
+    size_t      fr = 0u, now = 0u, all = 0u;
+
+    CHEQI(cuInit(0u), CUDA_SUCCESS);
+    CHEQI(cuMemGetInfo_v2(&fr, &all), CUDA_SUCCESS);
+    CHEQI(cuMemAlloc_v2(&a, 3000u), CUDA_SUCCESS);
+    CHEQI(cuMemAlloc_v2(&b, 5000u), CUDA_SUCCESS);
+    CHEQI(cuMemAlloc_v2(&c, 100u), CUDA_SUCCESS);
+    CHEQI(cuMemFree_v2(b), CUDA_SUCCESS);
+    CHEQI(cuMemFree_v2(b), CUDA_SUCCESS);
+    CHEQI(cuMemFree_v2(a), CUDA_SUCCESS);
+    CHEQI(cuMemAlloc_v2(&d, 8000u), CUDA_SUCCESS);
+    CHEQ(d, a);
+    CHEQI(cuMemAlloc_v2(&b, 200u), CUDA_SUCCESS);
+    CHECK(b >= d + 8000u && b != c);
+    CHEQI(cuMemFree_v2(c), CUDA_SUCCESS);
+    CHEQI(cuMemFree_v2(d), CUDA_SUCCESS);
+    CHEQI(cuMemFree_v2(b), CUDA_SUCCESS);
+    CHEQI(cuMemGetInfo_v2(&now, &all), CUDA_SUCCESS);
+    CHEQ(now, fr);
+    for (uint32_t k = 0; k < 64u; k++) {
+        CHEQI(cuMemAlloc_v2(&a, all / 8u), CUDA_SUCCESS);
+        CHEQI(cuMemFree_v2(a), CUDA_SUCCESS);
+    }
+    PASS();
+}
+TH_REG("dev", 22, "freed blocks join up and are handed out again", dev22)
+
+static const char TREE[] =
+    ".version 7.0\n"
+    ".target sm_70\n"
+    ".address_size 64\n"
+    ".entry m_tree (\n"
+    "  .param .u64 param0,\n"
+    "  .param .u64 param1\n"
+    ")\n"
+    "{\n"
+    "  .reg .b32  %r<18>;\n"
+    "  .reg .u64  %rd<15>;\n"
+    "  .reg .pred %p<3>;\n"
+    "  .shared .align 4 .b8 shmem[1024];\n"
+    "\n"
+    "$L1_1:\n"
+    "  ld.param.u64 %rd1, [param0];\n"
+    "  ld.param.u64 %rd2, [param1];\n"
+    "  mov.u64 %rd3, 0;\n"
+    "  mov.u32 %r1, %tid.x;\n"
+    "  mov.u32 %r2, %ntid.x;\n"
+    "  cvt.s64.s32 %rd5, %r1;\n"
+    "  mad.lo.u64 %rd4, %rd5, 4, %rd3;\n"
+    "  mov.u32 %r3, %ctaid.x;\n"
+    "  mul.lo.u32 %r4, %r3, %r2;\n"
+    "  add.u32 %r5, %r4, %r1;\n"
+    "  cvt.s64.s32 %rd7, %r5;\n"
+    "  mad.lo.u64 %rd6, %rd7, 4, %rd2;\n"
+    "  ld.global.u32 %r6, [%rd6];\n"
+    "  st.shared.u32 [%rd4], %r6;\n"
+    "  bar.sync 0;\n"
+    "  div.s32 %r7, %r2, 2;\n"
+    "  cvt.s64.s32 %rd9, %r1;\n"
+    "  mad.lo.u64 %rd8, %rd9, 4, %rd3;\n"
+    "  mov.u32 %r8, %r7;\n"
+    "  bra $L1_2;\n"
+    "$L1_2:\n"
+    "  setp.gt.s32 %p1, %r8, 0;\n"
+    "  @%p1 bra $L1_3;\n"
+    "  bra $L1_5;\n"
+    "$L1_3:\n"
+    "  setp.lt.s32 %p2, %r1, %r8;\n"
+    "  @%p2 bra $L1_6;\n"
+    "  bra $L1_7;\n"
+    "$L1_4:\n"
+    "  shr.s32 %r9, %r8, 1;\n"
+    "  mov.u32 %r8, %r9;\n"
+    "  bra $L1_2;\n"
+    "$L1_5:\n"
+    "  mov.u32 %r10, %ctaid.x;\n"
+    "  mul.lo.u32 %r11, %r10, %r2;\n"
+    "  add.u32 %r12, %r11, %r1;\n"
+    "  cvt.s64.s32 %rd11, %r12;\n"
+    "  mad.lo.u64 %rd10, %rd11, 4, %rd1;\n"
+    "  add.u64 %rd12, %rd3, 0;\n"
+    "  ld.shared.u32 %r13, [%rd12];\n"
+    "  st.global.u32 [%rd10], %r13;\n"
+    "  exit;\n"
+    "$L1_6:\n"
+    "  ld.shared.u32 %r14, [%rd8];\n"
+    "  add.u32 %r15, %r1, %r8;\n"
+    "  cvt.s64.s32 %rd14, %r15;\n"
+    "  mad.lo.u64 %rd13, %rd14, 4, %rd3;\n"
+    "  ld.shared.u32 %r16, [%rd13];\n"
+    "  add.u32 %r17, %r14, %r16;\n"
+    "  st.shared.u32 [%rd8], %r17;\n"
+    "  bra $L1_7;\n"
+    "$L1_7:\n"
+    "  bar.sync 0;\n"
+    "  bra $L1_4;\n"
+    "}\n";
+
+static void dev23(void)
+{
+    static uint32_t h[96];
+    void       *m = NULL, *f = NULL, *args[2];
+    CUdeviceptr o = 0, a = 0;
+
+    TH_NEEDHOST();
+    for (uint32_t k = 0; k < 96u; k++) h[k] = k + 1u;
+    CHEQI(cuInit(0u), CUDA_SUCCESS);
+    CHEQI(cuModuleLoadData(&m, TREE), CUDA_SUCCESS);
+    CHEQI(cuModuleGetFunction(&f, m, "m_tree"), CUDA_SUCCESS);
+    CHEQI(cuMemAlloc_v2(&o, sizeof h), CUDA_SUCCESS);
+    CHEQI(cuMemAlloc_v2(&a, sizeof h), CUDA_SUCCESS);
+    CHEQI(cuMemcpyHtoD_v2(a, h, sizeof h), CUDA_SUCCESS);
+    args[0] = &o; args[1] = &a;
+    CHEQI(cuLaunchKernel(f, 3u, 1u, 1u, 32u, 1u, 1u, 0u, NULL, args, NULL),
+          CUDA_SUCCESS);
+    CHEQI(cuMemcpyDtoH_v2(h, o, sizeof h), CUDA_SUCCESS);
+    for (uint32_t k = 0; k < 96u; k++) CHEQ(h[k], 528u + 1024u * (k / 32u));
+    PASS();
+}
+TH_REG("dev", 23, "a barrier waits for the lanes still in the arm in front of it", dev23)
+
+static const char SDIV[] =
+    ".version 7.0\n"
+    ".target sm_70\n"
+    ".address_size 64\n"
+    ".visible .entry dv(.param .u64 o, .param .u64 a) {\n"
+    "  .reg .u64 %rd<9>;\n"
+    "  .reg .u32 %r<9>;\n"
+    "  .reg .s32 %q<9>;\n"
+    "  .reg .pred %p<3>;\n"
+    "  ld.param.u64 %rd1, [o];\n"
+    "  ld.param.u64 %rd2, [a];\n"
+    "  mov.u32 %r1, %tid.x;\n"
+    "  mul.wide.u32 %rd3, %r1, 8;\n"
+    "  add.u64 %rd4, %rd1, %rd3;\n"
+    "  add.u64 %rd5, %rd2, %rd3;\n"
+    "  ld.global.u32 %r2, [%rd5];\n"
+    "  ld.global.u32 %r3, [%rd5+4];\n"
+    "  div.s32 %r4, %r2, %r3;\n"
+    "  rem.s32 %r5, %r2, %r3;\n"
+    "  st.global.u32 [%rd4], %r4;\n"
+    "  st.global.u32 [%rd4+4], %r5;\n"
+    "  ret;\n"
+    "}\n";
+
+static void dev24(void)
+{
+    static uint32_t h[8] = { 0x80000000u, 0xFFFFFFFFu, 7u, 0u,
+                             0xFFFFFFF9u, 2u, 100u, 0xFFFFFFFFu };
+    static const uint32_t w[8] = { 0x80000000u, 0u, 0u, 0u,
+                                   0xFFFFFFFDu, 0xFFFFFFFFu, 0xFFFFFF9Cu, 0u };
+    void       *m = NULL, *f = NULL, *args[2];
+    CUdeviceptr o = 0, a = 0;
+
+    TH_NEEDHOST();
+    CHEQI(cuInit(0u), CUDA_SUCCESS);
+    CHEQI(cuModuleLoadData(&m, SDIV), CUDA_SUCCESS);
+    CHEQI(cuModuleGetFunction(&f, m, "dv"), CUDA_SUCCESS);
+    CHEQI(cuMemAlloc_v2(&o, sizeof h), CUDA_SUCCESS);
+    CHEQI(cuMemAlloc_v2(&a, sizeof h), CUDA_SUCCESS);
+    CHEQI(cuMemcpyHtoD_v2(a, h, sizeof h), CUDA_SUCCESS);
+    args[0] = &o; args[1] = &a;
+    CHEQI(cuLaunchKernel(f, 1u, 1u, 1u, 4u, 1u, 1u, 0u, NULL, args, NULL),
+          CUDA_SUCCESS);
+    CHEQI(cuMemcpyDtoH_v2(h, o, sizeof h), CUDA_SUCCESS);
+    for (uint32_t k = 0; k < 8u; k++)
+        if (k != 3u) CHEQX(h[k], w[k]);
+    PASS();
+}
+TH_REG("dev", 24, "a 32-bit divide by a loaded minus one does not trap the host", dev24)

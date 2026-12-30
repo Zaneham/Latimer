@@ -37,6 +37,13 @@ static int usr(uint64_t p, uint64_t n, uint64_t al)
     return p != 0u && (p & (al - 1u)) == 0u && p + n < LT_KUTOP;
 }
 
+/* ---- Shared virtual memory ---- */
+
+#define SV_SET  0u       /* per linux kfd_ioctl.h:772 */
+#define SV_LAST 7u       /* per linux kfd_ioctl.h:813 */
+#define SV_ATTR 8u       /* per linux kfd_ioctl.h:824 */
+#define SV_PAGE 0x1000u  /* per linux k_kfd_chardev.c kfd_ioctl_svm */
+
 /* ---- Which open file an ioctl names ---- */
 
 static uint32_t FID;
@@ -357,6 +364,8 @@ static int h_crq(uint8_t *a)
                  g64(a, LT_KF_CREATE_QUEUE_READ_POINTER_ADDRESS),
                  g64(a, LT_KF_CREATE_QUEUE_WRITE_POINTER_ADDRESS), &id, &db);
     if (rc != LT_OK) return LT_KE_INVAL;
+    if (lt_dvqcs(d, id, g64(a, LT_KF_CREATE_QUEUE_CTX_SAVE_RESTORE_ADDRESS))
+        != LT_OK) return LT_KE_INVAL;
     put(a, LT_KF_CREATE_QUEUE_QUEUE_ID, id);
     put(a, LT_KF_CREATE_QUEUE_DOORBELL_OFFSET, db);
     return 0;
@@ -448,6 +457,34 @@ static int nope(lt_kioc_t k)
                        lt_kfd_ioc[k].nr, LT_KFD_NIOC);
 }
 
+/* A kernel translated for the host reaches the process's own pages at their
+   own addresses, so a range is shared the moment it is named and what the
+   attributes ask for is already so. The device keeps where the range is, as a
+   signal may live there, and not what was asked of it, so a read back
+   refuses. */
+static int h_svm(uint8_t *a)
+{
+    uint64_t p = g64(a, LT_KF_SVM_START_ADDR), n = g64(a, LT_KF_SVM_SIZE);
+    uint32_t k = g32(a, LT_KF_SVM_NATTR);
+
+    assert(a != NULL);
+    assert(LT_MAX_KBUF > LT_KS_SVM);
+
+    if (g32(a, LT_KF_SVM_OP) != SV_SET
+        || lt_dveng(lt_dvix(0u)) == LT_LAENE_CARD) return nope(LT_KI_SVM);
+    if (p == 0u || n == 0u || ((p | n) & (SV_PAGE - 1u)) != 0u
+        || p >= LT_KUTOP || n > LT_KUTOP - p)
+        return fail(LT_W_KBADARG, "svm", (uint32_t)(p >> 32), (uint32_t)p);
+    if (k == 0u || k > (LT_MAX_KBUF - LT_KS_SVM) / SV_ATTR)
+        return fail(LT_W_KBADARG, "svm", k, LT_MAX_KBUF);
+    for (uint32_t i = 0u; i < k; i++) {
+        uint32_t t = g32(a + LT_KS_SVM + i * SV_ATTR, 0x00040000u);
+
+        if (t > SV_LAST) return fail(LT_W_KBADARG, "svm", t, SV_LAST);
+    }
+    return (lt_dvsva(lt_dvix(0u), p, p + n) == LT_OK) ? 0 : LT_KE_NOMEM;
+}
+
 int
 lt_khnd(lt_kioc_t k, uint8_t *a)
 {
@@ -486,7 +523,7 @@ lt_khnd(lt_kioc_t k, uint8_t *a)
     case LT_KI_IMPORT_DMABUF:                return nope(k);
     case LT_KI_ALLOC_QUEUE_GWS:              return nope(k);
     case LT_KI_SMI_EVENTS:                   return nope(k);
-    case LT_KI_SVM:                          return nope(k);
+    case LT_KI_SVM:                          return h_svm(a);
     case LT_KI_SET_XNACK_MODE:               return h_xnk(a);
     case LT_KI_CRIU_OP:                      return nope(k);
     case LT_KI_AVAILABLE_MEMORY:             return h_avail(a);

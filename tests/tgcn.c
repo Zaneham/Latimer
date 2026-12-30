@@ -4,6 +4,7 @@
  * (c) 2026 Zane Hambly.
  */
 
+#include <math.h>
 #include "tharns.h"
 #include "lt_gas.h"
 #include "lt_gcn.h"
@@ -2569,3 +2570,65 @@ static void gcn100(void)
     PASS();
 }
 TH_REG("gcn", 100, "a backward permute on RDNA 1 keeps five bits of its index, the way RDNA 2 does", gcn100)
+
+static void gcn101(void)
+{
+    static const uint32_t w[35] = {               /* per llvm-mc gfx1100 */
+        0xF4080100u, 0xF8000000u, 0x360000FFu, 0x000003FFu,
+        0x30000082u, 0xBF890000u, 0xDC520000u, 0x01040000u,
+        0xBF890000u, 0x7E0402FFu, 0x40400000u, 0xD6FC0803u,
+        0x04060502u, 0xD6FC6A04u, 0x04060501u, 0x7E0A5503u,
+        0xD6130006u, 0x23CA0B03u, 0xD6130005u, 0x04160B06u,
+        0xD5080007u, 0x02020B04u, 0xD6130008u, 0x24120F03u,
+        0xD6130007u, 0x041E0B08u, 0xD6130008u, 0x24120F03u,
+        0xD6370007u, 0x041E0B08u, 0xD6270007u, 0x04060507u,
+        0xDC6A0000u, 0x00060700u, 0xBFB00000u
+    };
+    static float in[16] = {
+        1.0f, -1.0f, 2.0f, 0.0f, -0.0f, 1e-45f, 1.5e-39f, 3.0f,
+        3.4e38f, -3.4e38f, 1e-30f, 1e30f, 7.0f, 0.1f, INFINITY, -INFINITY
+    };
+    static float out[16];
+
+    TH_NEEDHOST();
+    run32(w, 35u, in, out);
+    for (int32_t k = 0; k < 16; k++) {
+        float    q = in[k] / 3.0f;
+        uint32_t g, e;
+
+        memcpy(&g, &out[k], sizeof g);
+        memcpy(&e, &q, sizeof e);
+        CHEQX(g, e);
+    }
+    PASS();
+}
+TH_REG("gcn", 101, "the divide helpers round a quotient once, whatever its scale", gcn101)
+
+static void gcn102(void)
+{
+    static const uint32_t w[22] = {               /* per llvm-mc gfx1100 */
+        0xF4080100u, 0xF8000000u, 0x360000FFu, 0x000003FFu,
+        0x30000082u, 0xBF890000u, 0xDC420000u, 0x01040000u,
+        0xDC460001u, 0x02040000u, 0xDC4A0002u, 0x03040000u,
+        0xDC4E0002u, 0x04040000u, 0xBF890000u, 0x4A020501u,
+        0x4A060903u, 0xDC620000u, 0x00060100u, 0xDC660002u,
+        0x00060300u, 0xBFB00000u
+    };
+    static int32_t in[16], out[16];
+
+    TH_NEEDHOST();
+    for (int32_t k = 0; k < 16; k++) {
+        in[k]  = (int32_t)(0xFE80F1C8u + (uint32_t)k * 0x01010101u);
+        out[k] = 0x5A5A5A5A;
+    }
+    run32(w, 22u, (const float *)(void *)in, (float *)(void *)out);
+    for (int32_t k = 0; k < 16; k++) {
+        uint32_t v = (uint32_t)in[k];
+        int32_t  b = (int32_t)(v & 0xFFu) + (int32_t)(int8_t)(uint8_t)(v >> 8);
+        int32_t  h = (int32_t)(v >> 16) + (int32_t)(int16_t)(uint16_t)(v >> 16);
+
+        CHEQX((uint32_t)out[k], ((uint32_t)h << 16) | 0x5A00u | ((uint32_t)b & 0xFFu));
+    }
+    PASS();
+}
+TH_REG("gcn", 102, "a byte or a short in global memory loads and stores at its own width on gfx11", gcn102)

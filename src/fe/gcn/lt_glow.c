@@ -1500,6 +1500,362 @@ static uint32_t fsrcs(const lt_lrule_t *r)
     return m;
 }
 
+/* ---- The divide helpers ----
+ *
+ * v_div_scale, v_div_fmas and v_div_fixup write two results or walk a
+ * ladder of cases, so a rule can't hold them. The ladders come from the
+ * pseudocode in cdna3-isa 12.11. An MI300X parts from it in five places
+ * and these follow the card. The condition is set on the exponents alone,
+ * whether or not an operand is nought. The quotient counts as tiny once
+ * the exponents are 96 apart (768 for a double), not when it is denormal.
+ * A single's numerator is tiny up to 24. The fmas scales by 2 to the 64
+ * or the 128, down unless the exponent of S2 is over the bias, and rounds
+ * once. The fixup answers a NaN quotient with an infinity. */
+
+#define DH_CUT 0x0810000000000000ll    /* 2 to the -894, a double's least normal scaled up */
+
+typedef struct {
+    lt_glow_t *g;
+    lt_itype_t f, i;     /* the operand's float type, and its bits */
+    uint32_t   at;
+    int32_t    s[3];     /* the sources */
+    int32_t    e1, e2;   /* exponents of S1 and S2 */
+    int64_t    sgn, inf;
+} dh_t;
+
+static int32_t dhk(const dh_t *h, int64_t v)
+{
+    assert(h != NULL);
+    assert(h->g != NULL);
+
+    return konst(h->g, v, h->i, h->at);
+}
+
+static int32_t dhk6(const dh_t *h, uint64_t v)
+{
+    assert(h != NULL);
+    assert(h->g != NULL);
+
+    return konst(h->g, (int64_t)v, LT_IT_F64, h->at);
+}
+
+static int32_t dh2(const dh_t *h, uint32_t op, lt_itype_t ty, int32_t x,
+                   int32_t y)
+{
+    int32_t a[3];
+
+    assert(h != NULL);
+    assert(op < LT_IR_COUNT);
+
+    a[0] = lt_bval(h->g->b); a[1] = x; a[2] = y;
+    return emit(h->g, op, ty, a, 3u, 0, h->at);
+}
+
+static int32_t dhb(const dh_t *h, uint32_t op, int32_t x, int64_t k)
+{
+    assert(h != NULL);
+    assert(op < LT_IR_COUNT);
+
+    return dh2(h, op, h->i, x, dhk(h, k));
+}
+
+static int32_t dhc(const dh_t *h, lt_itype_t ty, int32_t x, int32_t y,
+                   int64_t cm)
+{
+    int32_t a[3];
+
+    assert(h != NULL);
+    assert(cm >= 0 && cm < LT_CM_COUNT);
+
+    a[0] = lt_bval(h->g->b); a[1] = x; a[2] = y;
+    return emit(h->g, LT_IR_CMP, ty, a, 3u, cm, h->at);
+}
+
+static int32_t dhck(const dh_t *h, int32_t x, int64_t k, int64_t cm)
+{
+    assert(h != NULL);
+    assert(cm >= 0 && cm < LT_CM_COUNT);
+
+    return dhc(h, h->i, x, dhk(h, k), cm);
+}
+
+static int32_t dhs(const dh_t *h, lt_itype_t ty, int32_t c, int32_t t,
+                   int32_t f)
+{
+    int32_t a[4];
+
+    assert(h != NULL);
+    assert(ty < LT_IT_COUNT);
+
+    a[0] = lt_bval(h->g->b); a[1] = t; a[2] = f; a[3] = c;
+    return emit(h->g, LT_IR_SEL, ty, a, 4u, 0, h->at);
+}
+
+static int32_t dhor(const dh_t *h, int32_t x, int32_t y)
+{
+    assert(h != NULL);
+    assert(h->g != NULL);
+
+    return dh2(h, LT_IR_BOR, LT_IT_PRED, x, y);
+}
+
+static int32_t dhfma(const dh_t *h, int32_t x, int32_t y, int32_t z)
+{
+    int32_t a[4];
+
+    assert(h != NULL);
+    assert(h->g != NULL);
+
+    a[0] = lt_bval(h->g->b); a[1] = x; a[2] = y; a[3] = z;
+    return emit(h->g, LT_IR_FMA, LT_IT_F64, a, 4u, 0, h->at);
+}
+
+static int32_t dhcvt(const dh_t *h, int32_t x, lt_itype_t to, lt_itype_t fr)
+{
+    int32_t a[2];
+
+    assert(h != NULL);
+    assert(to != fr);
+
+    a[0] = lt_bval(h->g->b); a[1] = x;
+    return emit(h->g, LT_IR_CVT, to, a, 2u, LT_CPACK(LT_RM_RNE, fr), h->at);
+}
+
+/* The sum and what rounding it lost. */
+static int32_t dhsum(const dh_t *h, int32_t x, int32_t y, int32_t *er)
+{
+    int32_t s, b, t;
+
+    assert(h != NULL);
+    assert(er != NULL);
+
+    s = dh2(h, LT_IR_FADD, LT_IT_F64, x, y);
+    b = dh2(h, LT_IR_FSUB, LT_IT_F64, s, x);
+    t = dh2(h, LT_IR_FSUB, LT_IT_F64, s, b);
+    t = dh2(h, LT_IR_FSUB, LT_IT_F64, x, t);
+    b = dh2(h, LT_IR_FSUB, LT_IT_F64, y, b);
+    *er = dh2(h, LT_IR_FADD, LT_IT_F64, t, b);
+    return s;
+}
+
+/* The sum rounded to odd, so that rounding it again is rounding once. */
+static int32_t dhodd(const dh_t *h, int32_t x, int32_t y)
+{
+    int32_t er, s, z, up, on, k, c;
+
+    assert(h != NULL);
+    assert(h->g != NULL);
+
+    s  = dhsum(h, x, y, &er);
+    z  = dhk6(h, 0u);
+    c  = dhor(h, dhc(h, LT_IT_F64, er, z, LT_CM_LT),
+                 dhc(h, LT_IT_F64, er, z, LT_CM_GT));
+    up = dhc(h, LT_IT_I64, dh2(h, LT_IR_BXOR, LT_IT_I64, er, s), z, LT_CM_GE);
+    on = konst(h->g, 1, LT_IT_I64, h->at);
+    k  = dhs(h, LT_IT_I64, up, on, konst(h->g, -1, LT_IT_I64, h->at));
+    k  = dhs(h, LT_IT_I64, c, k, z);
+    c  = dh2(h, LT_IR_BAND, LT_IT_I64, s, on);
+    k  = dhs(h, LT_IT_I64, dhc(h, LT_IT_I64, c, z, LT_CM_EQ), k, z);
+    return dh2(h, LT_IR_IADD, LT_IT_I64, s, k);
+}
+
+static void dhexp(dh_t *h)
+{
+    uint32_t w  = lt_itbits(h->f);
+    int64_t  mb = w == 64u ? 52 : 23, em = w == 64u ? 2047 : 255;
+
+    assert(h != NULL);
+    assert(w == 32u || w == 64u);
+
+    h->i   = w == 64u ? LT_IT_I64 : LT_IT_I32;
+    h->sgn = w == 64u ? INT64_MIN : 0x80000000ll;
+    h->inf = em << mb;
+    h->e1  = dhb(h, LT_IR_BAND, dhb(h, LT_IR_BSHR, h->s[1], mb), em);
+    h->e2  = dhb(h, LT_IR_BAND, dhb(h, LT_IR_BSHR, h->s[2], mb), em);
+}
+
+static int32_t dhscl(const dh_t *h, int32_t *vc)
+{
+    int     w = lt_itbits(h->f) == 64u;
+    int64_t far = w ? 768 : 96, big = w ? 2045 : 253;
+    int32_t no, up, dn, d, k, f, c, z;
+
+    assert(h != NULL);
+    assert(vc != NULL);
+
+    no = konst(h->g, fbits(242u, w), h->f, h->at);
+    up = konst(h->g, w ? 0x47F0000000000000ll : 0x5F800000ll, h->f, h->at);
+    dn = konst(h->g, w ? 0x37F0000000000000ll : 0x1F800000ll, h->f, h->at);
+    d  = dh2(h, LT_IR_ISUB, h->i, h->e2, h->e1);
+
+    k = dhs(h, h->f, dhck(h, h->e2, w ? 53 : 24, LT_CM_LE), up, no);
+    k = dhs(h, h->f, dhck(h, h->e1, big, LT_CM_GE), dn, k);
+    f = dhs(h, h->f, dhc(h, h->i, h->s[0], h->s[2], LT_CM_EQ), up, no);
+    c = dhs(h, h->f, dhc(h, h->i, h->s[0], h->s[1], LT_CM_EQ), dn, no);
+    f = dhs(h, h->f, dhck(h, h->e1, big, LT_CM_GE), c, f);
+    c = dhck(h, d, -far, LT_CM_LE);
+    k = dhs(h, h->f, c, f, k);
+    k = dhs(h, h->f, dhck(h, h->e1, 0, LT_CM_EQ), up, k);
+    f = dhs(h, h->f, dhc(h, h->i, h->s[0], h->s[1], LT_CM_EQ), up, no);
+    z = dhck(h, d, far, LT_CM_GE);
+    k = dhs(h, h->f, z, f, k);
+    *vc = dhor(h, c, z);
+
+    d = dh2(h, LT_IR_FMUL, h->f, h->s[0], k);
+    f = dhk(h, 0);
+    z = dhor(h, dhc(h, h->i, dhb(h, LT_IR_BAND, h->s[1], ~h->sgn), f, LT_CM_EQ),
+                dhc(h, h->i, dhb(h, LT_IR_BAND, h->s[2], ~h->sgn), f, LT_CM_EQ));
+    return dhs(h, h->f, z,
+               dhk(h, h->sgn | h->inf | (h->inf & -h->inf) >> 1), d);
+}
+
+static int32_t dhfix(const dh_t *h)
+{
+    int64_t qb = (h->inf & -h->inf) >> 1;
+    int32_t s, a, b, r, z, f, x, y, w;
+
+    assert(h != NULL);
+    assert(h->inf != 0);
+
+    f = dhk(h, h->inf);
+    z = dhk(h, 0);
+    s = dhb(h, LT_IR_BAND, dh2(h, LT_IR_BXOR, h->i, h->s[1], h->s[2]), h->sgn);
+    a = dhb(h, LT_IR_BAND, h->s[1], ~h->sgn);
+    b = dhb(h, LT_IR_BAND, h->s[2], ~h->sgn);
+    r = dhb(h, LT_IR_BAND, h->s[0], ~h->sgn);
+
+    r = dhs(h, h->i, dhc(h, h->i, r, f, LT_CM_GT), f, r);
+    x = dh2(h, LT_IR_ISUB, h->i, h->e2, h->e1);
+    r = dhs(h, h->i, dhck(h, x, lt_itbits(h->f) == 64u ? -1075 : -150,
+                          LT_CM_LT), z, r);
+    x = dhc(h, h->i, a, f, LT_CM_EQ);
+    y = dhc(h, h->i, b, z, LT_CM_EQ);
+    r = dhs(h, h->i, dhor(h, x, y), z, r);
+    w = dhc(h, h->i, b, f, LT_CM_EQ);
+    x = dh2(h, LT_IR_BAND, LT_IT_PRED, x, w);
+    s = dh2(h, LT_IR_BOR, h->i, dhs(h, h->i, dhor(h, w,
+            dhc(h, h->i, a, z, LT_CM_EQ)), f, r), s);
+    y = dh2(h, LT_IR_BAND, LT_IT_PRED, y, dhc(h, h->i, a, z, LT_CM_EQ));
+    r = dhs(h, h->i, dhor(h, x, y), dhk(h, h->sgn | h->inf | qb), s);
+    r = dhs(h, h->i, dhc(h, h->i, a, f, LT_CM_GT),
+            dhb(h, LT_IR_BOR, h->s[1], qb), r);
+    return dhs(h, h->i, dhc(h, h->i, b, f, LT_CM_GT),
+               dhb(h, LT_IR_BOR, h->s[2], qb), r);
+}
+
+static int32_t dhm3(const dh_t *h, int32_t vc)
+{
+    int32_t p, c, k;
+
+    assert(h != NULL);
+    assert(h->f == LT_IT_F32);
+
+    p = dh2(h, LT_IR_FMUL, LT_IT_F64, dhcvt(h, h->s[0], LT_IT_F64, LT_IT_F32),
+            dhcvt(h, h->s[1], LT_IT_F64, LT_IT_F32));
+    c = dhcvt(h, h->s[2], LT_IT_F64, LT_IT_F32);
+    k = dhs(h, LT_IT_F64, dhck(h, h->e2, 127, LT_CM_GT),
+            dhk6(h, 0x43F0000000000000u), dhk6(h, 0x3BF0000000000000u));
+    k = dhs(h, LT_IT_F64, vc, k, dhk6(h, 0x3FF0000000000000u));
+    p = dh2(h, LT_IR_FMUL, LT_IT_F64, dhodd(h, p, c), k);
+    return dhcvt(h, p, LT_IT_F32, LT_IT_F64);
+}
+
+/* A double going down 128 to a denormal. A power of two of the result's
+   own sign goes in, so the rounding falls where the denormal's will. */
+static int32_t dhlow(const dh_t *h, int32_t r)
+{
+    int32_t p, pe, s, se, c, l, sg, t;
+
+    assert(h != NULL);
+    assert(h->f == LT_IT_F64);
+
+    sg = dhb(h, LT_IR_BAND, r, INT64_MIN);
+    c  = dh2(h, LT_IR_BOR, LT_IT_I64, sg, dhk(h, DH_CUT));
+    p  = dh2(h, LT_IR_FMUL, LT_IT_F64, h->s[0], h->s[1]);
+    pe = dhfma(h, h->s[0], h->s[1], dhb(h, LT_IR_BXOR, p, INT64_MIN));
+    s  = dhsum(h, p, h->s[2], &se);
+    s  = dhsum(h, c, s, &l);
+    t  = dhodd(h, l, dhodd(h, se, pe));
+    t  = dh2(h, LT_IR_FADD, LT_IT_F64, s, t);
+    t  = dh2(h, LT_IR_FSUB, LT_IT_F64, t, c);
+    t  = dh2(h, LT_IR_FMUL, LT_IT_F64, t, dhk6(h, 0x37F0000000000000u));
+    return dh2(h, LT_IR_BOR, LT_IT_I64, t, sg);
+}
+
+static int32_t dhm6(const dh_t *h, int32_t vc)
+{
+    int32_t r, dn, a, b, c, m, x, y, up;
+
+    assert(h != NULL);
+    assert(h->f == LT_IT_F64);
+
+    dn = dhk6(h, 0x37F0000000000000u);
+    r  = dhfma(h, h->s[0], h->s[1], h->s[2]);
+    m  = dhb(h, LT_IR_BAND, r, INT64_MAX);
+    up = dhck(h, h->e2, 1023, LT_CM_GT);
+
+    /* The wide factor takes the scale first, so a sum past the top comes
+       back down inside it. */
+    a = h->s[0]; b = h->s[1];
+    c = dhc(h, LT_IT_I64, dhb(h, LT_IR_BAND, a, INT64_MAX),
+            dhb(h, LT_IR_BAND, b, INT64_MAX), LT_CM_LT);
+    x = dhs(h, LT_IT_F64, c, b, a);
+    y = dhs(h, LT_IT_F64, c, a, b);
+    x = dhfma(h, dh2(h, LT_IR_FMUL, LT_IT_F64, x, dn), y,
+              dh2(h, LT_IR_FMUL, LT_IT_F64, h->s[2], dn));
+
+    c = dh2(h, LT_IR_FMUL, LT_IT_F64, r, dn);
+    c = dhs(h, LT_IT_F64, dhck(h, m, h->inf, LT_CM_GE), x, c);
+    c = dhs(h, LT_IT_F64, dhck(h, m, DH_CUT, LT_CM_LT), dhlow(h, r), c);
+    x = dh2(h, LT_IR_FMUL, LT_IT_F64, r, dhk6(h, 0x47F0000000000000u));
+    return dhs(h, LT_IT_F64, vc, dhs(h, LT_IT_F64, up, x, c), r);
+}
+
+static int dhis(const lt_inst_t *i, const char *what)
+{
+    size_t n = strlen(what);
+
+    assert(i != NULL && i->mnem != NULL);
+    assert(n > 0u);
+
+    if (strncmp(i->mnem, what, n) != 0) return 0;
+    return strcmp(i->mnem + n, "_f32") == 0 || strcmp(i->mnem + n, "_f64") == 0;
+}
+
+static lt_res_t dhelp(lt_glow_t *g, const lt_inst_t *i, uint32_t at)
+{
+    static const lt_gfid_t sf[3] = { LT_GF_SRC0, LT_GF_SRC1, LT_GF_SRC2 };
+    int32_t  vc = LT_V_NONE, r;
+    int      sc = dhis(i, "v_div_scale");
+    dh_t     h;
+
+    assert(g != NULL && i != NULL);
+    assert(sc || dhis(i, "v_div_fmas") || dhis(i, "v_div_fixup"));
+
+    memset(&h, 0, sizeof h);
+    h.g  = g;
+    h.at = at;
+    h.f  = strstr(i->mnem, "_f64") != NULL ? LT_IT_F64 : LT_IT_F32;
+    for (uint32_t k = 0u; k < 3u; k++) {
+        h.s[k] = resolve(g, i, (int16_t)(LT_LA_FLD + (int)sf[k]), NULL, h.f,
+                         h.f, at);
+        if (h.s[k] == LT_V_NONE)
+            return LT_WHY(LT_W_NOSLOT, LT_EHOLE, i->mnem, at, k, 3u);
+    }
+    dhexp(&h);
+    if (sc) r = dhscl(&h, &vc);
+    else if (dhis(i, "v_div_fixup")) r = dhfix(&h);
+    else {
+        vc = lt_vget(g->vm, g->b, "vcc_lo", 6u);
+        r  = h.f == LT_IT_F64 ? dhm6(&h, vc) : dhm3(&h, vc);
+    }
+    if (r == LT_V_NONE || (sc && vc == LT_V_NONE)) return LT_EFULL;
+
+    lt_res_t rc = wback(g, i, LT_LA_FLD + LT_GF_VDST, r, h.f, h.f, at);
+    if (rc != LT_OK || !sc) return rc;
+    return wback(g, i, LT_LA_FLD + LT_GF_SDST, vc, LT_IT_PRED, LT_IT_PRED, at);
+}
+
 static uint32_t fmset(const lt_inst_t *i)
 {
     uint32_t m = 0u;
@@ -1675,6 +2031,8 @@ lt_gemit(lt_glow_t *g, const lt_inst_t *i, uint32_t at)
         if (rc != LT_OK) return rc;
     }
     if (!plain(i)) return LT_WA(LT_W_NOMOD, LT_EHOLE, i->mnem, at);
+    if (dhis(i, "v_div_scale") || dhis(i, "v_div_fmas")
+        || dhis(i, "v_div_fixup")) return dhelp(g, i, at);
     if (lt_glowx(g, i, &r) != LT_OK)
         return LT_WA(LT_W_NORULE, LT_EHOLE, i->mnem, at);
     if (r.nstep == 0u)

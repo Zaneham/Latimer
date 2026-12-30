@@ -71,6 +71,8 @@ val gfx1100 link flags                      kern.link_flags           linux k_kf
 # XGMI hive and unique id, its VRAM size, which the model's pool replaces. The
 # card's 626 cache entries are a file tree Palare does not serve, so
 # caches_count has no line.
+# The hive is the model's own number. Zero says there isn't one, and then the
+# runtime leaves out the fine-grained VRAM pool the card has.
 
 val gfx942  node cpu_cores_count            0                         linux k_kfd_crat.c:1024
 val gfx942  node mem_banks_count            1                         latimer
@@ -85,7 +87,7 @@ val gfx942  node device_id                  0                         latimer
 val gfx942  node location_id                0                         latimer
 val gfx942  node domain                     0                         latimer
 val gfx942  node drm_render_minor           128                       linux k_kfd_topology.c:2124
-val gfx942  node hive_id                    0                         latimer
+val gfx942  node hive_id                    1                         latimer
 val gfx942  node num_sdma_xgmi_engines      0                         latimer
 val gfx942  node local_mem_size             0                         linux k_kfd_topology.c:524
 val gfx942  node num_xcc                    8                         probe mi300x-gfx942 topology.txt:6382

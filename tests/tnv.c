@@ -985,13 +985,11 @@ static void nv56(void)
 
     lt_wclr();
     lt_nini(&NM, "long", 0u);
-    CHEQI(lt_nemit(&NM, &B), LT_EHOLE);
-    CHNE(lt_wat(0), NULL);
-    CHEQI(lt_wat(0)->code, LT_W_TOOIDX);
-    CHEQ(lt_wat(0)->a, LT_NV_NOIX + 1u);
+    CHEQI(lt_nemit(&NM, &B), LT_OK);
+    CHEQI(lt_wn(), 0u);
     PASS();
 }
-TH_REG("nv", 56, "a block past the host's sixteen-bit index is refused, not wrapped", nv56)
+TH_REG("nv", 56, "a block past sixteen bits of index goes through whole", nv56)
 
 static void nv57(void)
 {

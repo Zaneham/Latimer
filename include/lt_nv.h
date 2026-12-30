@@ -22,6 +22,7 @@
 #define LT_MAX_NVFIX  4096u
 #define LT_MAX_NVLP   256u
 #define LT_NV_NOIX    0xFFFFu
+#define LT_NV_NOAT    0xFFFFFFFFu
 
 #define LT_NV_T0      0u
 #define LT_NV_T1      1u
@@ -162,7 +163,7 @@ typedef struct {
 typedef struct {
     uint32_t nbb;
     uint32_t cur;
-    uint16_t bs[LT_MAX_NVBB + 1u];
+    uint32_t bs[LT_MAX_NVBB + 1u];
     uint16_t s0[LT_MAX_NVBB];
     uint16_t s1[LT_MAX_NVBB];
     uint16_t v0[LT_MAX_NVBB];
@@ -203,13 +204,13 @@ typedef struct {
 /* ---- Live ranges ---- */
 
 typedef struct {
-    uint16_t lo[LT_MAX_BVAL];
-    uint16_t hi[LT_MAX_BVAL];
+    uint32_t lo[LT_MAX_BVAL];
+    uint32_t hi[LT_MAX_BVAL];
     uint16_t bk[LT_MAX_BVAL];
     uint8_t  lc[LT_MAX_BVAL];
-    uint16_t ru[LT_MAX_NVREG];
-    uint16_t lpt[LT_MAX_NVLP];
-    uint16_t lpi[LT_MAX_NVLP];
+    uint32_t ru[LT_MAX_NVREG];
+    uint32_t lpt[LT_MAX_NVLP];
+    uint32_t lpi[LT_MAX_NVLP];
     uint32_t nlp;
     uint8_t  lpof;
 } lt_nlv_t;

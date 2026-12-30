@@ -28,6 +28,7 @@ static lt_kprm_t PR;
 static lt_gkd_t  KD;
 static uint8_t   IMG[65536];
 static uint32_t  NIMG;
+static const char *KN = "vector_add";
 static uint8_t   SCR[EM_SCR];
 static uint8_t   PBLK[1024];
 static uint8_t   GSEG[LT_MAX_GDAT];
@@ -79,8 +80,8 @@ setup(void)
     uint32_t used = 0u, gap;
 
     if (lt_load(&IM, IMG, NIMG) != LT_OK) return 0;
-    if (lt_gkd(&KD, &IM, "vector_add") != LT_OK) return 0;
-    if (lt_emlow(&E, &B, &IM, "vector_add", lt_gtgt(IM.eflags)) != LT_OK)
+    if (lt_gkd(&KD, &IM, KN) != LT_OK) return 0;
+    if (lt_emlow(&E, &B, &IM, KN, lt_gtgt(IM.eflags)) != LT_OK)
         return 0;
     if (lt_ivini(&VM, &B) != LT_OK) return 0;
     for (uint32_t i = 0u; i < EM_SCR; i++) SCR[i] = (uint8_t)(i * 7u + 3u);
@@ -89,7 +90,7 @@ setup(void)
     LN.gmem   = (uint64_t)(uintptr_t)GSEG;
     LN.lsz[0] = 64u;
     LN.gsz[0] = 1u;
-    if (lt_gprm(&PR, &IM, "vector_add") != LT_OK) return 0;
+    if (lt_gprm(&PR, &IM, KN) != LT_OK) return 0;
     gap = lt_kgap(&PR, EM_SCR - EM_HEAD);
     memset(PBLK, 0, sizeof PBLK);
     if (lt_kfill(PBLK, (uint32_t)sizeof PBLK, &used, &PR,
@@ -760,3 +761,27 @@ emu16(void)
     PASS();
 }
 TH_REG("emu", 16, "a write on the cycle after a two-cycle result to the same register is the one that stays", emu16)
+
+/* ---- Lanes that arrive late ---- */
+
+static void
+emu17(void)
+{
+    uint64_t want;
+
+    KN = "late";
+    CHECK(grab("tests/kernels/late_90a.hsaco"));
+    CHECK(setup());
+    CHEQ(lt_ivrun(&VM, &LN), LT_OK);
+    want = fnv(SCR, EM_SCR);
+    for (uint64_t sd = 1u; sd <= 4u; sd++) {
+        CHECK(setup());
+        E.seed = sd;
+        CHEQ(lt_emrun(&E, &VM, &LN), LT_OK);
+        CHEQ(E.nfnd, 0u);
+        CHEQ(fnv(SCR, EM_SCR), want);
+    }
+    KN = "vector_add";
+    PASS();
+}
+TH_REG("emu", 17, "a lane that reaches a load after the others keeps what it loaded", emu17)

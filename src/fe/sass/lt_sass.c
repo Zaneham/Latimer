@@ -44,7 +44,7 @@ static void slot(lt_ssrc_t *s, uint32_t k, lt_skind_t kind,
     assert(s != NULL);
     assert(k < 3u);
 
-    sl = &lt_sslot[mods > 1u ? 1u : 0u][k];
+    sl = &lt_sslot[mods == 2u ? 1u : 0u][k];
     s->kind = kind;
 
     switch (kind) {
@@ -70,6 +70,11 @@ static void slot(lt_ssrc_t *s, uint32_t k, lt_skind_t kind,
         break;
     }
 
+    if (mods == 3u) {
+        if (k == 1u && kind != LT_SK_IMM)
+            s->neg = (uint8_t)bits(lo, hi, sl->neg, sl->neg);
+        return;
+    }
     if (mods != 0u && kind != LT_SK_IMM) {
         if ((sl->has & LT_SS_NEG) != 0u) s->neg = (uint8_t)bits(lo, hi, sl->neg, sl->neg);
         if ((sl->has & LT_SS_ABS) != 0u) s->abs = (uint8_t)bits(lo, hi, sl->abs, sl->abs);

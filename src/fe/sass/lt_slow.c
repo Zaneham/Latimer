@@ -39,7 +39,9 @@
 #define S_UPT   lt_svsnt[LT_SV_UPRED]
 #define S_ISTEP  16u
 #define S_NOBITS 8u
+#define S_LMEQ  0x38u
 #define S_LMLT  0x39u
+#define S_LMGE  0x3cu
 
 /* ---- Values ---- */
 
@@ -160,6 +162,8 @@ static int32_t ureg(lt_slw_t *s, uint32_t n, lt_itype_t ty, uint32_t line)
     return named(s, "ur", n);
 }
 
+static int32_t uprd(lt_slw_t *s, uint32_t n, uint32_t neg, uint32_t line);
+
 static int32_t prd(lt_slw_t *s, uint32_t n, uint32_t neg, uint32_t line)
 {
     int32_t v;
@@ -167,6 +171,8 @@ static int32_t prd(lt_slw_t *s, uint32_t n, uint32_t neg, uint32_t line)
     assert(s != NULL);
     assert(n < 8u);
 
+    /* per probe obj/sprobe/ufile.bin */
+    if (s->uni != 0u) return uprd(s, n, neg, line);
     v = (n == S_PT) ? konst(s, 1, LT_IT_PRED, line) : named(s, "p", n);
     if (neg == 0u) return v;
     return un(s, LT_IR_BNOT, LT_IT_PRED, v, line);
@@ -188,6 +194,11 @@ static int32_t uprd(lt_slw_t *s, uint32_t n, uint32_t neg, uint32_t line)
 
 static int32_t cbmod(lt_slw_t *s, uint32_t bank, uint32_t off, lt_itype_t ty,
                      uint32_t line);
+static lt_res_t do_late(lt_slw_t *s, const lt_sinst_t *i, uint32_t at);
+static lt_res_t do_bradv(lt_slw_t *s, const lt_sinst_t *i, uint32_t at);
+static int      bradv(const lt_sinst_t *i);
+static lt_res_t do_prnt(lt_slw_t *s, uint32_t at);
+static int      lateop(const lt_sinst_t *i);
 
 static int hiword(uint32_t off, uint8_t sr)
 {
@@ -291,7 +302,7 @@ static int32_t slotr(lt_slw_t *s, const lt_sinst_t *i, uint32_t k,
     v = &i->src[k];
     switch (v->kind) {
     case LT_SK_REG:
-        if (i->on[LT_SN_UDST] == 0u) r = reg(s, v->reg, ty, line);
+        if (s->uni == 0u)        r = reg(s, v->reg, ty, line);
         else if (v->reg >= 64u)      return LT_V_NONE;
         else                         r = ureg(s, v->reg, ty, line);
         if (lt_itcls(ty) == LT_TC_SINT) r = un(s, LT_IR_MOV, ty, r, line);
@@ -381,8 +392,8 @@ static int32_t stride(lt_slw_t *s, const lt_sinst_t *i, int32_t v,
 static int32_t addr(lt_slw_t *s, const lt_sinst_t *i, int want_off,
                     uint32_t line)
 {
-    uint32_t w = i->on[LT_SN_E] != 0u && i->f[LT_SN_E] != 0u ? 64u : 32u;
-    int32_t  v;
+    int     e = i->on[LT_SN_E] != 0u && i->f[LT_SN_E] != 0u;
+    int32_t v, w;
 
     assert(s != NULL && i != NULL);
 
@@ -394,15 +405,21 @@ static int32_t addr(lt_slw_t *s, const lt_sinst_t *i, int want_off,
         return konst(s, o, LT_IT_U64, line);
     }
 
-    v = reg(s, (uint32_t)i->f[LT_SN_RA], w == 64u ? LT_IT_U64 : LT_IT_U32, line);
-    if (w == 32u) v = un(s, LT_IR_MOV, LT_IT_U64, v, line);
+    v = reg(s, (uint32_t)i->f[LT_SN_RA], e ? LT_IT_U64 : LT_IT_U32, line);
+    if (!e) v = un(s, LT_IR_MOV, LT_IT_U64, v, line);
     v = stride(s, i, v, line);
     if (i->on[LT_SN_UB] != 0u && i->f[LT_SN_UB] == 0u) return v;
     if (i->on[LT_SN_UR] == 0u) return v;
     if (i->f[LT_SN_UR] >= S_URZ) return v;
 
-    return bin(s, LT_IR_IADD, LT_IT_U64, v,
-               ureg(s, (uint32_t)i->f[LT_SN_UR], LT_IT_U64, line), line);
+    /* per probe obj/sprobe/ldsur.bin */
+    if (i->on[LT_SN_E] == 0u)
+        w = un(s, LT_IR_MOV, LT_IT_U64,
+               ureg(s, (uint32_t)i->f[LT_SN_UR], LT_IT_U32, line), line);
+    else
+        w = ureg(s, (uint32_t)i->f[LT_SN_UR], LT_IT_U64, line);
+    if (w == LT_V_NONE) return LT_V_NONE;
+    return bin(s, LT_IR_IADD, LT_IT_U64, v, w, line);
 }
 
 /* ---- Field modifiers ---- */
@@ -469,6 +486,22 @@ static const char *fsmod(const lt_sinst_t *i, char *o, uint32_t n)
     if (m == NULL) return NULL;
     k = i->f[LT_SN_FTZ] != 0u ? snprintf(o, n, "%s.ftz", m)
                               : snprintf(o, n, "%s", m);
+    return (k > 0 && (uint32_t)k < n) ? o : NULL;
+}
+
+static const char *ismod(const lt_sinst_t *i, char *o, uint32_t n)
+{
+    char        b[LT_MAX_SNAME];
+    char        c[LT_MAX_SNAME];
+    const char *m = accm(i, cmpm(i, i->f[LT_SN_SGN] != 0u ? 's' : 'u',
+                                 i->f[LT_SN_EX] != 0u, c, sizeof c),
+                         b, sizeof b);
+    int         k;
+
+    assert(i != NULL && o != NULL);
+
+    if (m == NULL) return NULL;
+    k = snprintf(o, n, "%s", m);
     return (k > 0 && (uint32_t)k < n) ? o : NULL;
 }
 
@@ -583,7 +616,8 @@ static const char *imdmod(const lt_sinst_t *i)
     assert(i != NULL);
     assert(i->on[LT_SN_X] != 0u);
 
-    n = (i->f[LT_SN_CNEG] != 0u);
+    /* per probe obj/sprobe/negb.bin */
+    n = i->f[LT_SN_CNEG] != 0u && i->form < 8u && lt_sform[i->form].csrc == 2u;
     if (i->f[LT_SN_X] == 0u) return n ? "neg" : NULL;
     if (cidle(i, (uint32_t)LT_SN_X1, (uint32_t)LT_SN_XN1))
         return n ? "x.neg" : "x";
@@ -622,6 +656,13 @@ static const char *hamod(const lt_sinst_t *i)
     assert(i != NULL);
     assert(i->mnem != NULL);
 
+    /* per probe obj/sprobe/hadd3.bin */
+    if (i->form == 2u || i->form == 3u || i->form == 7u) {
+        if (i->f[LT_SN_F32] == 0u || v->kind != LT_SK_REG || v->reg != S_RZ
+            || v->neg == 0u)
+            return "far";
+        return "cvt2";
+    }
     if (i->f[LT_SN_F32] == 0u) return NULL;
     if (v->kind != LT_SK_REG || v->reg != S_RZ || v->neg == 0u) return "f32";
     return "cvt";
@@ -639,8 +680,8 @@ static const char *bramod(const lt_sinst_t *i)
     assert(i->mnem != NULL);
 
     any = i->f[LT_SN_PS] == S_PT && i->f[LT_SN_PN] == 0u;
-    if (i->f[LT_SN_BU] == 0u && i->f[LT_SN_BS] == 0u)
-        return any ? "any" : "cond";
+    /* per probe obj/sprobe/brau.bin */
+    if (i->f[LT_SN_BS] == 0u) return any ? "any" : "cond";
     if (!any || i->f[LT_SN_PRED] != S_PT || i->f[LT_SN_PNOT] != 0u)
         return "guard";
     return (i->f[LT_SN_BU] != 0u) ? "whole" : "split";
@@ -652,12 +693,8 @@ static const char *smod(const lt_sinst_t *i, char *o, uint32_t n)
     assert(i->mnem != NULL);
 
     if (strcmp(i->mnem, "bra") == 0) return bramod(i);
-    if (strcmp(i->mnem, "isetp") == 0 || strcmp(i->mnem, "uisetp") == 0) {
-        char c[LT_MAX_SNAME];
-
-        return accm(i, cmpm(i, i->f[LT_SN_SGN] != 0u ? 's' : 'u',
-                            i->f[LT_SN_EX] != 0u, c, sizeof c), o, n);
-    }
+    if (strcmp(i->mnem, "isetp") == 0 || strcmp(i->mnem, "uisetp") == 0)
+        return ismod(i, o, n);
     if (strcmp(i->mnem, "fadd") == 0) return famod(i, o, n);
     if (strcmp(i->mnem, "hadd2") == 0) return hamod(i);
     if (rnded(i->mnem)) {
@@ -704,18 +741,10 @@ static int wtest(const lt_sinst_t *i, const lt_lrule_t *r)
     return lt_lwtst(r->wop, i->f[r->wfld], r->wval);
 }
 
-lt_res_t
-lt_slrul(const lt_sinst_t *i, lt_lrule_t *out)
+static const lt_lrule_t *rulof(const lt_sinst_t *i, const char *m)
 {
-    const char *m;
-    char        mb[LT_MAX_SNAME];
-
-    assert(i != NULL && out != NULL);
-    assert(lt_sass_lrulen > 0u);
-
-    memset(out, 0, sizeof *out);
-    if (i->mnem == NULL) return LT_EBAD;
-    m = smod(i, mb, (uint32_t)sizeof mb);
+    assert(i != NULL);
+    assert(i->mnem != NULL);
 
     for (uint32_t k = 0; k < lt_sass_lrulen; k++) {
         const lt_lrule_t *r = &lt_sass_lrule[k];
@@ -723,12 +752,30 @@ lt_slrul(const lt_sinst_t *i, lt_lrule_t *out)
         if (strcmp(r->base, i->mnem) != 0) continue;
         if ((r->mod == NULL) != (m == NULL)) continue;
         if (m != NULL && strcmp(r->mod, m) != 0) continue;
-        if (!wtest(i, r)) continue;
-        *out = *r;
-        return LT_OK;
+        if (wtest(i, r)) return r;
     }
-    return LT_WHY(LT_W_NORULE, LT_EHOLE, i->mnem, 0u, i->form,
-                  m != NULL ? 1u : 0u);
+    return NULL;
+}
+
+lt_res_t
+lt_slrul(const lt_sinst_t *i, lt_lrule_t *out)
+{
+    const lt_lrule_t *r;
+    const char       *m;
+    char              mb[LT_MAX_SNAME];
+
+    assert(i != NULL && out != NULL);
+    assert(lt_sass_lrulen > 0u);
+
+    memset(out, 0, sizeof *out);
+    if (i->mnem == NULL) return LT_EBAD;
+    m = smod(i, mb, (uint32_t)sizeof mb);
+    r = rulof(i, m);
+    if (r == NULL)
+        return LT_WHY(LT_W_NORULE, LT_EHOLE, i->mnem, 0u, i->form,
+                      m != NULL ? 1u : 0u);
+    *out = *r;
+    return LT_OK;
 }
 
 /* ---- Operand bands ---- */
@@ -783,7 +830,11 @@ static const struct { const char *mn; uint8_t f; uint8_t v; } DFM[2] = {
     { "f2i",  LT_SN_NTZ, 1u }
 };
 
-static const struct { const char *mn; uint8_t f[12]; uint8_t n; } XTRA[61] = {
+static const struct { const char *mn; uint8_t f[12]; uint8_t n; } XTRA[72] = {
+    { "imadhi", { LT_SN_PD, LT_SN_X, LT_SN_X1, LT_SN_XN1 }, 4u },
+    { "p2r", { LT_SN_DSEL }, 1u },
+    { "f2fp", { LT_SN_RND, LT_SN_BF16, LT_SN_MERGE, LT_SN_H1, LT_SN_S8,
+                LT_SN_D8, LT_SN_K8 }, 7u },
     { "redux", { LT_SN_ROP }, 1u },
     { "ldgsts", { LT_SN_GOFF, LT_SN_SOFF, LT_SN_CA, LT_SN_UB }, 4u },
     { "shfl", { LT_SN_RC, LT_SN_IC, LT_SN_IL, LT_SN_SMOD, LT_SN_PD }, 5u },
@@ -792,15 +843,21 @@ static const struct { const char *mn; uint8_t f[12]; uint8_t n; } XTRA[61] = {
                 LT_SN_SAT, LT_SN_A4, LT_SN_B4, LT_SN_MSZH }, 9u },
     { "ldsm", { LT_SN_MCNT, LT_SN_MT, LT_SN_UB }, 3u },
     { "movm", { LT_SN_MT }, 1u },
-    { "bar", { LT_SN_AL }, 1u },
+    { "bar", { LT_SN_AL, LT_SN_PS, LT_SN_PN, LT_SN_BMOD, LT_SN_BROP }, 5u },
+    { "barred", { LT_SN_PD }, 1u },
+    { "r2ur", { LT_SN_PD, LT_SN_UDST }, 2u },
+    { "satom", { LT_SN_UB, LT_SN_STR, LT_SN_AOP }, 3u },
+    { "satomc", { LT_SN_STR, LT_SN_RC, LT_SN_UB }, 3u },
+    { "match", { LT_SN_PD, LT_SN_W64, LT_SN_ANY }, 3u },
     { "uiadd3", { LT_SN_UB, LT_SN_XN0, LT_SN_XN1 }, 3u },
     { "ulea", { LT_SN_UB, LT_SN_X, LT_SN_X1, LT_SN_XN1, LT_SN_SH,
-               LT_SN_HI, LT_SN_POV, LT_SN_INEG, LT_SN_UDST }, 9u },
+               LT_SN_HI, LT_SN_POV, LT_SN_INEG, LT_SN_SX, LT_SN_UDST }, 10u },
     { "uisetp", { LT_SN_UB, LT_SN_SETOP, LT_SN_UAN }, 3u },
     { "usel", { LT_SN_UB, LT_SN_UPN }, 2u },
     { "ulop3", { LT_SN_UB, LT_SN_LUT, LT_SN_PAND, LT_SN_UPD, LT_SN_UPS,
                  LT_SN_UPN, LT_SN_UDST }, 7u },
-    { "uprmt", { LT_SN_UB }, 1u },
+    { "uprmt", { LT_SN_UB, LT_SN_UDST }, 2u },
+    { "ldc", { LT_SN_CBO, LT_SN_CBI }, 2u },
     { "ushf", { LT_SN_UB, LT_SN_RIGHT, LT_SN_WRAP, LT_SN_HI, LT_SN_UDST }, 5u },
     { "idp4", { LT_SN_SGNA, LT_SN_SGNB }, 2u },
     { "usgxt", { LT_SN_UB }, 1u },
@@ -810,30 +867,32 @@ static const struct { const char *mn; uint8_t f[12]; uint8_t n; } XTRA[61] = {
     { "fdivchk", { LT_SN_PD }, 1u },
     { "break", { LT_SN_PS  }, 1u },
     { "uflo",  { LT_SN_RSA   }, 1u },
-    { "uimad64", { LT_SN_PD, LT_SN_UDST }, 2u },
-    { "vote",  { LT_SN_PN, LT_SN_VOP }, 2u },
-    { "voteu", { LT_SN_PN, LT_SN_VOP }, 2u },
+    { "uimad64", { LT_SN_PD, LT_SN_UDST, LT_SN_X, LT_SN_X1, LT_SN_XN1 }, 5u },
+    { "vote",  { LT_SN_PN, LT_SN_VOP, LT_SN_PD, LT_SN_PS }, 4u },
+    { "voteu", { LT_SN_PN, LT_SN_VOP, LT_SN_PD, LT_SN_PS, LT_SN_UDST }, 5u },
+    { "exit",  { LT_SN_PS, LT_SN_PN }, 2u },
+    { "fset",  { LT_SN_FTZ, LT_SN_PS, LT_SN_PN }, 3u },
+    { "r2p",   { LT_SN_PRED }, 0u },
     { "b2r",   { LT_SN_CLR  }, 1u },
     { "hadd2", { LT_SN_F32 }, 1u },
     { "fadd",  { LT_SN_FTZ, LT_SN_RND, LT_SN_SAT }, 3u },
-    { "fmul",  { LT_SN_FTZ, LT_SN_RND, LT_SN_SAT }, 3u },
+    { "fmul",  { LT_SN_FTZ, LT_SN_RND, LT_SN_SAT, LT_SN_PDIV }, 4u },
     { "ffma",  { LT_SN_FTZ, LT_SN_RND, LT_SN_SAT }, 3u },
     { "dadd",  { LT_SN_RND   }, 1u },
     { "dmul",  { LT_SN_RND   }, 1u },
     { "dfma",  { LT_SN_RND   }, 1u },
-    { "i2f",   { LT_SN_RND, LT_SN_DSZ, LT_SN_SSZ }, 3u },
+    { "i2f",   { LT_SN_RND, LT_SN_DSZ, LT_SN_SSZ, LT_SN_SUB }, 4u },
     { "i2fc",  { LT_SN_RND, LT_SN_DSZ, LT_SN_SSZ }, 3u },
     { "iadd3", { LT_SN_XN0, LT_SN_XN1 }, 2u },
     { "flo",   { LT_SN_RSA   }, 1u },
     { "dsetp", { LT_SN_SETOP, LT_SN_AN }, 2u },
     { "f2f",   { LT_SN_DSZ, LT_SN_SSZ, LT_SN_RND }, 3u },
-    { "f2fp",  { LT_SN_RND, LT_SN_BF16 }, 2u },
     { "f2i",   { LT_SN_FTZ, LT_SN_RND, LT_SN_DSZ, LT_SN_SSZ, LT_SN_NTZ }, 5u },
     { "imad64", { LT_SN_PD, LT_SN_X, LT_SN_X1, LT_SN_XN1, LT_SN_CNEG }, 5u },
     { "imad",  { LT_SN_X, LT_SN_X1, LT_SN_XN1, LT_SN_CNEG }, 4u },
     { "lea",   { LT_SN_X, LT_SN_X1, LT_SN_XN1, LT_SN_SH, LT_SN_HI,
-               LT_SN_POV, LT_SN_INEG }, 7u },
-    { "frnd",  { LT_SN_RND, LT_SN_DSZ, LT_SN_SSZ }, 3u },
+               LT_SN_POV, LT_SN_INEG, LT_SN_SX }, 8u },
+    { "frnd",  { LT_SN_RND, LT_SN_DSZ, LT_SN_SSZ, LT_SN_FTZ }, 4u },
     { "isetp", { LT_SN_SETOP, LT_SN_AN }, 2u },
     { "fsetp", { LT_SN_SETOP, LT_SN_AN, LT_SN_FTZ }, 3u },
     { "uldc",  { LT_SN_CBO, LT_SN_CBI, LT_SN_UDST }, 3u },
@@ -967,7 +1026,8 @@ static int32_t dreg(lt_slw_t *s, const lt_sinst_t *i, uint32_t fid,
         return n >= S_URZ ? lt_bval(s->b) : named(s, "ur", n);
     if (fid == (uint32_t)LT_SN_UPD || fid == (uint32_t)LT_SN_UPD1)
         return n == S_UPT ? lt_bval(s->b) : named(s, "up", n);
-    return n == S_PT ? lt_bval(s->b) : named(s, "p", n);
+    if (n == S_PT) return lt_bval(s->b);
+    return named(s, s->uni != 0u ? "up" : "p", n);
 }
 
 static lt_res_t wback(lt_slw_t *s, const lt_sinst_t *i, uint32_t fid,
@@ -1018,6 +1078,25 @@ static int unisr(uint32_t sr)
     }
 }
 
+static int32_t lmask(lt_slw_t *s, uint32_t x, uint32_t at)
+{
+    int32_t v = lt_bval(s->b), eq, lt;
+
+    assert(s != NULL);
+    assert(x >= S_LMEQ && x <= S_LMGE);
+
+    if (emit(s, LT_IR_SREG, LT_IT_U32, &v, 1u, (int64_t)LT_SR_LANE, at)
+        == LT_V_NONE) return LT_V_NONE;
+    /* per probe obj/sprobe/lmask.bin */
+    eq = bin(s, LT_IR_BSHL, LT_IT_U32, konst(s, 1, LT_IT_U32, at), v, at);
+    if (x == S_LMEQ) return eq;
+    lt = bin(s, LT_IR_ISUB, LT_IT_U32, eq, konst(s, 1, LT_IT_U32, at), at);
+    if (x == S_LMLT) return lt;
+    if (x == S_LMGE) return un(s, LT_IR_BNOT, LT_IT_U32, lt, at);
+    v = bin(s, LT_IR_BOR, LT_IT_U32, eq, lt, at);
+    return (x == S_LMLT + 1u) ? v : un(s, LT_IR_BNOT, LT_IT_U32, v, at);
+}
+
 static lt_res_t do_s2r(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
 {
     uint32_t x = (uint32_t)i->f[LT_SN_IDX];
@@ -1038,7 +1117,7 @@ static lt_res_t do_s2r(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
                         (int64_t)lt_sass_sreg[k].sr, at) == LT_V_NONE
                  ? LT_EFULL : LT_OK;
         }
-        if (x == S_LMLT)
+        if (x >= S_LMEQ && x <= S_LMGE)
             return LT_WHY(LT_W_FIELDVAL, LT_EHOLE, lt_sfnm[LT_SN_IDX], at, x, 0u);
         return LT_WHY(LT_W_NOSREG, LT_EHOLE, i->mnem, at, x, 0u);
     }
@@ -1051,13 +1130,9 @@ static lt_res_t do_s2r(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
     if (i->f[LT_SN_W64] != 0u)
         return LT_WHY(LT_W_NOMOD, LT_EHOLE, lt_sfnm[LT_SN_W64], at, 1u, 0u);
 
-    if (x == S_LMLT) {
-        int32_t v = lt_bval(s->b);
+    if (x >= S_LMEQ && x <= S_LMGE) {
+        int32_t v = lmask(s, x, at);
 
-        if (emit(s, LT_IR_SREG, LT_IT_U32, &v, 1u, (int64_t)LT_SR_LANE, at)
-            == LT_V_NONE) return LT_EFULL;
-        v = bin(s, LT_IR_BSHL, LT_IT_U32, konst(s, 1, LT_IT_U32, at), v, at);
-        v = bin(s, LT_IR_ISUB, LT_IT_U32, v, konst(s, 1, LT_IT_U32, at), at);
         if (v == LT_V_NONE) return LT_EFULL;
         return wback(s, i, LT_SN_DST, 0u, v, LT_IT_U32, at);
     }
@@ -1076,7 +1151,7 @@ static lt_res_t do_s2r(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
 
 static lt_res_t do_p2r(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
 {
-    uint32_t m;
+    uint32_t m, b;
     int32_t  v;
 
     assert(s != NULL && i != NULL);
@@ -1085,18 +1160,19 @@ static lt_res_t do_p2r(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
     if (i->src[1].kind != LT_SK_IMM)
         return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
     m = (uint32_t)i->src[1].imm & 0xFFu;
+    b = 8u * ((uint32_t)i->f[LT_SN_DSEL] & 3u); /* per probe obj/sprobe/p2rb.bin */
 
     v = slotv(s, i, 0u, LT_IT_U32, at);
     if (v == LT_V_NONE) return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
     v = bin(s, LT_IR_BAND, LT_IT_U32, v,
-            konst(s, ~(int64_t)m, LT_IT_U32, at), at);
+            konst(s, (int64_t)(uint32_t)~(m << b), LT_IT_U32, at), at);
 
     for (uint32_t k = 0; k < S_PT; k++) {
         int32_t a[4];
 
         if ((m & (1u << k)) == 0u) continue;
         a[0] = lt_bval(s->b);
-        a[1] = konst(s, (int64_t)1 << k, LT_IT_U32, at);
+        a[1] = konst(s, (int64_t)1 << (k + b), LT_IT_U32, at);
         a[2] = konst(s, 0, LT_IT_U32, at);
         a[3] = prd(s, k, 0u, at);
         if (emit(s, LT_IR_SEL, LT_IT_U32, a, 4u, 0, at) == LT_V_NONE)
@@ -1177,25 +1253,49 @@ static lt_res_t do_wide(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
     return wback(s, i, d, 0u, p, w, at);
 }
 
+static int32_t ultw(lt_slw_t *s, int32_t x, int32_t y, uint32_t at)
+{
+    int32_t a[3];
+
+    assert(s != NULL);
+    assert(x != LT_V_NONE && y != LT_V_NONE);
+
+    a[0] = lt_bval(s->b); a[1] = x; a[2] = y;
+    return emit(s, LT_IR_CMP, LT_IT_U64, a, 3u, LT_CM_LT, at);
+}
+
 static lt_res_t do_mhi(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
 {
     int        sg = (i->f[LT_SN_SGN] != 0u);
+    int        po = ((uint32_t)i->f[LT_SN_PD] != S_PT);
     lt_itype_t t  = sg ? LT_IT_I32 : LT_IT_U32;
-    lt_itype_t w  = sg ? LT_IT_I64 : LT_IT_U64;
-    int32_t    x, y, c, p;
+    int32_t    x, y, c, p, q, co;
 
     assert(s != NULL && i != NULL);
     assert(i->on[LT_SN_UDST] == 0u);
 
     x = slotv(s, i, 0u, t, at);
     y = slotv(s, i, 1u, t, at);
-    c = slotv(s, i, 2u, w, at);
+    c = slotv(s, i, 2u, LT_IT_U64, at);
     if (x == LT_V_NONE || y == LT_V_NONE || c == LT_V_NONE)
         return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
 
     p = pair(s, bin(s, LT_IR_IMUL, t, x, y, at),
                 bin(s, LT_IR_IMULH, t, x, y, at), at);
-    p = bin(s, LT_IR_IADD, w, p, c, at);
+    p = bin(s, LT_IR_IADD, LT_IT_U64, p, c, at);
+    if (p == LT_V_NONE) return LT_EHOLE;
+
+    /* per probe obj/sprobe/mhic.bin */
+    co = po ? ultw(s, p, c, at) : LT_V_NONE;
+    if (hascin(i)) {
+        q = csel(s, i, LT_IT_U64, at);
+        p = bin(s, LT_IR_IADD, LT_IT_U64, p, q, at);
+        if (q == LT_V_NONE || p == LT_V_NONE) return LT_EHOLE;
+        if (po) co = bin(s, LT_IR_BOR, LT_IT_PRED, co, ultw(s, p, q, at), at);
+    }
+    if (po && (co == LT_V_NONE
+               || wback(s, i, LT_SN_PD, 0u, co, LT_IT_PRED, at) != LT_OK))
+        return LT_EHOLE;
     p = bin(s, LT_IR_BSHR, LT_IT_U64, p, konst(s, 32, LT_IT_U64, at), at);
     if (p == LT_V_NONE) return LT_EHOLE;
     return wback(s, i, LT_SN_DST, 0u, p, LT_IT_U32, at);
@@ -1520,10 +1620,11 @@ static lt_res_t do_imma(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
         || i->f[LT_SN_COL] != 1u || i->f[LT_SN_SAT] != 0u
         || i->f[LT_SN_MSZH] != 2u)
         return LT_WA(LT_W_MATFRAG, LT_EHOLE, i->mnem, at);
+    /* per probe spec/sass/corpus.spec */
     if (i->f[LT_SN_MSZL] == 0u)
-        return do_frag(s, i, (uint32_t)LT_FG_NV_I16832S, at);
-    if (i->f[LT_SN_MSZL] == 1u)
         return do_frag(s, i, (uint32_t)LT_FG_NV_I16816S, at);
+    if (i->f[LT_SN_MSZL] == 1u)
+        return do_frag(s, i, (uint32_t)LT_FG_NV_I16832S, at);
     return LT_WA(LT_W_MATFRAG, LT_EHOLE, i->mnem, at);
 }
 
@@ -1711,11 +1812,16 @@ static lt_res_t do_ldsts(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
 static int32_t lhi(lt_slw_t *s, const lt_sinst_t *i, int32_t x, uint32_t sh,
                    uint32_t at)
 {
-    int32_t c = slotv(s, i, 2u, LT_IT_U32, at), lo, up;
+    int32_t c, lo, up;
 
     assert(s != NULL && i != NULL);
     assert(sh < 32u);
 
+    if (i->f[LT_SN_SX] != 0u) /* per probe obj/sprobe/leasx.bin */
+        return bin(s, LT_IR_BSHR, LT_IT_I32, x,
+                   konst(s, sh == 0u ? 31 : (int64_t)(32u - sh), LT_IT_U32, at),
+                   at);
+    c = slotv(s, i, 2u, LT_IT_U32, at);
     if (c == LT_V_NONE) return LT_V_NONE;
     if (sh == 0u) return c;
 
@@ -1732,26 +1838,68 @@ static int leac(const lt_sinst_t *i)
     assert(i->mnem != NULL);
 
     if (strcmp(i->mnem, "lea") != 0 && strcmp(i->mnem, "ulea") != 0) return 0;
-    return i->f[LT_SN_HI] != 0u || (uint32_t)i->f[LT_SN_POV] != S_PT;
+    return i->f[LT_SN_HI] != 0u || (uint32_t)i->f[LT_SN_POV] != S_PT
+        || i->f[LT_SN_INEG] != 0u || i->f[LT_SN_X] != 0u
+        || i->f[LT_SN_SX] != 0u
+        || i->src[1].neg != 0u || i->src[2].neg != 0u;
+}
+
+static lt_res_t lcar(lt_slw_t *s, const lt_sinst_t *i, int32_t r, int32_t t,
+                     int32_t y, uint32_t at)
+{
+    int     ng = (i->f[LT_SN_INEG] != 0u), nb = (i->src[1].neg != 0u);
+    int32_t a[3], co;
+
+    assert(s != NULL && i != NULL);
+    assert(r != LT_V_NONE);
+
+    /* per probe obj/sprobe/negb.bin */
+    a[0] = lt_bval(s->b);
+    a[1] = ng ? y : (nb ? t : r);
+    a[2] = ng ? t : y;
+    co = emit(s, LT_IR_CMP, LT_IT_U32, a, 3u, ng || nb ? LT_CM_GE : LT_CM_LT, at);
+    if (co == LT_V_NONE) return LT_EFULL;
+    return wback(s, i, LT_SN_POV, 0u, co, LT_IT_PRED, at);
+}
+
+static int leaok(const lt_sinst_t *i, uint32_t at)
+{
+    int ng = (i->f[LT_SN_INEG] != 0u), nb = (i->src[1].neg != 0u);
+    int hi = (i->f[LT_SN_HI] != 0u), po = ((uint32_t)i->f[LT_SN_POV] != S_PT);
+
+    assert(i != NULL);
+    assert(i->f[LT_SN_SH] < 32u);
+
+    if ((ng && nb) || i->src[2].neg != 0u || (i->f[LT_SN_SX] != 0u && !hi)) {
+        lt_wput(LT_W_NOMOD, LT_EHOLE, i->mnem, at, (uint32_t)ng, (uint32_t)nb);
+        return 0;
+    }
+    if (po && (i->f[LT_SN_X] != 0u || (hi && (ng || nb)))) {
+        lt_wput(LT_W_NOMOD, LT_EHOLE, lt_sfnm[LT_SN_POV], at,
+                (uint32_t)i->f[LT_SN_POV], S_PT);
+        return 0;
+    }
+    return 1;
 }
 
 static lt_res_t do_lea(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
 {
-    uint32_t sh = (uint32_t)i->f[LT_SN_SH];
-    uint32_t d  = i->on[LT_SN_UDST] != 0u ? (uint32_t)LT_SN_UDST
-                                          : (uint32_t)LT_SN_DST;
-    int      ng = (i->f[LT_SN_INEG] != 0u);
-    int32_t  x, y, t, r;
+    uint32_t   sh = (uint32_t)i->f[LT_SN_SH];
+    uint32_t   d  = i->on[LT_SN_UDST] != 0u ? (uint32_t)LT_SN_UDST
+                                            : (uint32_t)LT_SN_DST;
+    int        xe = (i->f[LT_SN_X] != 0u);
+    uint32_t   nt = xe ? LT_IR_BNOT : LT_IR_INEG;
+    lt_itype_t nw = xe ? LT_IT_B32 : LT_IT_U32;
+    lt_sinst_t j  = *i;
+    int32_t    x, y, t, r;
 
     assert(s != NULL && i != NULL);
     assert(sh < 32u);
 
-    if ((uint32_t)i->f[LT_SN_POV] != S_PT && (hascin(i) || ng))
-        return LT_WHY(LT_W_NOMOD, LT_EHOLE, lt_sfnm[LT_SN_POV], at,
-                      (uint32_t)i->f[LT_SN_POV], S_PT);
-
+    if (!leaok(i, at)) return LT_EHOLE;
+    j.src[1].neg = 0u;
     x = slotv(s, i, 0u, LT_IT_U32, at);
-    y = slotv(s, i, 1u, LT_IT_U32, at);
+    y = slotv(s, &j, 1u, LT_IT_U32, at);
     if (x == LT_V_NONE || y == LT_V_NONE)
         return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
 
@@ -1760,22 +1908,15 @@ static lt_res_t do_lea(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
         ? lhi(s, i, x, sh, at)
         : bin(s, LT_IR_BSHL, LT_IT_U32, x, konst(s, (int64_t)sh, LT_IT_U32, at),
               at);
-    if (ng)
-        t = un(s, hascin(i) ? LT_IR_BNOT : LT_IR_INEG,
-               hascin(i) ? LT_IT_B32 : LT_IT_U32, t, at);
-    r = bin(s, LT_IR_IADD, LT_IT_U32, t, y, at);
+    r = bin(s, LT_IR_IADD, LT_IT_U32,
+            i->f[LT_SN_INEG] != 0u ? un(s, nt, nw, t, at) : t,
+            i->src[1].neg != 0u ? un(s, nt, nw, y, at) : y, at);
     if (hascin(i))
         r = bin(s, LT_IR_IADD, LT_IT_U32, r, csel(s, i, LT_IT_U32, at), at);
     if (r == LT_V_NONE) return LT_EHOLE;
 
-    if ((uint32_t)i->f[LT_SN_POV] != S_PT) {
-        int32_t a[3], co;
-
-        a[0] = lt_bval(s->b); a[1] = r; a[2] = y;
-        co = emit(s, LT_IR_CMP, LT_IT_U32, a, 3u, LT_CM_LT, at);
-        if (wback(s, i, LT_SN_POV, 0u, co, LT_IT_PRED, at) != LT_OK)
-            return LT_EHOLE;
-    }
+    if ((uint32_t)i->f[LT_SN_POV] != S_PT && lcar(s, i, r, t, y, at) != LT_OK)
+        return LT_EHOLE;
     return wback(s, i, d, 0u, r, LT_IT_U32, at);
 }
 
@@ -1995,13 +2136,15 @@ static lt_res_t cvtok(const lt_sinst_t *i, int fi, uint32_t at)
         return LT_OK;
     if (!fi && ds == 1u)
         return LT_WHY(LT_W_NOSOURCE, LT_EHOLE, lt_sfnm[LT_SN_DSZ], at, ds, 2u);
-    if (szflt(fi ? ss : ds) == LT_IT_NONE)
+    /* per probe obj/sprobe/f2ih.bin */
+    if (szflt(fi ? ss : ds) == LT_IT_NONE && (!fi || ss != 1u))
         return LT_WHY(LT_W_FIELDVAL, LT_EHOLE,
                       lt_sfnm[fi ? LT_SN_SSZ : LT_SN_DSZ], at, ss, ds);
     if (!fi) return LT_OK;
     if (ds < 2u)
         return LT_WHY(LT_W_NOSOURCE, LT_EHOLE, lt_sfnm[LT_SN_DSZ], at, ds, 2u);
-    if (i->f[LT_SN_FTZ] != 0u && (r == 1u || r == 2u))
+    /* per probe obj/sprobe/rndz.bin */
+    if (i->f[LT_SN_FTZ] != 0u && (r == 1u || r == 2u) && ss != 2u)
         return LT_WHY(LT_W_NOSOURCE, LT_EHOLE, lt_sfnm[LT_SN_FTZ], at, r, 0u);
     return LT_OK;
 }
@@ -2025,6 +2168,26 @@ static int32_t f2inan(lt_slw_t *s, lt_itype_t st, lt_itype_t dt, int32_t x,
     return emit(s, LT_IR_SEL, dt, a, 4u, 0, at);
 }
 
+static int32_t subw(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    uint32_t ss = (uint32_t)i->f[LT_SN_SSZ];
+    uint32_t k  = (uint32_t)i->f[LT_SN_SUB];
+    int32_t  v;
+
+    assert(s != NULL && i != NULL);
+    assert(ss < 2u);
+
+    /* per probe obj/sprobe/i2fs.bin */
+    if (ss == 1u && k >= 2u) {
+        lt_wput(LT_W_FIELDVAL, LT_EHOLE, lt_sfnm[LT_SN_SUB], at, k, 2u);
+        return LT_V_NONE;
+    }
+    v = slotv(s, i, 1u, LT_IT_U32, at);
+    if (k == 0u) return v;
+    return bin(s, LT_IR_BSHR, LT_IT_U32, v,
+               konst(s, (int64_t)(k * (8u << ss)), LT_IT_U32, at), at);
+}
+
 static lt_res_t do_cvt(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
 {
     int        fi = (strcmp(i->mnem, "f2i") == 0);
@@ -2040,13 +2203,18 @@ static lt_res_t do_cvt(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
 
     rc = cvtok(i, fi, at);
     if (rc != LT_OK) return rc;
-    st = fi ? szflt(ss) : szint(ss, sg);
+    st = fi ? szflt(ss == 1u ? 2u : ss) : szint(ss, sg);
     dt = fi ? szint(ds, sg) : szflt(ds);
-    v = slotv(s, i, 1u, st, at);
+    v = (!fi && ss < 2u) ? subw(s, i, at)
+      : slotv(s, i, 1u, (fi && ss == 1u) ? LT_IT_F16 : st, at);
     if (v == LT_V_NONE) return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
-    v = un(s, LT_IR_MOV, st, v, at);
+    v = (fi && ss == 1u)
+      ? cvtr(s, st, LT_IT_F16, v, (uint32_t)LT_RM_RNE, at)
+      : un(s, LT_IR_MOV, st, v, at);
     x = v;
     if (fi) {
+        if (i->f[LT_SN_FTZ] != 0u && (r == 1u || r == 2u))
+            v = un(s, LT_IR_FFTZ, st, v, at);
         if (r != 3u) v = un(s, INTG[r], st, v, at);
         v = cvtr(s, dt, st, v, (uint32_t)LT_RM_RNE, at);
         /* per probe obj/nvx/ntz.jrnl */
@@ -2077,9 +2245,13 @@ static lt_res_t do_frnd(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
     /* per probe obj/nvx/cfrn_f64_f64.cubin */
     if (t == LT_IT_NONE || ds != ss)
         return LT_WHY(LT_W_FIELDVAL, LT_EHOLE, lt_sfnm[LT_SN_SSZ], at, ss, ds);
+    /* per probe obj/sprobe/rndz.bin */
+    if (i->f[LT_SN_FTZ] != 0u && t != LT_IT_F32)
+        return LT_WHY(LT_W_NOSOURCE, LT_EHOLE, lt_sfnm[LT_SN_FTZ], at, ss, 2u);
     v = slotv(s, i, 1u, t, at);
     if (v == LT_V_NONE) return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
     v = un(s, LT_IR_MOV, t, v, at);
+    if (i->f[LT_SN_FTZ] != 0u) v = un(s, LT_IR_FFTZ, t, v, at);
     v = un(s, INTG[i->f[LT_SN_RND]], t, v, at);
     if (v == LT_V_NONE) return LT_EHOLE;
     return wback(s, i, LT_SN_DST, 0u, v, t, at);
@@ -2151,6 +2323,125 @@ static int32_t f2h(lt_slw_t *s, const lt_sinst_t *i, uint32_t k, lt_itype_t dt,
     return bin(s, LT_IR_BAND, LT_IT_U32, v, konst(s, 0xffff, LT_IT_U32, at), at);
 }
 
+static int32_t f2m(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    int32_t v = slotv(s, i, 2u, LT_IT_U32, at);
+
+    assert(s != NULL && i != NULL);
+    assert(i->f[LT_SN_MERGE] != 0u);
+
+    if (v == LT_V_NONE) return LT_V_NONE;
+    if (i->f[LT_SN_H1] != 0u)
+        v = bin(s, LT_IR_BSHR, LT_IT_U32, v, konst(s, 16, LT_IT_U32, at), at);
+    return bin(s, LT_IR_BAND, LT_IT_U32, v, konst(s, 0xffff, LT_IT_U32, at),
+               at);
+}
+
+/* per probe obj/sprobe/fp8.bin */
+static int32_t e4half(lt_slw_t *s, int32_t w, uint32_t sh, uint32_t at)
+{
+    int32_t b, a, n, d, f, a3[3];
+
+    assert(s != NULL);
+    assert(sh == 0u || sh == 8u);
+
+    b = bin(s, LT_IR_BSHR, LT_IT_U32, w, konst(s, (int64_t)sh, LT_IT_U32, at), at);
+    a = bin(s, LT_IR_BAND, LT_IT_U32, b, konst(s, 0x7F, LT_IT_U32, at), at);
+    n = bin(s, LT_IR_BSHL, LT_IT_U32, a, konst(s, 20, LT_IT_U32, at), at);
+    n = bin(s, LT_IR_IADD, LT_IT_U32, n, konst(s, 0x3C000000, LT_IT_U32, at), at);
+    d = cvtr(s, LT_IT_F32, LT_IT_U32, a, LT_RM_RNE, at);
+    d = bin(s, LT_IR_FMUL, LT_IT_F32, d, konst(s, 0x3B000000, LT_IT_F32, at), at);
+    d = un(s, LT_IR_MOV, LT_IT_U32, d, at);
+    a3[0] = lt_bval(s->b); a3[1] = a; a3[2] = konst(s, 8, LT_IT_U32, at);
+    f = sel4(s, d, n, emit(s, LT_IR_CMP, LT_IT_U32, a3, 3u, LT_CM_LT, at), at);
+    f = cvtr(s, LT_IT_F16, LT_IT_F32, un(s, LT_IR_MOV, LT_IT_F32, f, at),
+             LT_RM_RNE, at);
+    f = un(s, LT_IR_MOV, LT_IT_B32, f, at);
+    f = bin(s, LT_IR_BAND, LT_IT_U32, f, konst(s, 0xFFFF, LT_IT_U32, at), at);
+    a3[0] = lt_bval(s->b); a3[1] = a; a3[2] = konst(s, 0x7F, LT_IT_U32, at);
+    f = sel4(s, konst(s, 0x7FFF, LT_IT_U32, at), f,
+             emit(s, LT_IR_CMP, LT_IT_U32, a3, 3u, LT_CM_EQ, at), at);
+    b = bin(s, LT_IR_BAND, LT_IT_U32, b, konst(s, 0x80, LT_IT_U32, at), at);
+    b = bin(s, LT_IR_BSHL, LT_IT_U32, b, konst(s, 8, LT_IT_U32, at), at);
+    return bin(s, LT_IR_BOR, LT_IT_U32, f, b, at);
+}
+
+static int32_t ucmp(lt_slw_t *s, int32_t x, int64_t k, uint32_t cm, uint32_t at)
+{
+    int32_t a[3];
+
+    assert(s != NULL);
+    assert(cm < (uint32_t)LT_CM_COUNT);
+
+    a[0] = lt_bval(s->b); a[1] = x; a[2] = konst(s, k, LT_IT_U32, at);
+    return emit(s, LT_IR_CMP, LT_IT_U32, a, 3u, (int64_t)cm, at);
+}
+
+/* per probe obj/sprobe/fp8.bin */
+static int32_t f32e4(lt_slw_t *s, int32_t w, uint32_t at)
+{
+    int32_t a, n, d, r;
+
+    assert(s != NULL);
+    assert(s->b != NULL);
+
+    a = bin(s, LT_IR_BAND, LT_IT_U32, w, konst(s, 0x7FFFFFFF, LT_IT_U32, at), at);
+    n = bin(s, LT_IR_BSHR, LT_IT_U32, a, konst(s, 20, LT_IT_U32, at), at);
+    n = bin(s, LT_IR_BAND, LT_IT_U32, n, konst(s, 1, LT_IT_U32, at), at);
+    n = bin(s, LT_IR_IADD, LT_IT_U32, n, a, at);
+    n = bin(s, LT_IR_IADD, LT_IT_U32, n, konst(s, 0x7FFFF, LT_IT_U32, at), at);
+    n = bin(s, LT_IR_BSHR, LT_IT_U32, n, konst(s, 20, LT_IT_U32, at), at);
+    n = bin(s, LT_IR_ISUB, LT_IT_U32, n, konst(s, 0x3C0, LT_IT_U32, at), at);
+    d = bin(s, LT_IR_FMUL, LT_IT_F32, un(s, LT_IR_MOV, LT_IT_F32, a, at),
+            konst(s, 0x44000000, LT_IT_F32, at), at);
+    d = bin(s, LT_IR_FADD, LT_IT_F32, d, konst(s, 0x4B000000, LT_IT_F32, at), at);
+    d = bin(s, LT_IR_ISUB, LT_IT_U32, un(s, LT_IR_MOV, LT_IT_U32, d, at),
+            konst(s, 0x4B000000, LT_IT_U32, at), at);
+    r = sel4(s, d, n, ucmp(s, a, 0x3C800000, LT_CM_LT, at), at);
+    r = sel4(s, konst(s, 0x7E, LT_IT_U32, at), r,
+             ucmp(s, a, 0x43E00000, LT_CM_GE, at), at);
+    r = sel4(s, konst(s, 0x7F, LT_IT_U32, at), r,
+             ucmp(s, a, 0x7F800000, LT_CM_GT, at), at);
+    w = bin(s, LT_IR_BSHR, LT_IT_U32, w, konst(s, 24, LT_IT_U32, at), at);
+    w = bin(s, LT_IR_BAND, LT_IT_U32, w, konst(s, 0x80, LT_IT_U32, at), at);
+    return bin(s, LT_IR_BOR, LT_IT_U32, r, w, at);
+}
+
+static int isrz(const lt_ssrc_t *v)
+{
+    assert(v != NULL);
+
+    return v->kind == LT_SK_REG && v->reg == S_RZ;
+}
+
+static lt_res_t do_fp8(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    uint32_t c = (uint32_t)(i->f[LT_SN_S8] << 5 | i->f[LT_SN_D8] << 4
+                            | i->f[LT_SN_K8]);
+    int32_t  v, h;
+
+    assert(s != NULL && i != NULL);
+    assert(i->mnem != NULL);
+
+    if (i->f[LT_SN_RND] != 0u || !isrz(&i->src[0]) || !isrz(&i->src[2])
+        || !((c == 0x64u && i->f[LT_SN_BF16] == 0u && i->f[LT_SN_MERGE] == 0u)
+             || (c == 0x19u && i->f[LT_SN_BF16] != 0u
+                 && i->f[LT_SN_MERGE] != 0u)))
+        return LT_WHY(LT_W_NOMOD, LT_EHOLE, lt_sfnm[LT_SN_K8], at, c, 0u);
+
+    v = slotv(s, i, 1u, LT_IT_U32, at);
+    if (v == LT_V_NONE) return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+    if (c == 0x19u) {
+        v = f32e4(s, v, at);
+    } else {
+        h = bin(s, LT_IR_BSHL, LT_IT_U32, e4half(s, v, 8u, at),
+                konst(s, 16, LT_IT_U32, at), at);
+        v = bin(s, LT_IR_BOR, LT_IT_U32, h, e4half(s, v, 0u, at), at);
+    }
+    if (v == LT_V_NONE) return LT_EFULL;
+    return wback(s, i, LT_SN_DST, 0u, v, LT_IT_B32, at);
+}
+
 static lt_res_t do_f2fp(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
 {
     lt_itype_t dt = i->f[LT_SN_BF16] != 0u ? LT_IT_BF16 : LT_IT_F16;
@@ -2160,9 +2451,13 @@ static lt_res_t do_f2fp(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
     assert(s != NULL && i != NULL);
     assert(i->mnem != NULL);
 
+    if ((i->f[LT_SN_S8] | i->f[LT_SN_D8] | i->f[LT_SN_K8]) != 0u)
+        return do_fp8(s, i, at);
     if (r >= 4u) return LT_WHY(LT_W_FIELDVAL, LT_EHOLE, lt_sfnm[LT_SN_RND],
                                at, r, 4u);
-    hi = f2h(s, i, 0u, dt, RMAP[r], at);
+    /* per probe obj/sprobe/f2fpm.bin */
+    hi = (i->f[LT_SN_MERGE] != 0u) ? f2m(s, i, at)
+                                   : f2h(s, i, 0u, dt, RMAP[r], at);
     lo = f2h(s, i, 1u, dt, RMAP[r], at);
     if (hi == LT_V_NONE || lo == LT_V_NONE)
         return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
@@ -2175,17 +2470,18 @@ static lt_res_t do_f2fp(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
 
 /* ---- uldc ---- */
 
+static const uint8_t CTY[6] = { LT_IT_U8, LT_IT_I8, LT_IT_U16, LT_IT_I16,
+                                LT_IT_B32, LT_IT_B64 };
+
 static lt_res_t do_uldc(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
 {
-    static const uint8_t TY[6] = { LT_IT_U8, LT_IT_I8, LT_IT_U16, LT_IT_I16,
-                                   LT_IT_B32, LT_IT_B64 };
     lt_itype_t t;
     int32_t    v;
 
     assert(s != NULL && i != NULL);
 
     if (i->f[LT_SN_TY] >= 6u) return LT_WA(LT_W_WIDE128, LT_EHOLE, i->mnem, at);
-    t = (lt_itype_t)TY[i->f[LT_SN_TY]];
+    t = (lt_itype_t)CTY[i->f[LT_SN_TY]];
 
     v = cbnk(s, (uint32_t)i->f[LT_SN_CBI], (uint32_t)i->f[LT_SN_CBO], t, at);
     if (v == LT_V_NONE) return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
@@ -2627,6 +2923,239 @@ static uint32_t tmpuse(const lt_lrule_t *r)
     return u;
 }
 
+/* ---- vprintf ---- */
+
+#define S_PRNT  LT_MAX_SFN
+#define S_PRSZ  4096u
+#define S_PRARG 32
+
+static lt_res_t prlay(lt_slw_t *s, uint32_t at)
+{
+    uint32_t o = (s->b->gmem + 7u) & ~7u;
+
+    assert(s != NULL);
+    assert(s->b != NULL);
+
+    if (s->b->psz != 0u) return LT_OK;
+    if (o > LT_MAX_GDAT - S_PRSZ)
+        return LT_WHY(LT_W_NOADDR, LT_EHOLE, "vprintf", at, o, S_PRSZ);
+    s->b->pat  = o;
+    s->b->psz  = S_PRSZ;
+    s->b->gmem = o + S_PRSZ;
+    return LT_OK;
+}
+
+static lt_res_t prset(lt_slw_t *s, int32_t d, int32_t v, lt_itype_t ty,
+                      uint32_t at)
+{
+    int32_t a[2];
+
+    assert(s != NULL);
+    assert(d != LT_V_NONE);
+
+    a[0] = d;
+    a[1] = v;
+    return emit(s, LT_IR_MOV, ty, a, 2u, 0, at) == LT_V_NONE ? LT_EFULL
+                                                              : LT_OK;
+}
+
+static lt_res_t prjmp(lt_slw_t *s, int32_t x, int32_t y, uint32_t cm,
+                      lt_itype_t ty, char tag, uint32_t at)
+{
+    int32_t c[3], a[2];
+
+    assert(s != NULL);
+    assert(s->cur < s->nfn);
+
+    c[0] = lt_bval(s->b);
+    c[1] = x;
+    c[2] = y;
+    a[0] = emit(s, LT_IR_CMP, ty, c, 3u, (int64_t)cm, at);
+    a[1] = lget(s, tag, s->cur, at);
+    if (a[0] == LT_V_NONE || a[1] == LT_L_NONE) return LT_EFULL;
+    return lt_bemit(s->b, LT_IR_BRC, LT_IT_NONE, a, 2u, 0, at);
+}
+
+static int32_t prld(lt_slw_t *s, int32_t base, int64_t off, lt_itype_t ty,
+                    uint32_t at)
+{
+    int32_t a[3];
+
+    assert(s != NULL);
+    assert(off >= 0);
+
+    a[0] = lt_bval(s->b);
+    a[1] = base;
+    a[2] = konst(s, off, LT_IT_U64, at);
+    return emit(s, LT_IR_LOAD, ty, a, 3u, 0, at);
+}
+
+static lt_res_t prst(lt_slw_t *s, int32_t base, int64_t off, int32_t v,
+                     lt_itype_t ty, uint32_t at)
+{
+    int32_t a[3];
+
+    assert(s != NULL);
+    assert(off >= 0);
+
+    a[0] = base;
+    a[1] = konst(s, off, LT_IT_U64, at);
+    a[2] = v;
+    return emit(s, LT_IR_STORE, ty, a, 3u, 0, at) == LT_V_NONE ? LT_EFULL
+                                                                : LT_OK;
+}
+
+static lt_res_t prcnt(lt_slw_t *s, int32_t p, int32_t n, uint32_t at)
+{
+    int32_t  c, d;
+    lt_res_t rc = LT_OK;
+
+    assert(s != NULL);
+    assert(p != LT_V_NONE && n != LT_V_NONE);
+
+    /* per clang-cuda CGGPUBuiltin.cpp:46 */
+    if (lput(s, 'p', s->cur, at) != LT_OK) return LT_EFULL;
+    c = prld(s, p, 0, LT_IT_U8, at);
+    rc |= prjmp(s, c, konst(s, 0, LT_IT_U8, at), LT_CM_EQ, LT_IT_U8, 'r', at);
+    rc |= prjmp(s, c, konst(s, '*', LT_IT_U8, at), LT_CM_EQ, LT_IT_U8, 't',
+                at);
+    rc |= prjmp(s, c, konst(s, '%', LT_IT_U8, at), LT_CM_NE, LT_IT_U8, 'q',
+                at);
+    d = prld(s, p, 1, LT_IT_U8, at);
+    rc |= prjmp(s, d, konst(s, 0, LT_IT_U8, at), LT_CM_EQ, LT_IT_U8, 'r', at);
+    rc |= prset(s, p, bin(s, LT_IR_IADD, LT_IT_U64, p,
+                          konst(s, 1, LT_IT_U64, at), at), LT_IT_U64, at);
+    rc |= prjmp(s, d, konst(s, '%', LT_IT_U8, at), LT_CM_EQ, LT_IT_U8, 'q',
+                at);
+    rc |= lput(s, 't', s->cur, at);
+    rc |= prset(s, n, bin(s, LT_IR_IADD, LT_IT_U32, n,
+                          konst(s, 1, LT_IT_U32, at), at), LT_IT_U32, at);
+    rc |= lput(s, 'q', s->cur, at);
+    rc |= prset(s, p, bin(s, LT_IR_IADD, LT_IT_U64, p,
+                          konst(s, 1, LT_IT_U64, at), at), LT_IT_U64, at);
+    c = lget(s, 'p', s->cur, at);
+    if (rc != LT_OK || c == LT_L_NONE) return LT_EFULL;
+    if (lt_bemit(s->b, LT_IR_BR, LT_IT_NONE, &c, 1u, 0, at) != LT_OK)
+        return LT_EFULL;
+    return lput(s, 'r', s->cur, at);
+}
+
+static int32_t prtak(lt_slw_t *s, int32_t n, uint32_t at)
+{
+    int32_t a[4];
+    int32_t g, sz, old;
+
+    assert(s != NULL);
+    assert(s->b->psz >= 16u);
+
+    sz = bin(s, LT_IR_BSHL, LT_IT_U32, n, konst(s, 3, LT_IT_U32, at), at);
+    sz = bin(s, LT_IR_IADD, LT_IT_U32, sz, konst(s, 16, LT_IT_U32, at), at);
+    a[0] = lt_bval(s->b);
+    g = emit(s, LT_IR_SREG, LT_IT_U64, a, 1u, (int64_t)LT_SR_GMEM, at);
+    g = bin(s, LT_IR_IADD, LT_IT_U64, g,
+            konst(s, (int64_t)s->b->pat, LT_IT_U64, at), at);
+    a[0] = lt_bval(s->b);
+    a[1] = g;
+    a[2] = konst(s, 0, LT_IT_U64, at);
+    a[3] = sz;
+    old = emit(s, LT_IR_ATOMADD, LT_IT_U32, a, 4u, 0, at);
+    sz  = bin(s, LT_IR_IADD, LT_IT_U32, old, sz, at);
+    if (prjmp(s, sz, konst(s, (int64_t)s->b->psz - 8, LT_IT_U32, at),
+              LT_CM_LE, LT_IT_U32, 'k', at) != LT_OK)
+        return LT_V_NONE;
+    a[0] = lt_bval(s->b);
+    a[1] = g;
+    a[2] = konst(s, 4, LT_IT_U64, at);
+    a[3] = konst(s, 1, LT_IT_U32, at);
+    a[1] = (emit(s, LT_IR_ATOMADD, LT_IT_U32, a, 4u, 0, at) == LT_V_NONE)
+         ? LT_L_NONE : lget(s, 'u', s->cur, at);
+    if (a[1] == LT_L_NONE
+        || lt_bemit(s->b, LT_IR_BR, LT_IT_NONE, &a[1], 1u, 0, at) != LT_OK
+        || lput(s, 'k', s->cur, at) != LT_OK)
+        return LT_V_NONE;
+    g = bin(s, LT_IR_IADD, LT_IT_U64, g, un(s, LT_IR_MOV, LT_IT_U64, old, at),
+            at);
+    return bin(s, LT_IR_IADD, LT_IT_U64, g, konst(s, 8, LT_IT_U64, at), at);
+}
+
+static int32_t prend(lt_slw_t *s, int32_t arg, int32_t n, uint32_t at)
+{
+    int32_t a[1], t;
+
+    assert(s != NULL);
+    assert(arg != LT_V_NONE && n != LT_V_NONE);
+
+    t = bin(s, LT_IR_BSHL, LT_IT_U64, un(s, LT_IR_MOV, LT_IT_U64, n, at),
+            konst(s, 3, LT_IT_U64, at), at);
+    if (s->b->lmem == 0u) return t;
+    a[0] = lt_bval(s->b);
+    a[0] = emit(s, LT_IR_SREG, LT_IT_U64, a, 1u, (int64_t)LT_SR_LMEM, at);
+    a[0] = bin(s, LT_IR_IADD, LT_IT_U64, a[0],
+               konst(s, (int64_t)s->b->lmem, LT_IT_U64, at), at);
+    a[0] = bin(s, LT_IR_ISUB, LT_IT_U64, a[0], arg, at);
+    return bin(s, LT_IR_IMIN, LT_IT_U64, t, a[0], at);
+}
+
+static lt_res_t prcpy(lt_slw_t *s, int32_t q, int32_t arg, int32_t n,
+                      uint32_t at)
+{
+    int32_t  k = named(s, "pf", 3u);
+    int32_t  e = named(s, "pf", 4u);
+    int32_t  v, l;
+    lt_res_t rc;
+
+    assert(s != NULL);
+    assert(q != LT_V_NONE && arg != LT_V_NONE);
+
+    if (k == LT_V_NONE || e == LT_V_NONE) return LT_EFULL;
+    rc = prset(s, e, prend(s, arg, n, at), LT_IT_U64, at);
+    rc |= prset(s, k, konst(s, 0, LT_IT_U64, at), LT_IT_U64, at);
+    rc |= lput(s, 'v', s->cur, at);
+    rc |= prjmp(s, k, e, LT_CM_GE, LT_IT_U64, 'u', at);
+    v = prld(s, bin(s, LT_IR_IADD, LT_IT_U64, arg, k, at), 0, LT_IT_U64, at);
+    rc |= prst(s, bin(s, LT_IR_IADD, LT_IT_U64, q, k, at), 16, v, LT_IT_U64,
+               at);
+    rc |= prset(s, k, bin(s, LT_IR_IADD, LT_IT_U64, k,
+                          konst(s, 8, LT_IT_U64, at), at), LT_IT_U64, at);
+    l = lget(s, 'v', s->cur, at);
+    if (rc != LT_OK || l == LT_L_NONE) return LT_EFULL;
+    return lt_bemit(s->b, LT_IR_BR, LT_IT_NONE, &l, 1u, 0, at);
+}
+
+static lt_res_t do_prnt(lt_slw_t *s, uint32_t at)
+{
+    int32_t  fmt, arg, p, n, m, q;
+    lt_res_t rc;
+
+    assert(s != NULL);
+    assert(s->cur < s->nfn);
+
+    rc = prlay(s, at);
+    if (rc != LT_OK) return rc;
+    /* per cuda-ext Device-Side printf */
+    fmt = un(s, LT_IR_MOV, LT_IT_U64, reg(s, 4u, LT_IT_U64, at), at);
+    arg = un(s, LT_IR_MOV, LT_IT_U64, reg(s, 6u, LT_IT_U64, at), at);
+    p   = named(s, "pf", 0u);
+    n   = named(s, "pf", 1u);
+    if (fmt == LT_V_NONE || arg == LT_V_NONE || p == LT_V_NONE
+        || n == LT_V_NONE)
+        return LT_WA(LT_W_NOSLOT, LT_EHOLE, "vprintf", at);
+
+    rc  = prset(s, p, fmt, LT_IT_U64, at);
+    rc |= prset(s, n, konst(s, 0, LT_IT_U32, at), LT_IT_U32, at);
+    rc |= prcnt(s, p, n, at);
+    m = bin(s, LT_IR_IMIN, LT_IT_U32, n, konst(s, S_PRARG, LT_IT_U32, at), at);
+    rc |= prset(s, named(s, "r", 4u), m, LT_IT_U32, at);
+    q = prtak(s, m, at);
+    if (rc != LT_OK || q == LT_V_NONE) return LT_EFULL;
+    q = un(s, LT_IR_MOV, LT_IT_U64, q, at);
+    rc  = prst(s, q, 0, fmt, LT_IT_U64, at);
+    rc |= prst(s, q, 8, m, LT_IT_U32, at);
+    rc |= prcpy(s, q, arg, m, at);
+    if (rc != LT_OK) return LT_EFULL;
+    return lput(s, 'u', s->cur, at);
+}
+
 /* ---- Calls and returns ---- */
 
 static uint32_t sfind(const lt_slw_t *s, uint32_t caller, uint32_t at)
@@ -2657,6 +3186,7 @@ static lt_res_t do_call(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
 
     k = sfind(s, s->cur, at);
     if (k >= s->nsite) return LT_WA(LT_W_NOCALLEE, LT_EHOLE, i->mnem, at);
+    if (s->site[k].callee == S_PRNT) return do_prnt(s, at);
 
     a[0] = lget(s, 'F', s->site[k].callee, 0u);
     if (a[0] == LT_L_NONE) return LT_EFULL;
@@ -2909,14 +3439,14 @@ static lt_res_t body(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
         return wellf(i, NULL, at) ? do_f2fp(s, i, at) : LT_EHOLE;
     if (strcmp(i->mnem, "uldc") == 0)
         return wellf(i, NULL, at) ? do_uldc(s, i, at) : LT_EHOLE;
+    if (lateop(i))
+        return wellf(i, NULL, at) ? do_late(s, i, at) : LT_EHOLE;
     if (strcmp(i->mnem, "fdivchk") == 0)
         return wellf(i, NULL, at) ? do_fchk(s, i, at) : LT_EHOLE;
     if (strcmp(i->mnem, "b2r") == 0 && i->f[LT_SN_DST] != S_RZ)
         return LT_WA(LT_W_NONAME, LT_EHOLE, i->mnem, at);
     if (strcmp(i->mnem, "call") == 0) return do_call(s, i, at);
     if (strcmp(i->mnem, "ret") == 0)  return do_ret(s, i, at);
-    if (strcmp(i->mnem, "pcpair") == 0)
-        return LT_WA(LT_W_NOSOURCE, LT_EHOLE, i->mnem, at);
 
     return genr(s, i, at);
 }
@@ -2942,14 +3472,16 @@ lt_slini(lt_slw_t *s, lt_blk_t *b, lt_vmap_t *vm, lt_stgt_t sm,
 
 static int isterm(const lt_sinst_t *i)
 {
-    lt_lrule_t r;
+    const lt_lrule_t *r;
+    char              mb[LT_MAX_SNAME];
 
     assert(i != NULL);
     assert(i->mnem != NULL);
 
     if (strcmp(i->mnem, "call") == 0 || strcmp(i->mnem, "ret") == 0) return 1;
-    if (lt_slrul(i, &r) != LT_OK || r.nstep == 0u) return 1;
-    return (lt_ir_ops[lt_sass_lstep[r.step].op].flags & LT_IF_TERM) != 0u;
+    r = rulof(i, smod(i, mb, (uint32_t)sizeof mb));
+    if (r == NULL || r->nstep == 0u) return 1;
+    return (lt_ir_ops[lt_sass_lstep[r->step].op].flags & LT_IF_TERM) != 0u;
 }
 
 static lt_res_t pskip(lt_slw_t *s, const lt_sinst_t *i, uint32_t p,
@@ -3000,6 +3532,8 @@ lt_slem(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
     n = (uint32_t)i->f[LT_SN_PNOT];
     if (p >= 8u) return LT_EBAD;
     if (p == S_PT && n != 0u) return LT_OK;
+    s->uni = i->mnem[0] == 'u';
+    if (bradv(i)) return do_bradv(s, i, at);
 
     if (p != S_PT) {
         nr = !isterm(i);
@@ -3209,7 +3743,7 @@ static lt_res_t bankfn(lt_slw_t *s, int32_t sec, uint32_t off, uint32_t at,
     nm = lt_ynam(img, &img->syms[e->sym]);
     if (img->syms[e->sym].sect != 0u) return fnsym(s, e->sym, at, out);
     /* per cuda-ext Device-Side printf */
-    if (strcmp(nm, "vprintf") == 0) return LT_WA(LT_W_DEVPRINT, LT_EHOLE, nm, at);
+    if (strcmp(nm, "vprintf") == 0) { *out = S_PRNT; return LT_OK; }
     return LT_WA(LT_W_NOCALLEE, LT_EHOLE, nm, at);
 }
 
@@ -3321,7 +3855,7 @@ static lt_res_t acyclic(const lt_slw_t *s)
 
             if (((done >> f) & 1u) != 0u) continue;
             for (uint32_t k = 0; k < s->nsite; k++)
-                if (s->site[k].caller == f
+                if (s->site[k].caller == f && s->site[k].callee < s->nfn
                     && ((done >> s->site[k].callee) & 1u) == 0u) open = 1;
             if (!open) done |= 1ull << f;
         }
@@ -3469,6 +4003,9 @@ static int32_t cbsym(lt_slw_t *s, const lt_rel_t *e, uint32_t off,
     }
 
     y = &img->syms[e->sym];
+    /* per cuda-ext Device-Side printf */
+    if (y->sect == 0u && strcmp(lt_ynam(img, y), "vprintf") == 0)
+        return konst(s, 0, ty, line);
     if (y->sect == 0u || y->sect >= img->nsect || y->sect >= LT_MAX_SECT
         || !isgsec(img, y->sect)) {
         lt_wput(LT_W_NOADDR, LT_EHOLE, lt_ynam(img, y), line, e->sym, y->sect);
@@ -3517,6 +4054,809 @@ static int32_t cbmod(lt_slw_t *s, uint32_t bank, uint32_t off, lt_itype_t ty,
     a[1] = v;
     a[2] = konst(s, (int64_t)(k->at + off), LT_IT_U64, line);
     return emit(s, LT_IR_LOAD, ty, a, 3u, 0, line);
+}
+
+/* ---- ldc ---- */
+
+static int32_t cbidx(lt_slw_t *s, const lt_sinst_t *i, lt_itype_t ty,
+                     uint32_t at)
+{
+    const lt_scbk_t *k;
+    uint32_t         bank = (uint32_t)i->f[LT_SN_CBI];
+    uint32_t         off  = (uint32_t)i->f[LT_SN_CBO];
+    int32_t          a[3];
+    int32_t          x, g;
+
+    assert(s != NULL && i != NULL);
+    assert(i->on[LT_SN_RA] != 0u);
+
+    if (s->kd == NULL || s->img == NULL || bank >= LT_MAX_SCBK
+        || bank == s->kd->cbank) {
+        lt_wput(LT_W_CBBANK, LT_EHOLE, NULL, at, bank, 0u);
+        return LT_V_NONE;
+    }
+    k = cblay(s, bank, at);
+    if (k == NULL) return LT_V_NONE;
+    if (off >= k->size) {
+        lt_wput(LT_W_CBRANGE, LT_EHOLE, NULL, at, off, k->size);
+        return LT_V_NONE;
+    }
+    if (cbrat(s->img, k->sect, 0u, k->size) >= 0) {
+        lt_wput(LT_W_NORELOC, LT_EHOLE, i->mnem, at, bank, 0u);
+        return LT_V_NONE;
+    }
+
+    /* per nak ir.rs:6527 */
+    x = un(s, LT_IR_MOV, LT_IT_U64,
+           reg(s, (uint32_t)i->f[LT_SN_RA], LT_IT_U32, at), at);
+    x = bin(s, LT_IR_IADD, LT_IT_U64, x,
+            konst(s, (int64_t)(k->at + off), LT_IT_U64, at), at);
+    a[0] = lt_bval(s->b);
+    g = emit(s, LT_IR_SREG, LT_IT_U64, a, 1u, (int64_t)LT_SR_GMEM, at);
+    a[0] = lt_bval(s->b);
+    a[1] = g;
+    a[2] = x;
+    return emit(s, LT_IR_LOAD, ty, a, 3u, 0, at);
+}
+
+static int kidx(const lt_slw_t *s, uint32_t ra, uint32_t at, uint32_t *out)
+{
+    lt_sinst_t m;
+    int32_t    d;
+    uint32_t   k;
+
+    assert(s != NULL && out != NULL);
+    assert((at & 15u) == 0u);
+
+    d = lastw(s, ra, at, &m);
+    k = (d < 0) ? 3u : konsrc(&m);
+    if (k >= 3u || m.f[LT_SN_PRED] != S_PT || m.f[LT_SN_PNOT] != 0u
+        || landed(s, (uint32_t)d, at))
+        return 0;
+    *out = (uint32_t)m.src[k].imm;
+    return 1;
+}
+
+static lt_res_t do_ldc(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    lt_itype_t t;
+    uint32_t   ko = 0u;
+    int32_t    v;
+
+    assert(s != NULL && i != NULL);
+    assert(i->on[LT_SN_RA] != 0u);
+
+    if (i->f[LT_SN_TY] >= 6u) return LT_WA(LT_W_WIDE128, LT_EHOLE, i->mnem, at);
+    t = (lt_itype_t)CTY[i->f[LT_SN_TY]];
+
+    if ((uint32_t)i->f[LT_SN_RA] == S_RZ)
+        v = cbnk(s, (uint32_t)i->f[LT_SN_CBI], (uint32_t)i->f[LT_SN_CBO], t,
+                 at);
+    else if (kidx(s, (uint32_t)i->f[LT_SN_RA], at, &ko))
+        v = cbnk(s, (uint32_t)i->f[LT_SN_CBI],
+                 (uint32_t)i->f[LT_SN_CBO] + ko, t, at);
+    else
+        v = cbidx(s, i, t, at);
+    if (v == LT_V_NONE) return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+    return wback(s, i, LT_SN_DST, 0u, v, t, at);
+}
+
+/* ---- brx ---- */
+
+#define S_MAXJT 64u
+
+static int32_t jtsrc(const lt_slw_t *s, uint32_t ra, uint32_t at,
+                     lt_sinst_t *l)
+{
+    assert(s != NULL && l != NULL);
+    assert((at & 15u) == 0u);
+
+    for (uint32_t k = at; k >= S_ISTEP; k -= S_ISTEP) {
+        uint64_t d;
+
+        if (!wordat(s, k - S_ISTEP, l)) return -1;
+        if (l->on[LT_SN_DST] == 0u) continue;
+        d = l->f[LT_SN_DST];
+        if (d < ra && ra - d < 4u) return -1;
+        if (d != ra) continue;
+        /* per probe obj/gnow/ggml-cuda-0045.cubin */
+        if (strcmp(l->mnem, "ldc") != 0 || l->on[LT_SN_RA] == 0u
+            || l->f[LT_SN_TY] != 4u || l->f[LT_SN_LMOD] != 0u
+            || l->f[LT_SN_PRED] != S_PT || l->f[LT_SN_PNOT] != 0u)
+            return -1;
+        return landed(s, k - S_ISTEP, at) ? -1 : (int32_t)(k - S_ISTEP);
+    }
+    return -1;
+}
+
+static uint32_t jtget(const lt_slw_t *s, const lt_sinst_t *l, uint32_t *tg)
+{
+    const lt_sfn_t  *fn = &s->fn[s->cur];
+    const lt_sect_t *c;
+    int32_t          sec;
+    uint32_t         n = 0u;
+
+    assert(s != NULL && l != NULL && tg != NULL);
+    assert(s->cur < LT_MAX_SFN);
+
+    if (s->img == NULL || s->kd == NULL) return 0u;
+    if ((uint32_t)l->f[LT_SN_CBI] == s->kd->cbank) return 0u;
+    sec = banksec(s, (uint32_t)l->f[LT_SN_CBI]);
+    if (sec <= 0) return 0u;
+    c = &s->img->sects[sec];
+    if (c->type == S_NOBITS || c->off > s->img->size
+        || c->size > s->img->size - c->off || c->size > LT_MAX_GDAT)
+        return 0u;
+    if (cbrat(s->img, (uint32_t)sec, 0u, (uint32_t)c->size) >= 0) return 0u;
+
+    for (uint64_t o = l->f[LT_SN_CBO]; o + 4u <= c->size; o += 4u) {
+        uint32_t v, k;
+
+        memcpy(&v, s->img->data + c->off + o, 4u);
+        if (v < fn->base || v - fn->base >= fn->size) continue;
+        v -= fn->base;
+        if ((v & 15u) != 0u) continue;
+        for (k = 0; k < n && tg[k] != v; k++) { }
+        if (k < n) continue;
+        if (n >= S_MAXJT) return S_MAXJT + 1u;
+        tg[n++] = v;
+    }
+    return n;
+}
+
+static lt_res_t jtnote(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    uint32_t   tg[S_MAXJT];
+    lt_sinst_t l;
+    uint32_t   n;
+
+    assert(s != NULL && i != NULL);
+    assert(s->cur < s->nfn);
+
+    if (jtsrc(s, (uint32_t)i->f[LT_SN_RA], at, &l) < 0) return LT_OK;
+    n = jtget(s, &l, tg);
+    if (n > S_MAXJT) return LT_OK;
+    for (uint32_t k = 0; k < n; k++) {
+        if (lt_xthas(&s->tg, tg[k])) continue;
+        if (lt_xtadd(&s->tg, tg[k]) != LT_XT_OK) return LT_EFULL;
+        if (lget(s, 'L', s->cur, tg[k]) == LT_L_NONE) return LT_EFULL;
+    }
+    return LT_OK;
+}
+
+static lt_res_t jtarm(lt_slw_t *s, int32_t v, uint32_t t, uint32_t at)
+{
+    int32_t c[3], a[2];
+
+    assert(s != NULL);
+    assert(s->cur < s->nfn);
+
+    c[0] = lt_bval(s->b);
+    c[1] = v;
+    c[2] = konst(s, (int64_t)((uint64_t)t + s->fn[s->cur].base), LT_IT_U64,
+                 at);
+    a[0] = c[0];
+    a[1] = lget(s, 'L', s->cur, t);
+    if (c[0] == LT_V_NONE || c[2] == LT_V_NONE || a[1] == LT_L_NONE)
+        return LT_EFULL;
+    if (lt_bemit(s->b, LT_IR_CMP, LT_IT_U64, c, 3u, LT_CM_EQ, at) != LT_OK)
+        return LT_EFULL;
+    return lt_bemit(s->b, LT_IR_BRC, LT_IT_NONE, a, 2u, 0, at);
+}
+
+static lt_res_t do_brx(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    uint32_t   tg[S_MAXJT];
+    uint32_t   ra = (uint32_t)i->f[LT_SN_RA];
+    lt_sinst_t l;
+    uint32_t   n;
+    int32_t    d, v;
+
+    assert(s != NULL && i != NULL);
+    assert(s->cur < s->nfn);
+
+    d = jtsrc(s, ra, at, &l);
+    if (d < 0) return LT_WA(LT_W_NOSOURCE, LT_EHOLE, i->mnem, at);
+    for (uint32_t k = (uint32_t)d + S_ISTEP; k <= at; k += S_ISTEP)
+        if (lt_xthas(&s->tg, k))
+            return LT_WA(LT_W_NOSOURCE, LT_EHOLE, i->mnem, at);
+    n = jtget(s, &l, tg);
+    if (n == 0u || n > S_MAXJT)
+        return LT_WHY(LT_W_NOSOURCE, LT_EHOLE, i->mnem, at, n, S_MAXJT);
+
+    v = reg(s, ra, LT_IT_U64, at);
+    if (v == LT_V_NONE) return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+    for (uint32_t k = 0; k < n; k++) {
+        lt_res_t rc = jtarm(s, v, tg[k], at);
+
+        if (rc != LT_OK) return rc;
+    }
+    return lt_bemit(s->b, LT_IR_TRAP, LT_IT_NONE, NULL, 0u, 0, at);
+}
+
+/* ---- sgxt ---- */
+
+static lt_res_t do_sgxt(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    int     sgn = (i->f[LT_SN_SGN] != 0u);
+    int32_t a[4];
+    int32_t x, n, c, r, z;
+
+    assert(s != NULL && i != NULL);
+    assert(i->mnem != NULL);
+
+    x = slotv(s, i, 0u, LT_IT_U32, at);
+    n = slotv(s, i, 1u, LT_IT_U32, at);
+    if (x == LT_V_NONE || n == LT_V_NONE)
+        return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+
+    /* per nak ir.rs:5210 */
+    c = bin(s, LT_IR_IMIN, LT_IT_U32, n, konst(s, 32, LT_IT_U32, at), at);
+    c = bin(s, LT_IR_ISUB, LT_IT_U32, konst(s, 32, LT_IT_U32, at), c, at);
+    c = bin(s, LT_IR_BAND, LT_IT_U32, c, konst(s, 31, LT_IT_U32, at), at);
+    r = bin(s, LT_IR_BSHL, LT_IT_U32, x, c, at);
+    r = bin(s, sgn ? LT_IR_BSAR : LT_IR_BSHR, sgn ? LT_IT_I32 : LT_IT_U32, r,
+            c, at);
+
+    a[0] = lt_bval(s->b); a[1] = n; a[2] = konst(s, 0, LT_IT_U32, at);
+    z = emit(s, LT_IR_CMP, LT_IT_U32, a, 3u, LT_CM_EQ, at);
+    a[0] = lt_bval(s->b); a[1] = konst(s, 0, LT_IT_U32, at); a[2] = r;
+    a[3] = z;
+    r = emit(s, LT_IR_SEL, LT_IT_U32, a, 4u, 0, at);
+    return wback(s, i, LT_SN_DST, 0u, r, LT_IT_U32, at);
+}
+
+/* ---- vote ---- */
+
+static lt_res_t do_vote(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    uint32_t vop = (uint32_t)i->f[LT_SN_VOP];
+    int      u   = (i->mnem[4] == 'u');
+    int32_t  a[2];
+    int32_t  p, v;
+
+    assert(s != NULL && i != NULL);
+    assert(vop < 4u);
+
+    if (vop == 3u)
+        return LT_WHY(LT_W_FIELDVAL, LT_EHOLE, lt_sfnm[LT_SN_VOP], at, vop,
+                      0u);
+    p = prd(s, (uint32_t)i->f[LT_SN_PS], (uint32_t)i->f[LT_SN_PN], at);
+    a[0] = lt_bval(s->b); a[1] = p;
+    v = emit(s, LT_IR_BALLOT, LT_IT_B32, a, 2u, 0, at);
+    if (wback(s, i, u ? LT_SN_UDST : LT_SN_DST, 0u, v, LT_IT_B32, at) != LT_OK)
+        return LT_EHOLE;
+
+    /* per nak sm70_encode.rs:4480 */
+    a[0] = lt_bval(s->b); a[1] = p;
+    v = emit(s, vop == 1u ? LT_IR_VANY : LT_IR_VALL, LT_IT_PRED, a, 2u, 0,
+             at);
+    if (vop == 2u) {
+        int32_t y;
+
+        a[0] = lt_bval(s->b); a[1] = p;
+        y = emit(s, LT_IR_VANY, LT_IT_PRED, a, 2u, 0, at);
+        v = bin(s, LT_IR_BOR, LT_IT_PRED, v,
+                un(s, LT_IR_BNOT, LT_IT_PRED, y, at), at);
+    }
+    if (!u) return wback(s, i, LT_SN_PD, 0u, v, LT_IT_PRED, at);
+    /* per probe obj/sprobe/voteu.bin */
+    a[0] = named(s, "up", (uint32_t)i->f[LT_SN_PD]); a[1] = v;
+    return emit(s, LT_IR_MOV, LT_IT_U32, a, 2u, 0, at) == LT_V_NONE ? LT_EFULL
+                                                                    : LT_OK;
+}
+
+/* ---- What the card was asked ---- */
+
+static lt_res_t do_r2p(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    uint32_t m;
+    int32_t  v;
+
+    assert(s != NULL && i != NULL);
+    assert(i->mnem != NULL);
+
+    if (i->src[1].kind != LT_SK_IMM)
+        return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+    m = (uint32_t)i->src[1].imm;
+    v = slotv(s, i, 0u, LT_IT_U32, at);
+    if (v == LT_V_NONE) return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+
+    /* per probe obj/sprobe/r2p.bin */
+    for (uint32_t k = 0; k < S_PT; k++) {
+        int32_t a[3], d[2];
+
+        if ((m & (1u << k)) == 0u) continue;
+        a[0] = lt_bval(s->b);
+        a[1] = bin(s, LT_IR_BAND, LT_IT_U32, v,
+                   konst(s, (int64_t)1 << k, LT_IT_U32, at), at);
+        a[2] = konst(s, 0, LT_IT_U32, at);
+        d[1] = emit(s, LT_IR_CMP, LT_IT_U32, a, 3u, LT_CM_NE, at);
+        d[0] = named(s, "p", k);
+        if (emit(s, LT_IR_MOV, LT_IT_U32, d, 2u, 0, at) == LT_V_NONE)
+            return LT_EFULL;
+    }
+    return LT_OK;
+}
+
+static lt_res_t do_fmulp(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    uint32_t p = (uint32_t)i->f[LT_SN_PDIV];
+    uint32_t r = (uint32_t)i->f[LT_SN_RND];
+    int      z = (i->f[LT_SN_FTZ] != 0u);
+    int32_t  x, y, v;
+
+    assert(s != NULL && i != NULL);
+    assert(p != 4u);
+
+    /* per probe obj/sprobe/pdiv.bin */
+    if (p == 0u || p >= 8u || r >= 4u || i->f[LT_SN_DNZ] != 0u)
+        return LT_WHY(LT_W_FIELDVAL, LT_EHOLE, lt_sfnm[LT_SN_PDIV], at, p, 4u);
+    x = slotv(s, i, 0u, LT_IT_F32, at);
+    y = slotv(s, i, 1u, LT_IT_F32, at);
+    if (x == LT_V_NONE || y == LT_V_NONE)
+        return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+    if (z) x = un(s, LT_IR_FFTZ, LT_IT_F32, x, at);
+    if (z) y = un(s, LT_IR_FFTZ, LT_IT_F32, y, at);
+    x = cvtr(s, LT_IT_F64, LT_IT_F32, x, (uint32_t)LT_RM_RNE, at);
+    y = cvtr(s, LT_IT_F64, LT_IT_F32, y, (uint32_t)LT_RM_RNE, at);
+    v = bin(s, LT_IR_FMUL, LT_IT_F64, x, y, at);
+    v = bin(s, LT_IR_FMUL, LT_IT_F64, v,
+            konst(s, (int64_t)(1019u + p) << 52, LT_IT_F64, at), at);
+    v = cvtr(s, LT_IT_F32, LT_IT_F64, v, RMAP[r], at);
+    if (z) v = un(s, LT_IR_FFTZ, LT_IT_F32, v, at);
+    if (i->f[LT_SN_SAT] != 0u) v = un(s, LT_IR_FSAT, LT_IT_F32, v, at);
+    if (v == LT_V_NONE) return LT_EHOLE;
+    return wback(s, i, LT_SN_DST, 0u, v, LT_IT_F32, at);
+}
+
+static const uint8_t FCM[15] = {
+    LT_CM_COUNT, LT_CM_LT, LT_CM_EQ, LT_CM_LE, LT_CM_GT, LT_CM_NE, LT_CM_GE,
+    LT_CM_NUM, LT_CM_NAN, LT_CM_LTU, LT_CM_EQU, LT_CM_LEU, LT_CM_GTU,
+    LT_CM_NEU, LT_CM_GEU
+};
+
+static lt_res_t do_fset(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    uint32_t c = (uint32_t)i->f[LT_SN_CMP];
+    int32_t  a[4];
+
+    assert(s != NULL && i != NULL);
+    assert(i->mnem != NULL);
+
+    if (c == 0u || c >= 15u)
+        return LT_WHY(LT_W_FIELDVAL, LT_EHOLE, lt_sfnm[LT_SN_CMP], at, c, 15u);
+    a[1] = slotv(s, i, 0u, LT_IT_F32, at);
+    a[2] = slotv(s, i, 1u, LT_IT_F32, at);
+    if (a[1] == LT_V_NONE || a[2] == LT_V_NONE)
+        return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+    if (i->f[LT_SN_FTZ] != 0u) {
+        a[1] = un(s, LT_IR_FFTZ, LT_IT_F32, a[1], at);
+        a[2] = un(s, LT_IR_FFTZ, LT_IT_F32, a[2], at);
+    }
+    a[0] = lt_bval(s->b);
+    a[3] = emit(s, LT_IR_CMP, LT_IT_F32, a, 3u, (int64_t)FCM[c], at);
+    a[3] = bin(s, LT_IR_BAND, LT_IT_PRED, a[3],
+               prd(s, (uint32_t)i->f[LT_SN_PS], (uint32_t)i->f[LT_SN_PN], at),
+               at);
+    /* per probe obj/sprobe/fset.bin */
+    a[0] = lt_bval(s->b);
+    a[1] = konst(s, 0x3f800000ll, LT_IT_B32, at);
+    a[2] = konst(s, 0, LT_IT_B32, at);
+    if (emit(s, LT_IR_SEL, LT_IT_B32, a, 4u, 0, at) == LT_V_NONE)
+        return LT_EFULL;
+    return wback(s, i, LT_SN_DST, 0u, a[0], LT_IT_B32, at);
+}
+
+static lt_res_t do_exit(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    int32_t a[2];
+
+    assert(s != NULL && i != NULL);
+    assert(s->cur < s->nfn);
+
+    /* per probe obj/sprobe/exitp.bin */
+    a[0] = prd(s, (uint32_t)i->f[LT_SN_PS], (uint32_t)i->f[LT_SN_PN] ^ 1u, at);
+    a[1] = lget(s, 'x', s->cur, at);
+    if (a[0] == LT_V_NONE || a[1] == LT_L_NONE)
+        return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+    if (lt_bemit(s->b, LT_IR_BRC, LT_IT_PRED, a, 2u, 0, at) != LT_OK
+        || lt_bemit(s->b, LT_IR_EXIT, LT_IT_NONE, NULL, 0u, 0, at) != LT_OK)
+        return LT_EFULL;
+    return lput(s, 'x', s->cur, at);
+}
+
+/* ---- Shared memory atomics ---- */
+
+static const uint8_t SAOP[11] = {
+    LT_IR_ATOMADD, LT_IR_ATOMMIN, LT_IR_ATOMMAX, LT_IR_NOP, LT_IR_NOP,
+    LT_IR_ATOMAND, LT_IR_ATOMOR, LT_IR_ATOMXOR, LT_IR_ATOMXCH, LT_IR_NOP,
+    LT_IR_ATOMADD
+};
+
+static int32_t smbas(lt_slw_t *s, uint32_t at)
+{
+    int32_t a[1];
+
+    assert(s != NULL);
+    assert(s->b != NULL);
+
+    a[0] = lt_bval(s->b);
+    return emit(s, LT_IR_SREG, LT_IT_U64, a, 1u, (int64_t)LT_SR_SMEM, at);
+}
+
+static lt_res_t do_satom(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    int      cas = (i->mnem[5] == 'c');
+    uint32_t op  = cas ? 8u : (uint32_t)i->f[LT_SN_AOP];
+    int32_t  a[5];
+    uint32_t k;
+
+    assert(s != NULL && i != NULL);
+    assert(i->on[LT_SN_ATY] != 0u);
+
+    if (op > 10u || SAOP[op] == (uint8_t)LT_IR_NOP)
+        return LT_WHY(LT_W_FIELDVAL, LT_EHOLE, lt_sfnm[LT_SN_AOP], at, op, 10u);
+    k    = cas ? (uint32_t)LT_IR_ATOMCAS : (uint32_t)SAOP[op];
+    a[0] = lt_bval(s->b);
+    a[1] = addr(s, i, 0, at);
+    a[2] = addr(s, i, 1, at);
+    if (a[1] == LT_V_NONE || a[2] == LT_V_NONE)
+        return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+    a[1] = bin(s, LT_IR_IADD, LT_IT_U64, smbas(s, at), a[1], at);
+    /* per probe obj/sprobe/satom.bin */
+    a[3] = (op == 10u) ? konst(s, 1, LT_IT_U32, at)
+                       : reg(s, (uint32_t)i->f[LT_SN_RB], LT_IT_U32, at);
+    a[4] = cas ? reg(s, (uint32_t)i->f[LT_SN_RC], LT_IT_U32, at) : a[3];
+    if (a[3] == LT_V_NONE || a[4] == LT_V_NONE)
+        return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+    if (emit(s, k, LT_IT_U32, a, cas ? 5u : 4u,
+             LT_MPACK(LT_MO_RELAXED, LT_MS_GROUP), at) == LT_V_NONE)
+        return LT_EFULL;
+    return wback(s, i, LT_SN_DST, 0u, a[0], LT_IT_U32, at);
+}
+
+/* ---- The barrier that reduces ---- */
+
+static lt_res_t gbar(lt_slw_t *s, uint32_t at)
+{
+    lt_res_t rc;
+
+    assert(s != NULL);
+    assert(s->b != NULL);
+
+    rc  = lt_bemit(s->b, LT_IR_FENCE, LT_IT_NONE, NULL, 0u,
+                   LT_MPACK(LT_MO_RELEASE, LT_MS_GROUP), at);
+    rc |= lt_bemit(s->b, LT_IR_BAR, LT_IT_NONE, NULL, 0u, 0, at);
+    rc |= lt_bemit(s->b, LT_IR_FENCE, LT_IT_NONE, NULL, 0u,
+                   LT_MPACK(LT_MO_ACQUIRE, LT_MS_GROUP), at);
+    return rc != LT_OK ? LT_EFULL : LT_OK;
+}
+
+static int32_t onoff(lt_slw_t *s, int32_t p, int64_t y, int64_t n, uint32_t at)
+{
+    int32_t a[4];
+
+    assert(s != NULL);
+    assert(p != LT_V_NONE);
+
+    a[0] = lt_bval(s->b);
+    a[1] = konst(s, y, LT_IT_U32, at);
+    a[2] = konst(s, n, LT_IT_U32, at);
+    a[3] = p;
+    return emit(s, LT_IR_SEL, LT_IT_U32, a, 4u, 0, at);
+}
+
+static int32_t cmp0(lt_slw_t *s, int32_t v, uint32_t cm, uint32_t at)
+{
+    int32_t a[3];
+
+    assert(s != NULL);
+    assert(v != LT_V_NONE);
+
+    a[0] = lt_bval(s->b);
+    a[1] = v;
+    a[2] = konst(s, 0, LT_IT_U32, at);
+    return emit(s, LT_IR_CMP, LT_IT_U32, a, 3u, (int64_t)cm, at);
+}
+
+static lt_res_t do_bred(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    uint32_t red = (uint32_t)i->f[LT_SN_BROP];
+    int32_t  a[4], o, v, r;
+    lt_res_t rc;
+
+    assert(s != NULL && i != NULL);
+    assert(i->on[LT_SN_BMOD] != 0u);
+
+    if (i->f[LT_SN_BMOD] != 2u)
+        return LT_WHY(LT_W_NOMOD, LT_EHOLE, lt_sfnm[LT_SN_BMOD], at,
+                      (uint32_t)i->f[LT_SN_BMOD], 2u);
+    /* per probe obj/sprobe/bred.bin */
+    if (red > 2u)
+        return LT_WHY(LT_W_FIELDVAL, LT_EHOLE, lt_sfnm[LT_SN_BROP], at, red, 2u);
+    if (s->b->rsm == 0u) {
+        s->b->smem = ((s->b->smem + 3u) & ~3u) + 4u;
+        s->b->rsm  = 4u;
+    }
+    o = konst(s, (int64_t)s->b->smem - 4, LT_IT_U64, at);
+    v = onoff(s, prd(s, (uint32_t)i->f[LT_SN_PS],
+                     (uint32_t)i->f[LT_SN_PN] ^ (red == 1u ? 1u : 0u), at),
+              1, 0, at);
+    rc = gbar(s, at);
+    a[0] = konst(s, 0, LT_IT_U64, at); a[1] = o;
+    a[2] = konst(s, 0, LT_IT_U32, at);
+    rc |= lt_bemit(s->b, LT_IR_SSTORE, LT_IT_U32, a, 3u, 0, at);
+    rc |= gbar(s, at);
+    a[0] = lt_bval(s->b); a[1] = smbas(s, at); a[2] = o; a[3] = v;
+    if (emit(s, LT_IR_ATOMADD, LT_IT_U32, a, 4u,
+             LT_MPACK(LT_MO_RELAXED, LT_MS_GROUP), at) == LT_V_NONE)
+        return LT_EFULL;
+    rc |= gbar(s, at);
+    r = sld(s, LT_IT_U32, konst(s, 0, LT_IT_U64, at), o, at);
+    if (red != 0u)
+        r = onoff(s, cmp0(s, r, red == 1u ? LT_CM_EQ : LT_CM_NE, at),
+                  0xFFFFFFFFll, 0, at);
+    if (rc != LT_OK || r == LT_V_NONE) return LT_EFULL;
+    return prset(s, named(s, "br", 0u), r, LT_IT_U32, at);
+}
+
+static lt_res_t do_barr(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    int32_t v = un(s, LT_IR_MOV, LT_IT_U32, named(s, "br", 0u), at);
+
+    assert(s != NULL && i != NULL);
+    assert(i->mnem != NULL);
+
+    /* per probe obj/sprobe/bred.bin */
+    if (v == LT_V_NONE) return LT_EFULL;
+    if (wback(s, i, LT_SN_PD, 0u, cmp0(s, v, LT_CM_NE, at), LT_IT_PRED, at)
+        != LT_OK) return LT_EFULL;
+    return wback(s, i, LT_SN_DST, 0u, v, LT_IT_U32, at);
+}
+
+/* ---- match ---- */
+
+static int32_t ball(lt_slw_t *s, int32_t p, uint32_t at)
+{
+    int32_t a[2];
+
+    assert(s != NULL);
+    assert(p != LT_V_NONE);
+
+    a[0] = lt_bval(s->b);
+    a[1] = p;
+    return emit(s, LT_IR_BALLOT, LT_IT_B32, a, 2u, 0, at);
+}
+
+static int32_t alike(lt_slw_t *s, int32_t v, int32_t m, uint32_t at)
+{
+    assert(s != NULL);
+    assert(v != LT_V_NONE && m != LT_V_NONE);
+
+    for (uint32_t k = 0; k < 32u; k++) {
+        int32_t a[4], b;
+
+        b = bin(s, LT_IR_BAND, LT_IT_U32, v,
+                konst(s, (int64_t)1 << k, LT_IT_U32, at), at);
+        if (b == LT_V_NONE) return LT_V_NONE;
+        a[3] = cmp0(s, b, LT_CM_NE, at);
+        if (a[3] == LT_V_NONE) return LT_V_NONE;
+        a[1] = ball(s, a[3], at);
+        a[2] = un(s, LT_IR_BNOT, LT_IT_B32, a[1], at);
+        a[0] = lt_bval(s->b);
+        b = emit(s, LT_IR_SEL, LT_IT_B32, a, 4u, 0, at);
+        m = bin(s, LT_IR_BAND, LT_IT_B32, m, b, at);
+        if (m == LT_V_NONE) return LT_V_NONE;
+    }
+    return m;
+}
+
+static lt_res_t do_match(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    uint32_t ra  = (uint32_t)i->f[LT_SN_RA];
+    int      any = (i->f[LT_SN_ANY] != 0u);
+    int32_t  all, m, p;
+
+    assert(s != NULL && i != NULL);
+    assert(i->mnem != NULL);
+
+    /* per nak sm70_encode.rs:4509 */
+    if (any && (uint32_t)i->f[LT_SN_PD] != S_PT)
+        return LT_WHY(LT_W_NOMOD, LT_EHOLE, lt_sfnm[LT_SN_PD], at,
+                      (uint32_t)i->f[LT_SN_PD], S_PT);
+    p = prd(s, S_PT, 0u, at);
+    if (p == LT_V_NONE) return LT_EFULL;
+    all = m = ball(s, p, at);
+    /* per probe obj/sprobe/match.bin */
+    for (uint32_t k = 0; k <= (i->f[LT_SN_W64] != 0u ? 1u : 0u); k++) {
+        int32_t v = reg(s, (ra >= S_RZ) ? ra : ra + k, LT_IT_U32, at);
+
+        if (v == LT_V_NONE || m == LT_V_NONE)
+            return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+        m = alike(s, v, m, at);
+    }
+    if (m == LT_V_NONE) return LT_EFULL;
+    if (any) return wback(s, i, LT_SN_DST, 0u, m, LT_IT_B32, at);
+    p = cmp0(s, bin(s, LT_IR_BXOR, LT_IT_U32, m, all, at), LT_CM_EQ, at);
+    if (wback(s, i, LT_SN_PD, 0u, p, LT_IT_PRED, at) != LT_OK) return LT_EFULL;
+    m = bin(s, LT_IR_BAND, LT_IT_U32, all, onoff(s, p, 0xFFFFFFFFll, 0, at), at);
+    return wback(s, i, LT_SN_DST, 0u, m, LT_IT_U32, at);
+}
+
+/* ---- Lanes that differ ---- */
+
+static lt_res_t do_r2urp(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    int32_t a[3], v, f;
+
+    assert(s != NULL && i != NULL);
+    assert(i->mnem != NULL);
+
+    v = reg(s, (uint32_t)i->f[LT_SN_RA], LT_IT_B32, at);
+    if (v == LT_V_NONE) return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+    a[0] = lt_bval(s->b);
+    a[1] = v;
+    f = emit(s, LT_IR_READFRST, LT_IT_B32, a, 2u, 0, at);
+    if (f == LT_V_NONE) return LT_EFULL;
+    /* per probe obj/sprobe/r2urp.bin */
+    a[0] = lt_bval(s->b);
+    a[2] = f;
+    a[0] = emit(s, LT_IR_CMP, LT_IT_B32, a, 3u, (int64_t)LT_CM_NE, at);
+    if (wback(s, i, LT_SN_UDST, 0u, f, LT_IT_B32, at) != LT_OK) return LT_EFULL;
+    return wback(s, i, LT_SN_PD, 0u, a[0], LT_IT_PRED, at);
+}
+
+static int bradv(const lt_sinst_t *i)
+{
+    assert(i != NULL);
+    assert(i->mnem != NULL);
+
+    if (strcmp(i->mnem, "bra") != 0 || i->on[LT_SN_BS] == 0u
+        || i->f[LT_SN_BS] == 0u) return 0;
+    return (uint32_t)i->f[LT_SN_PRED] != S_PT || i->f[LT_SN_PNOT] != 0u
+        || (uint32_t)i->f[LT_SN_PS] != S_PT || i->f[LT_SN_PN] != 0u;
+}
+
+static lt_res_t do_bradv(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    int32_t a[2], q;
+
+    assert(s != NULL && i != NULL);
+    assert(i->f[LT_SN_BS] != 0u);
+
+    q = bin(s, LT_IR_BAND, LT_IT_PRED,
+            prd(s, (uint32_t)i->f[LT_SN_PRED], (uint32_t)i->f[LT_SN_PNOT], at),
+            prd(s, (uint32_t)i->f[LT_SN_PS], (uint32_t)i->f[LT_SN_PN], at), at);
+    if (q == LT_V_NONE) return LT_EFULL;
+    a[0] = lt_bval(s->b);
+    a[1] = q;
+    a[0] = emit(s, LT_IR_VALL, LT_IT_PRED, a, 2u, 0, at);
+    /* per probe obj/sprobe/bradv.bin */
+    if (i->f[LT_SN_BU] == 0u)
+        a[0] = bin(s, LT_IR_BAND, LT_IT_PRED, q,
+                   un(s, LT_IR_BNOT, LT_IT_PRED, a[0], at), at);
+    a[1] = label(s, i, at);
+    if (a[0] == LT_V_NONE || a[1] == LT_L_NONE) return LT_EFULL;
+    return lt_bemit(s->b, LT_IR_BRC, LT_IT_PRED, a, 2u, 0, at);
+}
+
+/* ---- The high word of a double's reciprocal ---- */
+
+static int32_t hflsh(lt_slw_t *s, int32_t h, uint32_t at)
+{
+    int32_t a[4];
+
+    assert(s != NULL);
+    assert(h != LT_V_NONE);
+
+    a[3] = cmp0(s, bin(s, LT_IR_BAND, LT_IT_U32, h,
+                       konst(s, 0x7ff00000ll, LT_IT_U32, at), at),
+                LT_CM_EQ, at);
+    a[1] = bin(s, LT_IR_BAND, LT_IT_U32, h,
+               konst(s, 0x80000000ll, LT_IT_U32, at), at);
+    a[2] = h;
+    a[0] = lt_bval(s->b);
+    return emit(s, LT_IR_SEL, LT_IT_U32, a, 4u, 0, at);
+}
+
+static lt_res_t do_rcp64(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    int32_t a[4], h, x, q;
+
+    assert(s != NULL && i != NULL);
+    assert(i->f[LT_SN_MOP] == 6u);
+
+    if (i->f[LT_SN_F16] != 0u)
+        return LT_WHY(LT_W_NOMOD, LT_EHOLE, lt_sfnm[LT_SN_F16], at, 1u, 0u);
+    h = slotv(s, i, 1u, LT_IT_F32, at);
+    if (h == LT_V_NONE) return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+    /* per probe obj/sprobe/rcp64.bin */
+    x = un(s, LT_IR_MOV, LT_IT_U64, hflsh(s, h, at), at);
+    x = bin(s, LT_IR_BSHL, LT_IT_U64, x, konst(s, 32, LT_IT_U64, at), at);
+    q = bin(s, LT_IR_FDIV, LT_IT_F64,
+            konst(s, 0x3FF0000000000000ll, LT_IT_F64, at), x, at);
+    q = bin(s, LT_IR_BSHR, LT_IT_U64, q, konst(s, 32, LT_IT_U64, at), at);
+    q = hflsh(s, un(s, LT_IR_MOV, LT_IT_U32, q, at), at);
+    a[0] = lt_bval(s->b); a[1] = x; a[2] = x;
+    a[3] = emit(s, LT_IR_CMP, LT_IT_F64, a, 3u, (int64_t)LT_CM_NEU, at);
+    a[1] = konst(s, 0x7FFFFFFFll, LT_IT_U32, at);
+    a[2] = q;
+    a[0] = lt_bval(s->b);
+    q = emit(s, LT_IR_SEL, LT_IT_U32, a, 4u, 0, at);
+    if (q == LT_V_NONE) return LT_EFULL;
+    return wback(s, i, LT_SN_DST, 0u, q, LT_IT_U32, at);
+}
+
+/* ---- The opcodes a rule cannot hold ---- */
+
+static int lateop(const lt_sinst_t *i)
+{
+    assert(i != NULL);
+    assert(i->mnem != NULL);
+
+    if (strcmp(i->mnem, "ldc") == 0) return i->on[LT_SN_RA] != 0u;
+    if (strcmp(i->mnem, "vote") == 0 || strcmp(i->mnem, "voteu") == 0)
+        return (uint32_t)i->f[LT_SN_PD] != S_PT;
+    if (strcmp(i->mnem, "fmul") == 0) return i->f[LT_SN_PDIV] != 4u;
+    if (strcmp(i->mnem, "mufu") == 0)
+        return i->f[LT_SN_MOP] == 6u || i->f[LT_SN_MOP] < 2u;
+    if (strcmp(i->mnem, "r2ur") == 0)
+        return (uint32_t)i->f[LT_SN_PD] != S_PT;
+    if (strcmp(i->mnem, "bar") == 0)
+        return i->on[LT_SN_BMOD] != 0u && i->f[LT_SN_BMOD] != 0u;
+    if (strncmp(i->mnem, "satom", 5u) == 0 || strcmp(i->mnem, "match") == 0
+        || strcmp(i->mnem, "barred") == 0) return 1;
+    if (strcmp(i->mnem, "exit") == 0)
+        return (uint32_t)i->f[LT_SN_PS] != S_PT || i->f[LT_SN_PN] != 0u;
+    return strcmp(i->mnem, "brx") == 0 || strcmp(i->mnem, "sgxt") == 0
+        || strcmp(i->mnem, "pcpair") == 0 || strcmp(i->mnem, "r2p") == 0
+        || strcmp(i->mnem, "fset") == 0;
+}
+
+/* per probe obj/sprobe/trig.bin */
+static lt_res_t do_trig(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    int32_t v = slotv(s, i, 1u, LT_IT_F32, at);
+
+    assert(s != NULL && i != NULL);
+    assert(i->f[LT_SN_MOP] < 2u);
+
+    if (v == LT_V_NONE) return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+    v = bin(s, LT_IR_FSUB, LT_IT_F32, v, un(s, LT_IR_FTRUNC, LT_IT_F32, v, at),
+            at);
+    v = bin(s, LT_IR_FMUL, LT_IT_F32, v, konst(s, 0x40C90FDB, LT_IT_F32, at),
+            at);
+    v = un(s, i->f[LT_SN_MOP] == 0u ? LT_IR_FCOS : LT_IR_FSIN, LT_IT_F32, v, at);
+    if (v == LT_V_NONE) return LT_EFULL;
+    return wback(s, i, LT_SN_DST, 0u, v, LT_IT_F32, at);
+}
+
+static lt_res_t do_late(lt_slw_t *s, const lt_sinst_t *i, uint32_t at)
+{
+    assert(s != NULL && i != NULL);
+    assert(lateop(i));
+
+    if (strcmp(i->mnem, "ldc") == 0)  return do_ldc(s, i, at);
+    if (strcmp(i->mnem, "brx") == 0)  return do_brx(s, i, at);
+    if (strcmp(i->mnem, "sgxt") == 0) return do_sgxt(s, i, at);
+    if (strcmp(i->mnem, "r2p") == 0)  return do_r2p(s, i, at);
+    if (strcmp(i->mnem, "fmul") == 0) return do_fmulp(s, i, at);
+    if (strcmp(i->mnem, "fset") == 0) return do_fset(s, i, at);
+    if (strcmp(i->mnem, "exit") == 0) return do_exit(s, i, at);
+    if (strcmp(i->mnem, "mufu") == 0)
+        return i->f[LT_SN_MOP] < 2u ? do_trig(s, i, at) : do_rcp64(s, i, at);
+    if (strcmp(i->mnem, "r2ur") == 0) return do_r2urp(s, i, at);
+    if (strcmp(i->mnem, "bar") == 0)  return do_bred(s, i, at);
+    if (strcmp(i->mnem, "barred") == 0) return do_barr(s, i, at);
+    if (strcmp(i->mnem, "match") == 0)  return do_match(s, i, at);
+    if (strncmp(i->mnem, "satom", 5u) == 0) return do_satom(s, i, at);
+    if (strcmp(i->mnem, "pcpair") == 0)
+        /* per probe obj/gnow/ggml-cuda-0119.cubin */
+        return wback(s, i, LT_SN_DST, 0u,
+                     konst(s, (int64_t)(s->fn[s->cur].base + at), LT_IT_U64,
+                           at), LT_IT_U64, at);
+    return do_vote(s, i, at);
 }
 
 static int plainmv(const lt_sinst_t *i)
@@ -3622,6 +4962,10 @@ static lt_res_t walk(lt_slw_t *s, int pass)
 
         if (pass == 0 && (i.flags & LT_SF_REL) != 0u) {
             rc = note(s, &i, at, fn->size);
+            if (rc != LT_OK) return rc;
+        }
+        if (pass == 0 && i.mnem != NULL && strcmp(i.mnem, "brx") == 0) {
+            rc = jtnote(s, &i, at);
             if (rc != LT_OK) return rc;
         }
         if (pass != 1) continue;

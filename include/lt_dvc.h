@@ -24,6 +24,7 @@
 
 #define LT_MAX_DEV   4u
 #define LT_MAX_DBO   256u
+#define LT_MAX_DSVM 1024u
 #define LT_MAX_DQ    8u
 #define LT_MAX_DEVT  512u
 #define LT_MAX_DKRN  16u
@@ -79,6 +80,7 @@ typedef struct {
     uint64_t rptr;
     uint64_t wptr;
     uint64_t dbell;
+    uint64_t csa;
     uint64_t nread;
     uint64_t npkt;
     uint32_t rsize;
@@ -299,6 +301,8 @@ lt_res_t          lt_dvwlk(lt_dvst_t *d, uint32_t vmid, uint64_t va,
 uint8_t          *lt_dvptr(lt_dvst_t *d, uint32_t vmid, uint64_t va,
                            uint64_t len);
 
+lt_res_t          lt_dvsva(lt_dvst_t *d, uint64_t lo, uint64_t hi);
+
 /* ---- src/dev/core: queues ---- */
 
 lt_res_t          lt_dvqn(lt_dvst_t *d, uint32_t type, uint64_t ring,
@@ -308,6 +312,7 @@ lt_res_t          lt_dvqad(lt_dvst_t *d, uint32_t vmid, uint64_t ring,
                            uint32_t rsize, uint64_t rptr, uint64_t wptr,
                            uint32_t *idout);
 lt_res_t          lt_dvqd(lt_dvst_t *d, uint32_t id);
+lt_res_t          lt_dvqcs(lt_dvst_t *d, uint32_t id, uint64_t csa);
 const lt_dq_t    *lt_dvq(const lt_dvst_t *d, uint32_t id);
 lt_res_t          lt_dvqdb(lt_dvst_t *d, uint64_t dbell, uint64_t widx);
 lt_res_t          lt_dvqwp(lt_dvst_t *d, uint64_t dbell, uint64_t *widx);

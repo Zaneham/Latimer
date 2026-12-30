@@ -757,6 +757,8 @@ static void divmod(lt_smod_t *s, const lt_bin_t *n)
 
     ldv(s, R_0, n->a[1]);
     ldv(s, R_1, n->a[2]);
+    narrow(s, R_0, n->ty);
+    narrow(s, R_1, n->ty);
     if (!rem) {
         ew(s, op | rr(0, 0, 1));
     } else {
@@ -1326,18 +1328,19 @@ static void frame(lt_smod_t *s, const lt_blk_t *b)
     s->slabsz = z * S_SLOT;
 
     s->nbar  = 0u;
+    s->nbr   = 0u;
     s->nexec = 0u;
     s->nlan  = 0u;
     s->nbcu  = 0u;
     s->wave  = b->wave;
     for (uint32_t i = 0; i < b->nins; i++) {
-        if (b->ins[i].op == (uint8_t)LT_IR_BAR) s->nbar++;
+        if (b->ins[i].op == (uint8_t)LT_IR_BAR) { s->nbar++; s->nbr++; }
         if (b->ins[i].op == (uint8_t)LT_IR_SSTORE
             || b->ins[i].op == (uint8_t)LT_IR_SLOAD) s->nbar++;
         if (islane(b->ins[i].op)) s->nbar += 2u;
         if (lt_ir_ops[b->ins[i].op].cls == LT_IC_EXEC) s->nexec++;
         if (islane(b->ins[i].op)) s->nlan++;
-        if (s->rdv != 0u && b->ins[i].op == (uint8_t)LT_IR_BRCU)
+        if (s->gath != 0u && b->ins[i].op == (uint8_t)LT_IR_BRCU)
             { s->nbar += 2u; s->nlan++; s->nbcu++; }
     }
 
@@ -1512,23 +1515,42 @@ static void dmb(lt_smod_t *s, const lt_bin_t *n)
     ew(s, 0xD5033BBFu);                              /* per llvm-mc dmb-ish */
 }
 
-static void sync(lt_smod_t *s)
+static void halt(lt_smod_t *s, uint32_t k)
 {
     assert(s != NULL);
+    assert(k > 0u);
 
-    if (s->kbar >= s->nbar) {
-        lt_wput(LT_W_TOOBAR, LT_EFULL, NULL, 0u, s->kbar + 1u, s->nbar);
+    if (k > s->nbar || k > LT_MAX_SBAR) {
+        lt_wput(LT_W_TOOBAR, LT_EFULL, NULL, 0u, k, s->nbar);
         s->nerr++;
         return;
     }
-    s->kbar++;
-    resst(s, (int32_t)s->kbar);
+    resst(s, (int32_t)k);
     if (s->rdv != 0u) {
         ldm(s, R_0, R_FP, s->rnco);
         stm(s, R_0, R_19, s->rndo);
     }
     jmp(s, S_TAIL);
-    s->bat[s->kbar] = s->clen;
+    s->bat[k] = s->clen;
+}
+
+static void sync(lt_smod_t *s)
+{
+    assert(s != NULL);
+    assert(s->kbar <= LT_MAX_SBAR);
+
+    halt(s, ++s->kbar);
+}
+
+/* The lowest number goes first, so the barriers are numbered above every
+   other stop and wait for all of them. */
+static void barr(lt_smod_t *s)
+{
+    assert(s != NULL);
+    assert(s->nbr <= s->nbar);
+
+    s->kbr++;
+    halt(s, s->nbar - s->nbr + s->kbr);
 }
 
 static void trap(lt_smod_t *s, const lt_bin_t *n)
@@ -1810,7 +1832,7 @@ static void brctl(lt_smod_t *s, const lt_bin_t *n)
         jfix(s, 0xB4000000u | rr(0, 0, 0), n->a[0]);
         break;
     default:
-        if (n->op == LT_IR_BRCU && s->rdv != 0u) { ubr(s, n); break; }
+        if (n->op == LT_IR_BRCU && s->gath != 0u) { ubr(s, n); break; }
         ldv(s, R_0, n->a[0]);
         jfix(s, 0xB5000000u | rr(0, 0, 0), n->a[1]);
         break;
@@ -1837,7 +1859,7 @@ static void step(lt_smod_t *s, const lt_blk_t *b, const lt_bin_t *n)
     case LT_IR_LOAD: case LT_IR_STORE:
     case LT_IR_LLOAD: case LT_IR_LSTORE:
     case LT_IR_GLOAD: case LT_IR_GSTORE: memo(s, n, 0); break;
-    case LT_IR_BAR:   sync(s); break;
+    case LT_IR_BAR:   barr(s); break;
     case LT_IR_INEG: case LT_IR_BNOT: case LT_IR_MOV: unop(s, n); break;
     case LT_IR_CVT:   cvt(s, n); break;
     case LT_IR_FADD: case LT_IR_FSUB: case LT_IR_FMUL: case LT_IR_FDIV:
@@ -2045,11 +2067,13 @@ lt_semit(lt_smod_t *s, const lt_blk_t *b)
     if (lt_bfix(b) != LT_OK) return LT_EHOLE;
     if (lt_bdef(b) != LT_OK) return LT_EHOLE;
 
-    s->rdv = (uint32_t)lt_blsk(b);
+    s->gath = (uint32_t)lt_blsk(b);
+    s->rdv  = s->gath | (uint32_t)lt_bbsk(b);
     frame(s, b);
     if (s->nbar > LT_MAX_SBAR) return LT_EFULL;
     if (s->stride > LT_MAX_SSLAB) return LT_EFULL;
     s->kbar = 0u;
+    s->kbr  = 0u;
     s->edep = 0u;
     head(s);
 
@@ -2077,13 +2101,13 @@ lt_semit(lt_smod_t *s, const lt_blk_t *b)
     putb(s, done, s->clen);
     rndbk(s, top, etop);
 
-    for (uint32_t k = 1; k <= s->kbar; k++) putb(s, s->bfx[k], s->bat[k]);
+    for (uint32_t k = 1; k <= s->nbar; k++) putb(s, s->bfx[k], s->bat[k]);
     stp = stopst(s, dbg);
     patch(s, b, cont, stp);
     tail(s);
     s->gen++;
 
-    if (s->kbar != s->nbar || s->edep != 0u) return LT_EBAD;
+    if (s->kbar + s->kbr != s->nbar || s->edep != 0u) return LT_EBAD;
     if (s->clen >= LT_MAX_SCODE) return LT_EFULL;
     return (s->nerr == 0u) ? LT_OK : LT_EBAD;
 }

@@ -239,8 +239,7 @@ static void crt05(void)
     CHEQI(cudaMemsetAsync(dc, 0, sizeof c, NULL), cudaSuccess);
     CHEQI(cudaMemcpyAsync(da, a, sizeof a, cudaMemcpyHostToDevice, NULL),
           cudaSuccess);
-    CHEQI(cudaMemcpyAsync(db, b, sizeof b, cudaMemcpyHostToDevice, NULL),
-          cudaSuccess);
+    CHEQI(cudaMemcpy(db, b, sizeof b, cudaMemcpyHostToDevice), cudaSuccess);
 
     args[0] = &da; args[1] = &db; args[2] = &dc; args[3] = &n;
     g.x = 1u; g.y = 1u; g.z = 1u;
@@ -479,10 +478,10 @@ static void crt14(void)
 
     for (uint32_t i = 0; i < all; i++)
         if (lt_eapi(i) == LT_A_CRT && lt_esta(i) == LT_E_LIVE) live++;
-    CHEQI(live, 48u);
+    CHEQI(live, 49u);
     PASS();
 }
-TH_REG("crt", 14, "forty-eight of cudart's names have something behind them",
+TH_REG("crt", 14, "forty-nine of cudart's names have something behind them",
        crt14)
 
 static void crt15(void)

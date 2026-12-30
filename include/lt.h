@@ -23,8 +23,8 @@
 /* ---- Ceilings ---- */
 
 #define LT_MAX_IMG    (64u * 1024u * 1024u)
-#define LT_MAX_SECT   4096u
-#define LT_MAX_SYM    4096u
+#define LT_MAX_SECT   16384u
+#define LT_MAX_SYM    16384u
 #define LT_MAX_REL    4096u
 #define LT_MAX_NAME   160u
 

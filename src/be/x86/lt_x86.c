@@ -67,6 +67,7 @@
 #define X_PAD   64u
 #define X_TAIL  (-2)
 #define X_STOP  (-3)
+#define X_ROOM  65536u
 #define LT_PAGE 4096
 
 /* ---- Bytes ---- */
@@ -1015,6 +1016,10 @@ static void divmod(lt_xmod_t *x, const lt_bin_t *n)
 
     ldv(x, R_AX, n->a[1]);
     ldv(x, R_CX, n->a[2]);
+    /* The tests below read all 64 bits and a narrow value leaves the top
+       ones as they were. */
+    narrow(x, R_AX, n->ty);
+    narrow(x, R_CX, n->ty);
     rexw(x, R_CX, R_CX); eb(x, 0x85u); mrm(x, 3, R_CX, R_CX);
     z = jrel(x, CC_E);
     if (s) {
@@ -1660,6 +1665,16 @@ static void emask(lt_xmod_t *x, const lt_bin_t *n)
 
 /* ---- Frame ---- */
 
+static int room(const lt_xmod_t *x)
+{
+    assert(x != NULL);
+    assert(X_ROOM < LT_MAX_CODE);
+
+    if (x->clen + X_ROOM <= LT_MAX_CODE) return 1;
+    (void)LT_WHY(LT_W_CODEFULL, LT_EFULL, NULL, 0u, x->clen, LT_MAX_CODE);
+    return 0;
+}
+
 static int sized(const lt_blk_t *b)
 {
     assert(b != NULL);
@@ -1745,17 +1760,18 @@ static void frame(lt_xmod_t *x, const lt_blk_t *b)
     x->slabsz = s * X_SLOT;
 
     x->nbar  = 0u;
+    x->nbr   = 0u;
     x->nexec = 0u;
     x->nlan  = 0u;
     x->nbcu  = 0u;
     x->wave  = b->wave;
     for (uint32_t i = 0; i < b->nins; i++) {
-        if (b->ins[i].op == (uint8_t)LT_IR_BAR) x->nbar++;
+        if (b->ins[i].op == (uint8_t)LT_IR_BAR) { x->nbar++; x->nbr++; }
         if (b->ins[i].op == (uint8_t)LT_IR_SSTORE
             || b->ins[i].op == (uint8_t)LT_IR_SLOAD) x->nbar++;
         if (lt_ir_ops[b->ins[i].op].cls == LT_IC_EXEC) x->nexec++;
         if (islane(b->ins[i].op)) { x->nbar += 2u; x->nlan++; }
-        if (x->rdv != 0u && b->ins[i].op == (uint8_t)LT_IR_BRCU)
+        if (x->gath != 0u && b->ins[i].op == (uint8_t)LT_IR_BRCU)
             { x->nbar += 2u; x->nlan++; x->nbcu++; }
     }
 
@@ -1802,6 +1818,8 @@ static void head(lt_xmod_t *x)
 {
     assert(x->frame > 0 && x->frame < LT_PAGE);
 
+    x->kbar = 0u;
+    x->kbr  = 0u;
     eb(x, 0x55u);
     rexw(x, R_SP, R_BP); eb(x, 0x89u); mrm(x, 3, R_SP, R_BP);
     eb(x, 0x53u);
@@ -1925,7 +1943,7 @@ static void btab(lt_xmod_t *x)
     base = x->clen;
     put32(x, x->btab, (int32_t)base - (int32_t)(x->btab + 4u));
     e32(x, 0);
-    for (uint32_t k = 1; k <= x->kbar; k++)
+    for (uint32_t k = 1; k <= x->nbar; k++)
         e32(x, (int32_t)x->bat[k] - (int32_t)base);
 }
 
@@ -1951,25 +1969,43 @@ static void mfen(lt_xmod_t *x, const lt_bin_t *n)
     eb(x, 0xF0u);                                    /* per llvm-mc mfence */
 }
 
-static void sync(lt_xmod_t *x)
+static void halt(lt_xmod_t *x, uint32_t k)
 {
     assert(x != NULL);
-    assert(x->kbar <= LT_MAX_XBAR);
+    assert(k > 0u);
 
     rflsh(x);
-    if (x->kbar >= x->nbar) {
-        lt_wput(LT_W_TOOBAR, LT_EFULL, NULL, 0u, x->kbar + 1u, x->nbar);
+    if (k > x->nbar || k > LT_MAX_XBAR) {
+        lt_wput(LT_W_TOOBAR, LT_EFULL, NULL, 0u, k, x->nbar);
         x->nerr++;
         return;
     }
-    x->kbar++;
-    resst(x, (int32_t)x->kbar);
+    resst(x, (int32_t)k);
     if (x->rdv != 0u) {
         ldm(x, R_AX, R_BP, x->rnco);
         stm(x, R_AX, R_14, x->rndo);
     }
     jmp(x, X_TAIL);
-    x->bat[x->kbar] = x->clen;
+    x->bat[k] = x->clen;
+}
+
+static void sync(lt_xmod_t *x)
+{
+    assert(x != NULL);
+    assert(x->kbar <= LT_MAX_XBAR);
+
+    halt(x, ++x->kbar);
+}
+
+/* The lowest number goes first, so the barriers are numbered above every
+   other stop and wait for all of them. */
+static void barr(lt_xmod_t *x)
+{
+    assert(x != NULL);
+    assert(x->nbr <= x->nbar);
+
+    x->kbr++;
+    halt(x, x->nbar - x->nbr + x->kbr);
 }
 
 static void done(lt_xmod_t *x)
@@ -2279,7 +2315,7 @@ static void brctl(lt_xmod_t *x, const lt_bin_t *n)
     case LT_IR_RET: case LT_IR_EXIT: done(x); break;
     case LT_IR_TRAP: trap(x, n); break;
     default:
-        if (n->op == LT_IR_BRCU && x->rdv != 0u) ubr(x, n); else brnch(x, n);
+        if (n->op == LT_IR_BRCU && x->gath != 0u) ubr(x, n); else brnch(x, n);
         break;
     }
 }
@@ -2306,7 +2342,7 @@ static void step(lt_xmod_t *x, const lt_blk_t *b, const lt_bin_t *n)
     case LT_IR_LOAD: case LT_IR_STORE:
     case LT_IR_LLOAD: case LT_IR_LSTORE:
     case LT_IR_GLOAD: case LT_IR_GSTORE: memo(x, n, 0); break;
-    case LT_IR_BAR:   sync(x); break;
+    case LT_IR_BAR:   barr(x); break;
     case LT_IR_INEG: case LT_IR_BNOT: case LT_IR_MOV: unop(x, n); break;
     case LT_IR_CVT:   cvt(x, n); break;
     case LT_IR_FADD: case LT_IR_FSUB: case LT_IR_FMUL: case LT_IR_FDIV:
@@ -2841,8 +2877,9 @@ lt_xini(lt_xmod_t *x)
 
     assert(x != NULL);
     g = x->gen;
-    memset(x, 0, offsetof(lt_xmod_t, slot));
-    memset(x->lat, 0, offsetof(lt_xmod_t, rlv) - offsetof(lt_xmod_t, lat));
+    x->clen = 0u;
+    memset(x->lat, 0, sizeof x->lat);
+    memset(&x->nfix, 0, offsetof(lt_xmod_t, rlv) - offsetof(lt_xmod_t, nfix));
     memset(&x->nsld, 0, sizeof *x - offsetof(lt_xmod_t, nsld));
     x->gen = g + 1u;
 }
@@ -2984,17 +3021,16 @@ lt_xemit(lt_xmod_t *x, const lt_blk_t *b)
     int      dbg = lt_dbon();
 
     if (!sized(b)) return LT_EFULL;
-    if (lt_bfix(b) != LT_OK) return LT_EHOLE;
-    if (lt_bdef(b) != LT_OK) return LT_EHOLE;
+    if (lt_bfix(b) != LT_OK || lt_bdef(b) != LT_OK) return LT_EHOLE;
 
-    x->rdv  = (uint32_t)lt_blsk(b);
+    x->gath = (uint32_t)lt_blsk(b);
+    x->rdv  = x->gath | (uint32_t)lt_bbsk(b);
     x->wide = (uint32_t)(wideok(b) && dbg == 0 && trc == 0);
     frame(x, b);
     if (x->nbar > LT_MAX_XBAR)
         return LT_WHY(LT_W_TOOBAR, LT_EFULL, NULL, 0u, x->nbar, LT_MAX_XBAR);
     if (x->stride > LT_MAX_XSLAB) return LT_EFULL;
     if (x->wide != 0u) return xwide(x, b);
-    x->kbar = 0u;
     x->edep = 0u;
     x->rgon = (uint32_t)(dbg == 0);
     x->fenc = (uint32_t)(dbg != 0);
@@ -3008,6 +3044,7 @@ lt_xemit(lt_xmod_t *x, const lt_blk_t *b)
     lane = looph(x, &done);
 
     for (uint32_t i = 0; i < b->nins; i++) {
+        if (!room(x)) return LT_EFULL;
         marks(x, b, i);
         if (dbg) stopck(x, i);
         x->opix = i;
@@ -3031,7 +3068,7 @@ lt_xemit(lt_xmod_t *x, const lt_blk_t *b)
 
     if (x->edep != 0u)
         return LT_WHY(LT_W_EXECBAL, LT_EBAD, NULL, 0u, x->edep, 0u);
-    if (x->kbar != x->nbar)
-        return LT_WHY(LT_W_BARBAL, LT_EBAD, NULL, 0u, x->kbar, x->nbar);
+    if (x->kbar + x->kbr != x->nbar)
+        return LT_WHY(LT_W_BARBAL, LT_EBAD, NULL, 0u, x->kbar + x->kbr, x->nbar);
     return (x->nerr == 0u) ? LT_OK : LT_EBAD;
 }
