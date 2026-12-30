@@ -785,3 +785,61 @@ emu17(void)
     PASS();
 }
 TH_REG("emu", 17, "a lane that reaches a load after the others keeps what it loaded", emu17)
+
+/* ---- Lanes that never came to the vote ---- */
+
+static const char *const VOTE =
+    ".version 7.0\n"
+    ".target sm_80\n"
+    ".address_size 64\n"
+    ".visible .entry vote(.param .u64 pout)\n"
+    "{\n"
+    "    .reg .pred %p<4>;\n"
+    "    .reg .b32 %r<4>;\n"
+    "    .reg .b64 %rd<4>;\n"
+    "    ld.param.u64 %rd1, [pout];\n"
+    "    mov.u32 %r1, %tid.x;\n"
+    "    mul.wide.u32 %rd2, %r1, 4;\n"
+    "    add.s64 %rd3, %rd1, %rd2;\n"
+    "    and.b32 %r2, %r1, 1;\n"
+    "    mov.u32 %r3, 5;\n"
+    "    setp.eq.u32 %p1, %r2, 1;\n"
+    "    vote.sync.any.pred %p2, %p1, -1;\n"
+    "    @!%p1 bra $L_out;\n"
+    "    vote.sync.all.pred %p3, %p1, -1;\n"
+    "    @!%p3 bra $L_out;\n"
+    "    mov.u32 %r3, 21;\n"
+    "$L_out:\n"
+    "    mov.u32 %r2, 0;\n"
+    "    st.global.u32 [%rd3], %r3;\n"
+    "    ret;\n"
+    "}\n";
+
+static uint32_t VOUT[64];
+
+static int
+vrun(int emu)
+{
+    if (lt_pmod(&PMOD, VOTE, (uint32_t)strlen(VOTE)) != LT_OK) return 0;
+    if (lt_emptx(&E, &B, &PMOD, 0u) != LT_OK) return 0;
+    if (lt_ivini(&VM, &B) != LT_OK) return 0;
+    memset(VOUT, 0, sizeof VOUT);
+    memset(&LN, 0, sizeof LN);
+    LN.lsz[0] = 64u;
+    LN.gsz[0] = 1u;
+    LN.arg[0] = (uint64_t)(uintptr_t)VOUT;
+    E.seed    = 1u;
+    return (emu ? lt_emrun(&E, &VM, &LN) : lt_ivrun(&VM, &LN)) == LT_OK;
+}
+
+static void
+emu18(void)
+{
+    for (int emu = 0; emu < 2; emu++) {
+        CHECK(vrun(emu));
+        for (uint32_t i = 0u; i < 64u; i++) CHEQ(VOUT[i], (i & 1u) ? 21u : 5u);
+    }
+    CHEQ(E.nfnd, 0u);
+    PASS();
+}
+TH_REG("emu", 18, "a vote inside a branch counts only the lanes that took it", emu18)

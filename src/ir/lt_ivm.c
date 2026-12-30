@@ -1438,12 +1438,20 @@ wlane(const lt_ivm_t *m, lt_lnch_t *l, uint32_t pc)
         l->xa   = (uint64_t)n->imm;
     }
     for (uint32_t k = 0u; k < ST.nlan; k++) {
-        if (ST.done[k] != 0u || ST.pc[k] != pc) { out[k] = 0u; continue; }
+        if (ST.done[k] == 0u && ST.pc[k] == pc) continue;
+        out[k] = rdsl(m, l, k, m->xexo);
+        wrsl(m, l, k, m->xexo, 0u);
+    }
+    for (uint32_t k = 0u; k < ST.nlan; k++) {
+        if (ST.done[k] != 0u || ST.pc[k] != pc) continue;
         l->xcur = k;
         out[k]  = lt_lane(l);
     }
     for (uint32_t k = 0u; k < ST.nlan; k++) {
-        if (ST.done[k] != 0u || ST.pc[k] != pc) continue;
+        if (ST.done[k] != 0u || ST.pc[k] != pc) {
+            wrsl(m, l, k, m->xexo, out[k]);
+            continue;
+        }
         wrv(m, l, k, n->a[0], n->ty, out[k]);
         ST.pc[k] = pc + 1u;
     }
