@@ -2877,8 +2877,9 @@ lt_xini(lt_xmod_t *x)
 
     assert(x != NULL);
     g = x->gen;
-    memset(x, 0, offsetof(lt_xmod_t, slot));
-    memset(x->lat, 0, offsetof(lt_xmod_t, rlv) - offsetof(lt_xmod_t, lat));
+    x->clen = 0u;
+    memset(x->lat, 0, sizeof x->lat);
+    memset(&x->nfix, 0, offsetof(lt_xmod_t, rlv) - offsetof(lt_xmod_t, nfix));
     memset(&x->nsld, 0, sizeof *x - offsetof(lt_xmod_t, nsld));
     x->gen = g + 1u;
 }
