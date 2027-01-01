@@ -123,7 +123,7 @@ export interface OptCatalogue {
 
 /** Static refusal code entry from `spec/why/codes.spec`. */
 export interface WhyCodeMeta {
-  /** Numeric refusal reason ID (`1..318`). */
+  /** Numeric refusal reason ID (from `1`). */
   readonly code: number;
   /** Symbolic `W_*` refusal identifier. */
   readonly name: string;
@@ -147,7 +147,7 @@ export interface ProvenanceRow {
 
 /** Complete refusal and provenance catalogue returned by `ltw_whys`. */
 export interface WhyCatalogue {
-  /** All 318 numbered refusal definitions. */
+  /** All the numbered refusal definitions. */
   readonly codes: readonly WhyCodeMeta[];
   /** Hardware provenance table citations. */
   readonly provenance: readonly ProvenanceRow[];
