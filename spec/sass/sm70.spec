@@ -196,10 +196,10 @@ insn f2fp       op=0x03e alu 1,4,5,6 srcs 0,1,2      in sm80..  dst=23:16 h1=72 
 
 insn i2fc       op=0x045 alu 1,5,6   srcs 1     mods in sm86..  dst=23:16 sgn=74 dsz=76:75 rnd=79:78 ssz=85:84
 
-insn ldg        op=0x381 fixed  in sm70..sm70  dst=23:16 ra=31:24 e=72 off=63:40 pd=83:81 ty=75:73 sco=78:77 ord=80:79 ev=86:84 ub=91
+insn ldg        op=0x381 fixed  in sm70..sm75  dst=23:16 ra=31:24 e=72 off=63:40 pd=83:81 ty=75:73 sco=78:77 ord=80:79 ev=86:84 ub=91
 insn ldg        op=0x981 fixed  in sm75..sm75  dst=23:16 ra=31:24 e=90 ur=37:32 ue=72 rp=66:64 rpn=67 off=63:40 pd=83:81 ty=75:73 sco=78:77 ord=80:79 ev=86:84 ub=91
 insn ldg        op=0x981 fixed  in sm80..      dst=23:16 ra=31:24 e=90 ur=37:32 ue=72 rp=66:64 rpn=67 off=63:40 pd=83:81 ty=75:73 ord=80:77 ev=86:84 ub=91
-insn stg        op=0x386 fixed  in sm70..sm70  ra=31:24 e=72 rb=39:32 off=63:40 ty=75:73 sco=78:77 ord=80:79 ev=86:84 ub=91
+insn stg        op=0x386 fixed  in sm70..sm75  ra=31:24 e=72 rb=39:32 off=63:40 ty=75:73 sco=78:77 ord=80:79 ev=86:84 ub=91
 insn stg        op=0x986 fixed  in sm75..sm75  ra=31:24 e=90 ur=69:64 ue=72 rb=39:32 off=63:40 ty=75:73 sco=78:77 ord=80:79 ev=86:84 ub=91
 insn stg        op=0x986 fixed  in sm80..      ra=31:24 e=90 ur=69:64 ue=72 rb=39:32 off=63:40 ty=75:73 ord=80:77 ev=86:84 ub=91
 insn ldl        op=0x983 fixed  in sm70..sm70  dst=23:16 ra=31:24 ev=86:84 ty=75:73 off=63:40 ub=91
@@ -265,7 +265,7 @@ insn ldcg       op=0x8b8 fixed  in sm75..  udst=21:16 ur=29:24 woff=69:38 ty=75:
 
 insn atomgc     op=0x3a9 fixed  in sm70..sm75  dst=23:16 ra=31:24 e=72 rb=39:32 off=63:40 rc=71:64 aty=75:73 sco=78:77 ord=80:79 pd=83:81 ev=86:84
 insn atomgc     op=0x3a9 fixed  in sm80..      dst=23:16 ra=31:24 e=72 rb=39:32 off=63:40 rc=71:64 aty=75:73 ord=80:77 pd=83:81 ev=86:84
-insn satom      op=0x38c fixed  in sm70..sm70  dst=23:16 ra=31:24 rb=39:32 off=63:40 aty=75:73 str=79:78 aop=90:87
+insn satom      op=0x38c fixed  in sm70..sm75  dst=23:16 ra=31:24 rb=39:32 off=63:40 aty=75:73 str=79:78 aop=90:87
 insn satom      op=0x98c fixed  in sm75..      dst=23:16 ra=31:24 rb=39:32 off=63:40 ur=69:64 aty=75:73 str=79:78 aop=90:87 ub=91
 insn satomc     op=0x38d fixed  in sm70..      dst=23:16 ra=31:24 rb=39:32 off=63:40 rc=71:64 aty=75:73 str=79:78
 
