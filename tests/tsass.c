@@ -238,7 +238,12 @@ static void sass07(void)
     CHEQI(I.on[LT_SN_UR], 0);
     CHEQI(I.f[LT_SN_SCO], 2);
     CHEQI(I.f[LT_SN_ORD], 2);
-    CHEQI(dec(LT_S_SM75), LT_EHOLE);
+    CHEQI(dec(LT_S_SM75), LT_OK);
+    CHSTR(I.mnem, "ldg");
+    CHEQI(I.f[LT_SN_E], 1);
+    CHEQI(I.on[LT_SN_UR], 0);
+    CHEQI(I.f[LT_SN_SCO], 2);
+    CHEQI(I.f[LT_SN_ORD], 2);
     CHEQI(dec(LT_S_SM89), LT_OK);
     CHSTR(I.mnem, "ldg");
     CHEQI(I.f[LT_SN_E], 1);
@@ -272,7 +277,7 @@ static void sass07(void)
     CHEQI(I.f[LT_SN_ORD], 0xA);
     PASS();
 }
-TH_REG("sass", 7, "ldg changes opcode at sm75 and order field at sm80", sass07)
+TH_REG("sass", 7, "ldg gains an opcode at sm75 and changes its order field at sm80", sass07)
 
 static void sass08(void)
 {
@@ -695,7 +700,8 @@ static void sass18(void)
     put(73, 72, 1);
     put(83, 81, 7);
     put(89, 87, 7);
-    CHEQI(dec(LT_S_SM75), LT_EHOLE);
+    CHEQI(dec(LT_S_SM70), LT_EHOLE);
+    CHEQI(dec(LT_S_SM75), LT_OK);
     CHEQI(dec(LT_S_SM80), LT_OK);
     CHEQI(dec(LT_S_SM89), LT_OK);
     CHSTR(I.mnem, "voteu");
@@ -792,3 +798,34 @@ static void sass20(void)
     PASS();
 }
 TH_REG("sass", 20, "a field says who named it, which is not always who named the instruction", sass20)
+
+static void sass21(void)
+{
+    static const struct { uint32_t op; const char *mnem; } T[] = {
+        { 0x208, "fsel" },  { 0x214, "sad" },     { 0x215, "vabsd4" },
+        { 0x238, "i2i" },   { 0x239, "i2ip" },    { 0x2a4, "uimad" },
+        { 0x2a5, "uimad64" }, { 0x2bd, "uflo" },  { 0x2bf, "upopc" },
+        { 0x302, "fdivchk" }, { 0x31c, "barred" }, { 0x801, "pmevent" },
+        { 0x886, "voteu" }, { 0x943, "call" },    { 0x949, "brx" },
+        { 0x950, "ret" },   { 0x95c, "bpt" },
+    };
+
+    for (uint32_t k = 0; k < sizeof T / sizeof T[0]; k++) {
+        clr();
+        put(11, 0, T[k].op);
+        CHEQI(dec(LT_S_SM70), LT_EHOLE);
+        CHEQI(dec(LT_S_SM75), LT_OK);
+        CHSTR(I.mnem, T[k].mnem);
+        CHEQI(dec(LT_S_SM80), LT_OK);
+        CHSTR(I.mnem, T[k].mnem);
+    }
+
+    clr();
+    put(11, 0, 0x942);
+    put(19, 16, 3);
+    CHEQI(dec(LT_S_SM70), LT_OK);
+    CHSTR(I.mnem, "break");
+    CHEQI(I.f[LT_SN_BAR], 3);
+    PASS();
+}
+TH_REG("sass", 21, "turing divides, calls and breaks with the same words ampere does", sass21)
