@@ -19,6 +19,7 @@
 #include "lt_spv.h"
 #include "lt_vk.h"
 #include "lt_why.h"
+#include "lt_xlat.h"
 #include <string.h>
 #include <math.h>
 
@@ -2017,14 +2018,19 @@ TH_REG("gst", 37, "every host takes the gfx942 MFMA, matrix hardware or not", gs
 
 static void gst38(void)
 {
+    NEEDX86();
+    fmseed(16u, 16u);
     lt_wclr();
-    CHNE(fmlower(&B, "mfma_half"), LT_OK);
-    CHEQ(fmwhy(), (uint32_t)LT_W_MATEXEC);
-    printf("  %s\n", lt_wtext((uint16_t)LT_W_MATEXEC));
-    lt_wclr();
+    CHEQI(fmlower(&B, "mfma_half"), LT_OK);
+    CHEQ(lt_wn(), 0u);
+    lt_xini(&X); CHEQI(lt_xemit(&X, &B), LT_OK);
+    CHECK(fmx86());
+    /* per cdna3-isa 7.1.2 */
+    for (uint32_t l = 0; l < FM_W; l++)
+        CHEQX(mbits(FMO[l * 4u]), mbits(FMR[4u * (l / 16u) * 16u + l % 16u]));
     PASS();
 }
-TH_REG("gst", 38, "an MFMA under a narrowed wave refuses rather than gates it", gst38)
+TH_REG("gst", 38, "an MFMA under a narrowed wave has every lane all the same", gst38)
 
 static int32_t FMI[FM_E];
 static uint8_t FMC[FM_W * 4u], FMD[FM_W * 4u];
@@ -3053,3 +3059,231 @@ static void gst58(void)
     PASS();
 }
 TH_REG("gst", 58, "gfx1100 states no fragment of its own, so it refuses", gst58)
+
+/* ---- EXEC as a value, and addresses made from the PC ---- */
+
+#define XM_W  64u
+
+static uint32_t XIN[XM_W], XOUT[XM_W];
+static uint8_t  XSEG[LT_MAX_GDAT] __attribute__((aligned(64)));
+static uint8_t  XMEM[32768] __attribute__((aligned(4096)));
+static uint8_t  XSCR[XM_W * 16u];
+static lt_gkd_t XKD;
+
+static uint32_t xmbit(uint64_t m, uint32_t l)
+{
+    return (uint32_t)(m >> l) & 1u;
+}
+
+static int xmgo(uint64_t gmem)
+{
+    static uint64_t k[2];
+
+    k[0] = (uint64_t)(uintptr_t)XIN;
+    k[1] = (uint64_t)(uintptr_t)XOUT;
+    memset(XOUT, 0xA5, sizeof XOUT);
+    memset(XSCR, 0, sizeof XSCR);
+    lt_xini(&X);
+    if (lt_xemit(&X, &B) != LT_OK || X.nerr != 0u) return 0;
+    memset(&LN, 0, sizeof LN);
+    LN.lsz[0] = XM_W; LN.lsz[1] = 1u; LN.lsz[2] = 1u;
+    LN.gsz[0] = 1u;   LN.gsz[1] = 1u; LN.gsz[2] = 1u;
+    LN.arg[0] = (uint64_t)(uintptr_t)k;
+    LN.gmem   = gmem;
+    return lt_xrun(&X, &LN) == LT_OK;
+}
+
+/* Out of the object, the way latimer run has it. */
+static int xmrun(const char *nm)
+{
+    uint32_t n = rdbin("tests/kernels/mask_942.hsaco", IMG, sizeof IMG);
+
+    for (uint32_t l = 0u; l < XM_W; l++) XIN[l] = l * 0x9E3779B1u >> 7;
+    lt_wclr();
+    if (n == 0u || lt_load(&M, IMG, n) != LT_OK) return 0;
+    if (lt_gkd(&XKD, &M, nm) != LT_OK) return 0;
+    lt_bini(&B);
+    lt_vini(&VM);
+    lt_glini(&GW, &B, &VM, LT_G_GFX942);
+    lt_glvw(&GW, &M, IMG, n, XKD.code);
+    if (lt_gkern(&GW, IMG + XKD.code, XKD.size, &XKD) != LT_OK) {
+        prwhy();
+        return 0;
+    }
+    memcpy(XSEG, B.gdat, B.gmem);
+    return xmgo((uint64_t)(uintptr_t)XSEG) && lt_wn() == 0u;
+}
+
+/* One bit of a mask in, one of the other, one out. */
+static uint32_t xmfn(uint32_t f, uint32_t a, uint32_t b)
+{
+    switch (f) {
+    case 0u: return a & b;
+    case 1u: return a | b;
+    case 2u: return a ^ b;
+    case 3u: return b & (a ^ 1u);
+    case 4u: return b | (a ^ 1u);
+    case 5u: return (a & b) ^ 1u;
+    case 6u: return (a | b) ^ 1u;
+    case 7u: return a ^ b ^ 1u;
+    case 8u: return a & (b ^ 1u);
+    default: return a | (b ^ 1u);
+    }
+}
+
+static void gst59(void)
+{
+    /* per cdna3-isa 12.3 */
+    static const struct { const char *nm; uint8_t f; uint8_t wr; } C[12] = {
+        { "x_and", 0u, 0u },   { "x_or", 1u, 0u },    { "x_xor", 2u, 0u },
+        { "x_andn2", 3u, 0u }, { "x_orn2", 4u, 0u },  { "x_nand", 5u, 0u },
+        { "x_nor", 6u, 0u },   { "x_xnor", 7u, 0u },  { "x_andn1", 8u, 0u },
+        { "x_orn1", 9u, 0u },  { "x_wr1", 8u, 1u },   { "x_wr2", 3u, 1u }
+    };
+
+    NEEDX86();
+    for (uint32_t k = 0u; k < 12u; k++) {
+        CHECK(xmrun(C[k].nm));
+        for (uint32_t l = 0u; l < XM_W; l++) {
+            uint32_t a = XIN[l] & 1u, b = XIN[l] >> 1 & 1u;
+            uint32_t e = xmfn(C[k].f, a, b);
+
+            CHEQX(XOUT[l], e | (C[k].wr != 0u ? e : a) << 1);
+        }
+    }
+    PASS();
+}
+TH_REG("gst", 59, "every gfx9 saveexec and wrexec leaves the lanes it should and saves the mask it should", gst59)
+
+static void gst60(void)
+{
+    static const struct { const char *nm; uint8_t f; } C[9] = {
+        { "y_and", 0u },  { "y_or", 1u },   { "y_xor", 2u },  { "y_andn2", 8u },
+        { "y_orn2", 9u }, { "y_nand", 5u }, { "y_nor", 6u },  { "y_xnor", 7u },
+        { "y_rev", 3u }
+    };
+
+    NEEDX86();
+    for (uint32_t k = 0u; k < 9u; k++) {
+        CHECK(xmrun(C[k].nm));
+        for (uint32_t l = 0u; l < XM_W; l++)
+            CHEQX(XOUT[l], xmfn(C[k].f, XIN[l] & 1u, XIN[l] >> 1 & 1u));
+    }
+    CHECK(xmrun("y_imm"));
+    for (uint32_t l = 0u; l < XM_W; l++)
+        CHEQX(XOUT[l], XIN[l] & xmbit(0x3Cu, l));
+    PASS();
+}
+TH_REG("gst", 60, "a scalar bitwise operation into EXEC takes it a lane at a time", gst60)
+
+static void gst61(void)
+{
+    uint32_t first = XM_W;
+
+    NEEDX86();
+    CHECK(xmrun("m_inv"));
+    for (uint32_t l = 0u; l < XM_W; l++) CHEQX(XOUT[l], (XIN[l] & 3u) ^ 3u);
+    CHECK(xmrun("m_cmp"));
+    for (uint32_t l = 0u; l < XM_W; l++)
+        CHEQX(XOUT[l], XIN[l] & XIN[l] >> 1 & 1u);
+    CHECK(xmrun("m_loop"));
+    for (uint32_t l = 0u; l < XM_W; l++)
+        CHEQX(XOUT[l], (XIN[l] & 1u) != 0u ? XIN[l] >> 2 & 63u : 0u);
+    CHECK(xmrun("m_first"));
+    for (uint32_t l = XM_W; l > 0u; l--)
+        if ((XIN[l - 1u] & 1u) != 0u) first = l - 1u;
+    CHECK(first != 0u && first != XM_W);
+    for (uint32_t l = 0u; l < XM_W; l++) CHEQX(XOUT[l], XIN[first] + 1u);
+    PASS();
+}
+TH_REG("gst", 61, "a turned mask, a narrowed compare, a pending loop and the first lane on", gst61)
+
+static void gst62(void)
+{
+    uint32_t n = 0u;
+
+    NEEDX86();
+    CHECK(xmrun("m_count"));
+    for (uint32_t l = 0u; l < XM_W; l++) {
+        uint64_t t = ((uint64_t)1u << l) - 1u;
+        uint32_t d = (uint32_t)__builtin_popcount(XIN[l] & (uint32_t)t)
+                   + (uint32_t)__builtin_popcount(XIN[l] & (uint32_t)(t >> 32));
+
+        CHEQX(XOUT[l], ((XIN[l] & 1u) != 0u ? n : 0u) | l << 8 | d << 16);
+        n += XIN[l] >> 1 & 1u;
+    }
+    PASS();
+}
+TH_REG("gst", 62, "v_mbcnt counts a constant, a register and VCC, lanes off and all", gst62)
+
+static void gst63(void)
+{
+    NEEDX86();
+    CHECK(xmrun("m_scr"));
+    for (uint32_t l = 0u; l < XM_W; l++) CHEQX(XOUT[l], XIN[l] + l);
+    PASS();
+}
+TH_REG("gst", 63, "scratch with both address registers off is the offset alone", gst63)
+
+static void xmcall(void)
+{
+    static const uint32_t T[8] = { 3u, 1u, 4u, 1u, 5u, 9u, 2u, 6u };
+
+    for (uint32_t l = 0u; l < XM_W; l++) {
+        uint32_t on = XIN[l] & 1u, b = XIN[l] >> 1 & 1u;
+
+        CHEQX(XOUT[l], on == 0u ? 0u
+                     : 0x20000u + (b == 0u ? 0x200u : 0u) + T[XIN[l] & 7u]);
+    }
+}
+
+static void gst64(void)
+{
+    static lt_xreq_t q;
+    static lt_gkd_t  kd;
+    uint32_t         span = 0u, kva = 0u;
+
+    NEEDX86();
+    CHECK(xmrun("p_call"));
+    xmcall();
+
+    /* Laid out as a loader leaves it, with nothing but the address. */
+    memset(XMEM, 0, sizeof XMEM);
+    for (uint32_t k = 0u; k < M.nsect; k++) {
+        const lt_sect_t *s = &M.sects[k];
+
+        if ((s->flags & 2u) == 0u || s->type != 1u) continue;
+        CHECK(s->addr + s->size <= sizeof XMEM);
+        memcpy(XMEM + s->addr, IMG + s->off, (size_t)s->size);
+        if (XKD.code >= s->off && XKD.code - s->off < s->size)
+            kva = (uint32_t)(s->addr + XKD.code - s->off);
+    }
+    CHNE(kva, 0u);
+    CHEQI(lt_gspan(XMEM + kva, (uint32_t)sizeof XMEM - kva, 0u, XKD.size,
+                   LT_G_GFX942, &span), LT_OK);
+    CHECK(span > XKD.size);
+    memset(&q, 0, sizeof q);
+    kd     = XKD;
+    q.isa  = LT_ISA_GCN;
+    q.tgt  = (uint32_t)LT_G_GFX942;
+    q.name = "p_call";
+    q.code = XMEM + kva;
+    q.n    = span;
+    q.gkd  = &kd;
+    if (lt_xfrsh(&B, &q) != LT_OK) prwhy();
+    CHEQI(lt_xfrsh(&B, &q), LT_OK);
+    CHEQ(B.gmem, 0u);
+    CHECK(xmgo((uint64_t)(uintptr_t)(XMEM + kva)));
+    xmcall();
+
+    /* And with no object and no address there is nothing to point at. */
+    lt_bini(&B);
+    lt_vini(&VM);
+    lt_glini(&GW, &B, &VM, LT_G_GFX942);
+    lt_wclr();
+    CHNE(lt_gkern(&GW, IMG + XKD.code, XKD.size, &XKD), LT_OK);
+    CHEQ(fmwhy(), (uint32_t)LT_W_PCDATA);
+    lt_wclr();
+    PASS();
+}
+TH_REG("gst", 64, "a call and a table reached from the PC answer from an object and from memory", gst64)

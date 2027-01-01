@@ -335,5 +335,6 @@
 #define LT_W_EMRACE    413u
 #define LT_W_EMWWR     414u
 #define LT_W_EMWILD    415u
+#define LT_W_PCDATA    416u
 
 #endif

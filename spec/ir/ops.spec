@@ -671,10 +671,10 @@
 # operation runs under it, and a definition is gated in all seven hosts.
 #
 # So a matmul the guest reaches with a narrowing live refuses with
-# matexec. Not because nobody knows, but because the answer is known to
-# be the one shape the IR has no word for, and computing the gated
-# version would be wrong rather than merely narrow. The wave whole is the
-# case that lowers, and it is the case a GEMM inner loop is in.
+# matexec, because computing the gated version would be wrong rather than
+# merely narrow. A front end that keeps EXEC as a value opens the wave for
+# the matmul and narrows it again after, and the GCN one lowers a kernel
+# that way when its exec stack will not do.
 
 # A shuffle that keeps its own word. shflown.
 #

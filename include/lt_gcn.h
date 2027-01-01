@@ -28,6 +28,9 @@
 #define LT_GS_WORDS   4u
 #define LT_GF_WORDS   (((uint32_t)LT_GF_COUNT + 63u) / 64u)
 #define LT_MAX_GNAME  16u
+#define LT_MAX_GPCR   4u
+#define LT_MAX_GFRM   4u
+#define LT_MAX_GCAL   32u
 
 /* ---- Instruction flags ---- */
 
@@ -290,7 +293,24 @@ typedef struct {
     uint32_t    ndep;
     int32_t     mask[LT_MAX_GMASK];
     uint8_t     pdep[LT_MAX_GMASK];
+    uint8_t     psrc[LT_MAX_GMASK];
 } lt_gfwd_t;
+
+typedef struct {
+    int64_t     off;     /* from the kernel's first byte */
+    uint32_t    lit;
+    uint8_t     reg;
+    uint8_t     st;
+} lt_gpcr_t;
+
+typedef struct {
+    uint32_t    lo;
+    uint32_t    hi;
+    uint32_t    ret;
+    uint32_t    id;
+    uint32_t    sd;
+    lt_xtg_t    tg;
+} lt_gfrm_t;
 
 typedef struct {
     lt_blk_t   *b;
@@ -299,6 +319,7 @@ typedef struct {
     int32_t     mask[LT_MAX_GMASK];
     uint32_t    nmask;
     uint8_t     pdep[LT_MAX_GMASK];
+    uint8_t     psrc[LT_MAX_GMASK];
     uint32_t    ndep;
     uint32_t    sm[LT_GS_WORDS];
     lt_xtg_t    tg;
@@ -306,6 +327,27 @@ typedef struct {
     uint32_t    nfw;
     uint8_t     dead;
     uint8_t     ieee;
+
+    uint8_t     trk;     /* EXEC is a value of its own */
+    uint8_t     turn;    /* something here takes a complement */
+    uint8_t     pair;    /* something here reads a mask as 64 bits */
+    uint8_t     open;
+    uint8_t     all;     /* nothing has narrowed EXEC yet */
+    uint32_t    xlim;
+
+    const uint8_t  *vw;
+    const lt_img_t *img;
+    uint32_t    vn;
+    uint32_t    vk;
+    uint8_t     live;    /* the launch hands over the kernel's own address */
+    uint8_t     praw;
+    uint64_t    dlo;
+    uint64_t    dhi;
+    lt_gpcr_t   pc[LT_MAX_GPCR];
+    uint32_t    npc;
+    lt_gfrm_t   fr[LT_MAX_GFRM];
+    uint32_t    nfr;
+    uint32_t    ncal;
 } lt_glow_t;
 
 /* ---- src/fe/gcn ---- */
@@ -320,6 +362,10 @@ lt_res_t  lt_gkd(lt_gkd_t *kd, const lt_img_t *img, const char *name);
 lt_res_t  lt_gprm(lt_kprm_t *kp, const lt_img_t *img, const char *name);
 
 void      lt_glini(lt_glow_t *g, lt_blk_t *b, lt_vmap_t *vm, lt_gtgt_t tgt);
+void      lt_glvw(lt_glow_t *g, const lt_img_t *img, const uint8_t *vw,
+                  uint32_t n, uint32_t at);
+lt_res_t  lt_gspan(const uint8_t *vw, uint32_t n, uint32_t at, uint32_t size,
+                   lt_gtgt_t tgt, uint32_t *out);
 lt_res_t  lt_glow(const lt_inst_t *i, lt_gtgt_t tgt, lt_lrule_t *out);
 lt_res_t  lt_glowx(const lt_glow_t *g, const lt_inst_t *i, lt_lrule_t *out);
 lt_res_t  lt_gemit(lt_glow_t *g, const lt_inst_t *i, uint32_t at);

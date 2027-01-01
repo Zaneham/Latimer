@@ -55,11 +55,24 @@ static const char *gname(guest_t g)
     return "unknown";
 }
 
+/* A refusal points at a name its caller may have on the stack, and the table
+   is printed long after that has gone. */
+static const char *keep(char *to, const char *what)
+{
+    assert(to != NULL);
+    assert(LT_MAX_NAME > 1u);
+
+    if (what == NULL) return NULL;
+    (void)snprintf(to, LT_MAX_NAME, "%s", what);
+    return to;
+}
+
 /* ============================ SASS ================================= */
 
 typedef struct {
     uint16_t    code;
     const char *what;
+    char        name[LT_MAX_NAME];
     uint32_t    key;
     uint32_t    a;
     uint32_t    b;
@@ -94,7 +107,7 @@ static void tally_s(const lt_wrec_t *r)
     if (NBKT_S >= SC_MAX_BKT) return;
 
     BKT_S[NBKT_S].code = r->code;
-    BKT_S[NBKT_S].what = r->what;
+    BKT_S[NBKT_S].what = keep(BKT_S[NBKT_S].name, r->what);
     BKT_S[NBKT_S].key  = key;
     BKT_S[NBKT_S].a    = r->a;
     BKT_S[NBKT_S].b    = r->b;
@@ -363,6 +376,7 @@ static void report_s(void)
 typedef struct {
     uint16_t    code;
     const char *what;
+    char        name[LT_MAX_NAME];
     uint32_t    key;
     uint32_t    a;
     uint32_t    b;
@@ -403,7 +417,7 @@ static void tally_g(const lt_wrec_t *r)
     if (NBKT_G >= SC_MAX_BKT) return;
 
     BKT_G[NBKT_G].code = r->code;
-    BKT_G[NBKT_G].what = r->what;
+    BKT_G[NBKT_G].what = keep(BKT_G[NBKT_G].name, r->what);
     BKT_G[NBKT_G].key  = key;
     BKT_G[NBKT_G].a    = r->a;
     BKT_G[NBKT_G].b    = r->b;
@@ -480,10 +494,38 @@ static void shape_g(const char *name)
     G_LNCH++;
 }
 
+static uint32_t ninst(const uint8_t *c, uint32_t size, lt_gtgt_t t)
+{
+    uint32_t at = 0u, k = 0u;
+
+    for (uint32_t n = 0u; n < size / 4u && at < size; n++) {
+        uint32_t w[LT_MAX_GDW + 1u];
+        uint32_t avail = (size - at) / 4u;
+        uint32_t take  = avail < LT_MAX_GDW + 1u ? avail : LT_MAX_GDW + 1u;
+
+        memcpy(w, c + at, take * 4u);
+        if (lt_gdec(&I_G, w, take, t) != LT_OK) return k;
+        at += I_G.len * 4u;
+        k++;
+    }
+    return k;
+}
+
+static lt_res_t full_g(const uint8_t *c, lt_gtgt_t t)
+{
+    lt_bini(&B);
+    lt_vini(&VM);
+    lt_glini(&GLW, &B, &VM, t);
+    lt_glvw(&GLW, &M, M.data, M.size, KD_G.code);
+    lt_wclr();
+    return lt_gkern(&GLW, c, KD_G.size, &KD_G);
+}
+
 static void kernel_g(const char *name, lt_gtgt_t t)
 {
     const uint8_t *c;
     uint32_t       bad = 0u;
+    lt_res_t       rc;
 
     G_KID++;
     lt_wclr();
@@ -497,17 +539,26 @@ static void kernel_g(const char *name, lt_gtgt_t t)
     lt_glini(&GLW, &B, &VM, t);
     lt_wclr();
 
-    if (lt_gpre(&GLW, &KD_G) != LT_OK) { note_g(); bad = 1u; }
-    bad += walk_g(c, KD_G.size, t);
-    if (bad != 0u) return;
+    /* The walk takes an instruction at a time, so a mask or a call that only
+       the whole kernel explains is not a refusal once the kernel goes in. */
+    rc  = full_g(c, t);
+    if (rc == LT_OK) {
+        uint32_t n = ninst(c, KD_G.size, t);
+        G_INS += n; G_DEC += n; G_LOW += n;
+    } else {
+        lt_bini(&B);
+        lt_vini(&VM);
+        lt_glini(&GLW, &B, &VM, t);
+        lt_glvw(&GLW, &M, M.data, M.size, KD_G.code);
+        GLW.trk = 1u;
+        lt_wclr();
+        if (lt_gpre(&GLW, &KD_G) != LT_OK) { note_g(); bad = 1u; }
+        bad += walk_g(c, KD_G.size, t);
+        if (bad != 0u) return;
+    }
     G_CLEAN++;
     TC[t]++;
-
-    lt_bini(&B);
-    lt_vini(&VM);
-    lt_glini(&GLW, &B, &VM, t);
-    lt_wclr();
-    if (lt_gkern(&GLW, c, KD_G.size, &KD_G) != LT_OK) { note_g(); return; }
+    if (rc != LT_OK) { (void)full_g(c, t); note_g(); return; }
     G_FULL++;
     shape_g(name);
 }
@@ -717,6 +768,7 @@ static void report_p(void)
 typedef struct {
     uint16_t    code;
     const char *what;
+    char        name[LT_MAX_NAME];
     uint32_t    key;
     uint32_t    a;
     uint32_t    b;
@@ -760,7 +812,7 @@ static void tally_t(const lt_wrec_t *r)
     if (NBKT_T >= SC_MAX_BKT) return;
 
     BKT_T[NBKT_T].code = r->code;
-    BKT_T[NBKT_T].what = r->what;
+    BKT_T[NBKT_T].what = keep(BKT_T[NBKT_T].name, r->what);
     BKT_T[NBKT_T].key  = key;
     BKT_T[NBKT_T].a    = r->a;
     BKT_T[NBKT_T].b    = r->b;

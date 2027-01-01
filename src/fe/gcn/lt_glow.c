@@ -24,6 +24,13 @@
 #define OP_LIT     255u
 #define OP_VGPR    256u
 
+/* ---- Sections ---- */
+
+#define ES_BITS    1u
+#define ES_BSS     8u
+#define ES_ALLOC   2u
+#define ES_CODE    4u
+
 static uint32_t snull(lt_gtgt_t t)
 {
     /* per llvm-mc flat_load_u8 */
@@ -108,6 +115,7 @@ static int32_t mask(lt_glow_t *g, uint32_t line)
     assert(g != NULL);
     assert(g->nmask <= LT_MAX_GMASK);
 
+    if (g->trk != 0u)   return lt_vget(g->vm, g->b, "exec_lo", 7u);
     if (g->nmask == 0u) return konst(g, 1, LT_IT_PRED, line);
     return g->mask[g->nmask - 1u];
 }
@@ -195,6 +203,94 @@ static int32_t inl(lt_glow_t *g, uint32_t code, lt_itype_t ty, uint32_t line)
     return LT_V_NONE;
 }
 
+/* ---- The bitwise operations ---- */
+
+typedef enum {
+    XF_MOV = 0, XF_NOT, XF_AND, XF_OR, XF_XOR, XF_ANDN, XF_ORN, XF_NAND,
+    XF_NOR, XF_XNOR, XF_SEL, XF_CMOV
+} xfn_t;
+
+typedef enum {
+    XK_SRC = 0,          /* two scalar sources */
+    XK_SAVE,             /* S0 and EXEC, and the old EXEC is kept */
+    XK_SAVR,             /* EXEC and S0, the other way about */
+    XK_WR,               /* as XK_SAVE, and the new EXEC is kept */
+    XK_WRR
+} xknd_t;
+
+typedef struct {
+    const char *name;
+    uint8_t     fn;
+    uint8_t     kind;
+} xop_t;
+
+enum { XO_NONE = 0, XO_OPEN, XO_SHUT };
+
+/* per cdna3-isa 12.3 */
+static const xop_t XOPS[] = {
+    { "s_mov",               XF_MOV,  XK_SRC  },
+    { "s_not",               XF_NOT,  XK_SRC  },
+    { "s_and",               XF_AND,  XK_SRC  },
+    { "s_or",                XF_OR,   XK_SRC  },
+    { "s_xor",               XF_XOR,  XK_SRC  },
+    { "s_andn2",             XF_ANDN, XK_SRC  },
+    { "s_and_not1",          XF_ANDN, XK_SRC  },
+    { "s_orn2",              XF_ORN,  XK_SRC  },
+    { "s_or_not1",           XF_ORN,  XK_SRC  },
+    { "s_nand",              XF_NAND, XK_SRC  },
+    { "s_nor",               XF_NOR,  XK_SRC  },
+    { "s_xnor",              XF_XNOR, XK_SRC  },
+    { "s_cselect",           XF_SEL,  XK_SRC  },
+    { "s_cmov",              XF_CMOV, XK_SRC  },
+    { "s_and_saveexec",      XF_AND,  XK_SAVE },
+    { "s_or_saveexec",       XF_OR,   XK_SAVE },
+    { "s_xor_saveexec",      XF_XOR,  XK_SAVE },
+    { "s_nand_saveexec",     XF_NAND, XK_SAVE },
+    { "s_nor_saveexec",      XF_NOR,  XK_SAVE },
+    { "s_xnor_saveexec",     XF_XNOR, XK_SAVE },
+    { "s_andn2_saveexec",    XF_ANDN, XK_SAVE },
+    { "s_and_not1_saveexec", XF_ANDN, XK_SAVE },
+    { "s_orn2_saveexec",     XF_ORN,  XK_SAVE },
+    { "s_or_not1_saveexec",  XF_ORN,  XK_SAVE },
+    { "s_andn1_saveexec",    XF_ANDN, XK_SAVR },
+    { "s_and_not0_saveexec", XF_ANDN, XK_SAVR },
+    { "s_orn1_saveexec",     XF_ORN,  XK_SAVR },
+    { "s_or_not0_saveexec",  XF_ORN,  XK_SAVR },
+    { "s_andn2_wrexec",      XF_ANDN, XK_WR   },
+    { "s_and_not1_wrexec",   XF_ANDN, XK_WR   },
+    { "s_andn1_wrexec",      XF_ANDN, XK_WRR  },
+    { "s_and_not0_wrexec",   XF_ANDN, XK_WRR  }
+};
+
+#define NXOPS ((uint32_t)(sizeof XOPS / sizeof XOPS[0]))
+
+static const xop_t *xop(const lt_inst_t *i)
+{
+    size_t n;
+
+    assert(i != NULL);
+    assert(i->mnem != NULL);
+
+    n = strlen(i->mnem);
+    if (n < 5u || (strcmp(i->mnem + n - 4u, "_b64") != 0
+                   && strcmp(i->mnem + n - 4u, "_b32") != 0)) return NULL;
+    n -= 4u;
+    for (uint32_t k = 0u; k < NXOPS; k++)
+        if (strlen(XOPS[k].name) == n
+            && memcmp(XOPS[k].name, i->mnem, n) == 0) return &XOPS[k];
+    return NULL;
+}
+
+static int wide(const lt_inst_t *i)
+{
+    size_t n = strlen(i->mnem);
+
+    assert(i != NULL);
+    assert(i->mnem != NULL);
+
+    return n > 4u && strcmp(i->mnem + n - 4u, "_b64") == 0;
+}
+
 /* ---- Operands ---- */
 
 static int32_t vreg(lt_glow_t *g, uint32_t n, lt_itype_t ty, uint32_t line)
@@ -210,6 +306,29 @@ static int32_t vreg(lt_glow_t *g, uint32_t n, lt_itype_t ty, uint32_t line)
     return named(g, "v", n);
 }
 
+/* Only a bitwise operation can take EXEC a lane at a time. Anything else that
+   reads it is counting or searching the whole mask. */
+static int xword(const lt_inst_t *i)
+{
+    assert(i != NULL);
+    assert(i->mnem != NULL && i->fmt != NULL);
+
+    return strncmp(i->fmt, "sop", 3u) == 0 && xop(i) == NULL;
+}
+
+static int32_t mword(lt_glow_t *g, uint32_t line)
+{
+    int32_t a[2];
+
+    assert(g != NULL);
+    assert(g->b != NULL);
+
+    if (g->trk == 0u) return LT_V_NONE;
+    a[0] = lt_bval(g->b);
+    a[1] = mask(g, line);
+    return emit(g, LT_IR_BALLOT, LT_IT_B64, a, 2u, 0, line);
+}
+
 static int32_t source(lt_glow_t *g, const lt_inst_t *i, uint32_t code,
                       lt_itype_t ty, uint32_t line)
 {
@@ -221,7 +340,9 @@ static int32_t source(lt_glow_t *g, const lt_inst_t *i, uint32_t code,
     if (code >= OP_VGPR) return vreg(g, code - OP_VGPR, ty, line);
     if (code == OP_LIT)  return w64 ? LT_V_NONE : konst(g, (int64_t)i->lit, ty, line);
     if (code >= 128u)    return inl(g, code, ty, line);
-    if (code == SG_EXECLO) return mask(g, line);
+    if (code == SG_EXECLO) return xword(i) ? mword(g, line) : mask(g, line);
+    if (code == SG_EXECLO + 1u && g->trk != 0u && !xword(i))
+        return konst(g, 0, ty, line);
     if (code == snil(g->tgt)) return konst(g, 0, ty, line);
 
     int32_t s = sgpr(g, code);
@@ -276,10 +397,13 @@ static int32_t dsad(lt_glow_t *g, const lt_inst_t *i, int want, lt_itype_t ty,
 
 static int32_t scad(lt_glow_t *g, const lt_inst_t *i, int want, uint32_t line)
 {
-    /* per rdna3-isa 11.2 */
+    /* The gfx1030 form with no register at all says so with EXEC_HI. */
+    /* per llvm-mc scratch_store_dword */
     uint32_t sa = i->f[LT_GF_SADDR];
-    int      sv = (sa != snull(g->tgt));
-    int      ve = lt_ghas(i, LT_GF_SVE) ? (i->f[LT_GF_SVE] != 0u) : !sv;
+    int      st = g->tgt > LT_G_GFX942 && g->tgt <= LT_G_GFX1030
+                  && sa == SG_EXECLO + 1u;
+    int      sv = (sa != snull(g->tgt)) && !st;
+    int      ve = lt_ghas(i, LT_GF_SVE) ? (i->f[LT_GF_SVE] != 0u) : !sv && !st;
     int64_t  o  = sext(i->f[LT_GF_OFFSET], i->fw[LT_GF_OFFSET]);
     int32_t  a[3];
 
@@ -393,6 +517,24 @@ static int smhas(const lt_glow_t *g, uint32_t n)
     return (g->sm[n >> 5] >> (n & 31u)) & 1u;
 }
 
+static int xvcc(const lt_inst_t *i)
+{
+    assert(i != NULL);
+    assert(i->mnem != NULL);
+
+    return lt_ghas(i, LT_GF_SRC0)
+        && i->f[LT_GF_SRC0] == SG_VCCLO
+                               + (strstr(i->mnem, "_hi_") != NULL ? 1u : 0u);
+}
+
+static int xbit(const lt_inst_t *i)
+{
+    assert(i != NULL);
+    assert(i->mnem != NULL);
+
+    return lt_ghas(i, LT_GF_SRC0) && i->f[LT_GF_SRC0] > SG_EXECLO + 1u;
+}
+
 static int xsave(const lt_glow_t *g, const lt_inst_t *i)
 {
     assert(i != NULL);
@@ -417,6 +559,8 @@ static int has_mod(const lt_glow_t *g, const lt_inst_t *i, const char *m,
     if (strcmp(m, "exec") == 0) return xdst(i);
     if (strcmp(m, "xall") == 0) return xall(i);
     if (strcmp(m, "xsrc") == 0) return xsrc0(i);
+    if (strcmp(m, "xvcc") == 0) return xvcc(i);
+    if (strcmp(m, "xbit") == 0) return xbit(i);
     if (strcmp(m, "xpop") == 0) return xpop(g, i);
     if (strcmp(m, "xsave") == 0) return xsave(g, i);
     if (strcmp(m, "nocout") == 0) return to_nil(i, t);
@@ -508,6 +652,21 @@ static int plain(const lt_inst_t *i)
     return s0 != 233u && s0 != 234u && s0 != 249u && s0 != 250u;
 }
 
+/* Each call lowers the callee afresh, so a label inside one is named for the
+   call as well as the address. */
+static int lname(const lt_glow_t *g, char *nm, uint32_t at)
+{
+    int k;
+
+    assert(g != NULL && nm != NULL);
+    assert(g->nfr <= LT_MAX_GFRM);
+
+    if (g->nfr == 0u) k = snprintf(nm, LT_MAX_GNAME, "L%x", at);
+    else              k = snprintf(nm, LT_MAX_GNAME, "C%x.%x",
+                                   g->fr[g->nfr - 1u].id, at);
+    return (k > 0 && (uint32_t)k < LT_MAX_GNAME) ? k : 0;
+}
+
 static int32_t label(lt_glow_t *g, const lt_inst_t *i, uint32_t at)
 {
     char    nm[LT_MAX_GNAME];
@@ -518,9 +677,8 @@ static int32_t label(lt_glow_t *g, const lt_inst_t *i, uint32_t at)
     assert(i->len > 0u);
 
     if (tgt < 0) return LT_L_NONE;
-    k = snprintf(nm, sizeof nm, "L%llx", (unsigned long long)tgt);
-    if (k <= 0 || (size_t)k >= sizeof nm) return LT_L_NONE;
-    return lt_bget(g->b, nm, (uint32_t)k);
+    k = lname(g, nm, (uint32_t)tgt);
+    return k > 0 ? lt_bget(g->b, nm, (uint32_t)k) : LT_L_NONE;
 }
 
 static uint32_t fidof(int16_t ref)
@@ -988,6 +1146,51 @@ static lt_res_t flip(lt_glow_t *g, uint32_t line)
     return LT_OK;
 }
 
+#define PS_ANY 255u
+
+/* The stack hands back the mask the last push kept, so a restore from any
+   other register is not a pop, and neither is an operation that leaves the
+   present EXEC out. */
+static lt_res_t paired(lt_glow_t *g, const lt_inst_t *i, uint32_t at)
+{
+    const xop_t *x = xop(i);
+    uint32_t     a, b, o;
+
+    assert(g != NULL && i != NULL);
+    assert(g->ndep <= LT_MAX_GMASK);
+
+    if (x == NULL || g->trk != 0u) return LT_OK;
+    if (x->kind == XK_SAVE && x->fn == XF_ANDN && g->ndep > 0u
+        && lt_ghas(i, LT_GF_SSRC0) && g->psrc[g->ndep - 1u] != PS_ANY
+        && g->psrc[g->ndep - 1u] != i->f[LT_GF_SSRC0])
+        return LT_WA(LT_W_BADEXEC, LT_EHOLE, i->mnem, at);
+    if (!xdst(i) || !lt_ghas(i, LT_GF_SSRC0)) return LT_OK;
+    a = i->f[LT_GF_SSRC0];
+    b = lt_ghas(i, LT_GF_SSRC1) ? i->f[LT_GF_SSRC1] : a;
+    if (x->fn == XF_AND || x->fn == XF_ANDN)
+        return a == SG_EXECLO ? LT_OK
+             : LT_WA(LT_W_BADEXEC, LT_EHOLE, i->mnem, at);
+    if (g->ndep == 0u || xall(i)) return LT_OK;
+    o = a == SG_EXECLO ? b : a;
+    if (x->fn != XF_MOV && a != SG_EXECLO && b != SG_EXECLO)
+        return LT_WA(LT_W_BADEXEC, LT_EHOLE, i->mnem, at);
+    if (g->psrc[g->ndep - 1u] != PS_ANY && g->psrc[g->ndep - 1u] != o)
+        return LT_WA(LT_W_BADEXEC, LT_EHOLE, i->mnem, at);
+    return LT_OK;
+}
+
+static void psave(lt_glow_t *g, const lt_inst_t *i)
+{
+    const xop_t *x = xop(i);
+
+    assert(g != NULL && i != NULL);
+    assert(g->ndep <= LT_MAX_GMASK);
+
+    if (x == NULL || x->kind != XK_SAVE || g->ndep == 0u
+        || !lt_ghas(i, LT_GF_SDST)) return;
+    g->psrc[g->ndep - 1u] = (uint8_t)(i->f[LT_GF_SDST] & 0xFFu);
+}
+
 static lt_res_t track(lt_glow_t *g, const lt_lstep_t *s, int32_t v, uint32_t line)
 {
     assert(g != NULL && s != NULL);
@@ -995,6 +1198,7 @@ static lt_res_t track(lt_glow_t *g, const lt_lstep_t *s, int32_t v, uint32_t lin
 
     if (s->op == (uint8_t)LT_IR_PUSHEXEC) {
         if (g->ndep >= LT_MAX_GMASK) return LT_EFULL;
+        g->psrc[g->ndep]   = (uint8_t)PS_ANY;
         g->pdep[g->ndep++] = (uint8_t)g->nmask;
         return LT_OK;
     }
@@ -1150,6 +1354,7 @@ static lt_res_t mchk(lt_glow_t *g, const lt_inst_t *i, const lt_mtx_t *x,
 
     if (mnotp(i)) return LT_WA(LT_W_MATMOD, LT_EHOLE, i->mnem, at);
     if (magpr(i)) return LT_WA(LT_W_NOREG, LT_EHOLE, i->mnem, at);
+    /* per cdna3-isa 7.1.2 */
     if (g->nmask != 0u) return LT_WA(LT_W_MATEXEC, LT_EHOLE, i->mnem, at);
     if (g->b->wave != (uint32_t)x->w)
         return LT_WHY(LT_W_MATWAVE, LT_EHOLE, i->mnem, at, g->b->wave, x->w);
@@ -1270,7 +1475,7 @@ static lt_res_t bperm(lt_glow_t *g, const lt_inst_t *i, uint32_t at)
     a[1] = vreg(g, i->f[LT_GF_DATA0], LT_IT_B32, at);
     a[2] = x;
     v = emit(g, LT_IR_SHUFFLE, LT_IT_B32, a, 3u, 0, at);
-    if (g->nmask != 0u) {
+    if (g->nmask != 0u || (g->trk != 0u && g->all == 0u)) {
         e = op3(g, LT_IR_BSHR, LT_IT_B64, xmask(g, at), x, at);
         e = op3(g, LT_IR_BAND, LT_IT_B64, e, konst(g, 1, LT_IT_B64, at), at);
         a[0] = lt_bval(g->b); a[1] = e; a[2] = konst(g, 0, LT_IT_B64, at);
@@ -1398,6 +1603,339 @@ static void skeep(sdef_t *d, int32_t v, uint32_t t)
     d->n++;
 }
 
+static int xsop(const lt_inst_t *i);
+static int wexec(const lt_inst_t *i);
+
+/* A mask has this lane's bit at the bottom. A complement fills the bits above
+   it, so a mask that may have been through one is not asked whether it is
+   nought. */
+static int asks(const lt_glow_t *g, const lt_inst_t *i, const lt_lstep_t *s,
+                uint32_t j)
+{
+    int16_t ref = s->a[j];
+
+    assert(g != NULL && i != NULL);
+    assert(j < LT_MAX_LARG);
+
+    if (g->turn == 0u || LT_LA_ISLIT(ref)) return 0;
+    if (s->op == (uint8_t)LT_IR_SEL)
+        return j == 3u && (ref == LT_LA_VCC || ref >= LT_LA_FLD);
+    if (s->op == (uint8_t)LT_IR_VANY || s->op == (uint8_t)LT_IR_BALLOT)
+        return j == 1u && ref == LT_LA_VCC;
+    if (!xsop(i) || !wexec(i) || ref < LT_LA_FLD) return 0;
+    return s->op == (uint8_t)LT_IR_ANDEXEC
+        || (s->op == (uint8_t)LT_IR_CMP && j == 1u);
+}
+
+static int32_t ownbit(lt_glow_t *g, int32_t v, uint32_t at)
+{
+    assert(g != NULL);
+    assert(g->b != NULL);
+
+    if (v == LT_V_NONE) return v;
+    return op3(g, LT_IR_BAND, LT_IT_U32, v, konst(g, 1, LT_IT_U32, at), at);
+}
+
+/* ---- EXEC as a value ----
+ *
+ * The stack above holds while every restore undoes the last save. Code that
+ * keeps its pending lanes in masks of its own does not do that, so for such a
+ * kernel EXEC is a register like the rest, named exec_lo, with this lane's
+ * bit in it. A scalar instruction runs whatever EXEC says, so the wave is
+ * opened for one and narrowed to exec_lo again for the next vector one. */
+
+static lt_res_t narrow(lt_glow_t *g, uint32_t at)
+{
+    int32_t v = mask(g, at);
+
+    assert(g != NULL);
+    assert(g->trk != 0u);
+
+    if (g->all != 0u || g->open == XO_SHUT) return LT_OK;
+    if (g->open == XO_NONE && lt_bemit(g->b, LT_IR_ALLEXEC, LT_IT_NONE, NULL,
+                                       0u, 0, at) != LT_OK) return LT_EFULL;
+    if (v == LT_V_NONE || lt_bemit(g->b, LT_IR_ANDEXEC, LT_IT_PRED, &v, 1u, 0,
+                                   at) != LT_OK) return LT_EFULL;
+    g->open = XO_SHUT;
+    return LT_OK;
+}
+
+static lt_res_t widen(lt_glow_t *g, uint32_t at)
+{
+    assert(g != NULL);
+    assert(g->trk != 0u);
+
+    if (g->all != 0u || g->open == XO_OPEN) return LT_OK;
+    if (lt_bemit(g->b, LT_IR_ALLEXEC, LT_IT_NONE, NULL, 0u, 0, at) != LT_OK)
+        return LT_EFULL;
+    g->open = XO_OPEN;
+    return LT_OK;
+}
+
+static lt_res_t put(lt_glow_t *g, int32_t d, int32_t v, uint32_t at)
+{
+    int32_t a[2];
+
+    assert(g != NULL);
+    assert(g->b != NULL);
+
+    a[0] = d;
+    a[1] = v;
+    return emit(g, LT_IR_MOV, LT_IT_U32, a, 2u, 0, at) == LT_V_NONE
+         ? LT_EFULL : LT_OK;
+}
+
+/* A vector instruction that narrows EXEC does it inside the lanes still on,
+   so the lanes that are off keep the nought they have. */
+static lt_res_t xvec(lt_glow_t *g, const lt_inst_t *i, const lt_lstep_t *s,
+                     const int32_t *tmp, lt_itype_t rty, uint32_t at)
+{
+    int32_t a[3], v;
+
+    assert(g != NULL && i != NULL);
+    assert(s != NULL);
+
+    if (s->op == (uint8_t)LT_IR_PUSHEXEC) return LT_OK;
+    if (s->op != (uint8_t)LT_IR_ANDEXEC || s->na != 1u)
+        return LT_WA(LT_W_BADEXEC, LT_EHOLE, i->mnem, at);
+    v = resolve(g, i, s->a[0], tmp, rty, LT_IT_PRED, at);
+    a[0] = mask(g, at);
+    a[1] = a[0];
+    a[2] = v;
+    if (emit(g, LT_IR_BAND, LT_IT_PRED, a, 3u, 0, at) == LT_V_NONE)
+        return LT_EFULL;
+    return lt_bemit(g->b, LT_IR_ANDEXEC, LT_IT_PRED, &v, 1u, 0, at) == LT_OK
+         ? LT_OK : LT_EFULL;
+}
+
+/* A constant is a mask with a bit for every lane, and a register is this
+   lane's own bit. Half a mask says nothing about the other half. */
+static int32_t xarg(lt_glow_t *g, const lt_inst_t *i, uint32_t c, uint32_t at)
+{
+    int     w = wide(i);
+    int32_t l;
+
+    assert(g != NULL && i != NULL);
+    assert(c < 512u);
+
+    if (c == SG_EXECLO) return mask(g, at);
+    if (c < 128u && c != snil(g->tgt)) return source(g, i, c, LT_IT_U32, at);
+    if (c == 128u || c == 193u || c == snil(g->tgt))
+        return (w || g->b->wave == 32u)
+             ? konst(g, c == 193u ? 1 : 0, LT_IT_U32, at) : LT_V_NONE;
+    if (c >= OP_LIT || (!w && g->b->wave != 32u)) return LT_V_NONE;
+    l = lt_bval(g->b);
+    l = emit(g, LT_IR_SREG, LT_IT_U32, &l, 1u, LT_SR_LANE, at);
+    l = op3(g, LT_IR_BSHR, LT_IT_U64, inl(g, c, LT_IT_U64, at), l, at);
+    return op3(g, LT_IR_BAND, LT_IT_U64, l, konst(g, 1, LT_IT_U64, at), at);
+}
+
+static int32_t xcalc(lt_glow_t *g, uint32_t fn, int32_t x, int32_t y,
+                     uint32_t at)
+{
+    int32_t k = konst(g, 1, LT_IT_U32, at), a[4];
+
+    assert(g != NULL);
+    assert(fn <= (uint32_t)XF_CMOV);
+
+    if (fn == (uint32_t)XF_NOT) x = op3(g, LT_IR_BXOR, LT_IT_U32, x, k, at);
+    if (fn == (uint32_t)XF_ANDN || fn == (uint32_t)XF_ORN)
+        y = op3(g, LT_IR_BXOR, LT_IT_U32, y, k, at);
+    switch ((xfn_t)fn) {
+    case XF_AND: case XF_ANDN: case XF_NAND:
+        x = op3(g, LT_IR_BAND, LT_IT_U32, x, y, at); break;
+    case XF_OR: case XF_ORN: case XF_NOR:
+        x = op3(g, LT_IR_BOR, LT_IT_U32, x, y, at); break;
+    case XF_XOR: case XF_XNOR:
+        x = op3(g, LT_IR_BXOR, LT_IT_U32, x, y, at); break;
+    case XF_SEL: case XF_CMOV:
+        a[0] = lt_bval(g->b); a[1] = x; a[2] = y;
+        a[3] = lt_vget(g->vm, g->b, "scc", 3u);
+        x = emit(g, LT_IR_SEL, LT_IT_U32, a, 4u, 0, at); break;
+    case XF_MOV: case XF_NOT: default: break;
+    }
+    if (fn == (uint32_t)XF_NAND || fn == (uint32_t)XF_NOR
+        || fn == (uint32_t)XF_XNOR)
+        x = op3(g, LT_IR_BXOR, LT_IT_U32, x, k, at);
+    return op3(g, LT_IR_BAND, LT_IT_U32, x, k, at);
+}
+
+static lt_res_t xkeep(lt_glow_t *g, uint32_t n, int32_t v, uint32_t at)
+{
+    assert(g != NULL);
+    assert(v != LT_V_NONE);
+
+    if (n == snil(g->tgt)) return LT_OK;
+    if (put(g, sgpr(g, n), v, at) != LT_OK)
+        return LT_WHY(LT_W_NOREG, LT_EHOLE, NULL, at, n, 0u);
+    if (g->b->wave == 32u) return LT_OK;
+    return put(g, sgpr(g, n + 1u), konst(g, 0, LT_IT_U32, at), at);
+}
+
+/* A scalar instruction that writes EXEC. The high word goes with the low one,
+   because one lane has one bit. */
+static lt_res_t xwr(lt_glow_t *g, const lt_inst_t *i, const xop_t *x,
+                    uint32_t at)
+{
+    int32_t  e = mask(g, at), o, a, b, v, c[3];
+    uint32_t hi = lt_ghas(i, LT_GF_SDST)
+                  && i->f[LT_GF_SDST] == SG_EXECLO + 1u;
+
+    assert(g != NULL && i != NULL);
+    assert(x != NULL);
+
+    if (widen(g, at) != LT_OK) return LT_EFULL;
+    if (!lt_ghas(i, LT_GF_SSRC0)) return LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at);
+    if (hi != 0u)
+        return (x->fn == XF_MOV && i->f[LT_GF_SSRC0] < SG_TTMP) ? LT_OK
+             : LT_WA(LT_W_MASKGAP, LT_EHOLE, i->mnem, at);
+    o = lt_bval(g->b);
+    if (put(g, o, e, at) != LT_OK) return LT_EFULL;
+    a = xarg(g, i, i->f[LT_GF_SSRC0], at);
+    b = o;
+    if (x->kind == XK_SRC && x->fn != XF_CMOV && lt_ghas(i, LT_GF_SSRC1))
+        b = xarg(g, i, i->f[LT_GF_SSRC1], at);
+    if (a == LT_V_NONE || b == LT_V_NONE)
+        return LT_WA(LT_W_MASKGAP, LT_EHOLE, i->mnem, at);
+    v = (x->kind == XK_SAVR || x->kind == XK_WRR)
+      ? xcalc(g, x->fn, o, a, at) : xcalc(g, x->fn, a, b, at);
+    if (v == LT_V_NONE || put(g, e, v, at) != LT_OK) return LT_EFULL;
+    if (x->kind != XK_SRC && lt_ghas(i, LT_GF_SDST)) {
+        lt_res_t rc = xkeep(g, i->f[LT_GF_SDST],
+                            x->kind >= XK_WR ? v : o, at);
+        if (rc != LT_OK) return rc;
+    }
+    if (x->fn == XF_MOV || x->fn == XF_SEL || x->fn == XF_CMOV) return LT_OK;
+    c[0] = lt_vget(g->vm, g->b, "scc", 3u);
+    c[1] = e;
+    c[2] = konst(g, 0, LT_IT_U32, at);
+    return emit(g, LT_IR_CMP, LT_IT_U32, c, 3u, LT_CM_NE, at) == LT_V_NONE
+         ? LT_EFULL : LT_OK;
+}
+
+/* A vector instruction that writes a mask writes the whole of it, with
+   noughts for the lanes that are off. */
+static lt_res_t xfill(lt_glow_t *g, uint32_t n, uint32_t at)
+{
+    int32_t v = sgpr(g, n), a[3];
+
+    assert(g != NULL);
+    assert(n < 128u);
+
+    if (n == snil(g->tgt) || n == SG_EXECLO) return LT_OK;
+    if (g->trk == 0u && g->pair == 0u) return LT_OK;
+    if (g->trk != 0u && widen(g, at) != LT_OK) return LT_EFULL;
+    if (g->trk != 0u && g->all == 0u) {
+        a[0] = v;
+        a[1] = v;
+        a[2] = mask(g, at);
+        if (emit(g, LT_IR_BAND, LT_IT_U32, a, 3u, 0, at) == LT_V_NONE)
+            return LT_EFULL;
+    }
+    if (g->b->wave == 32u) return LT_OK;
+    return put(g, sgpr(g, n + 1u), konst(g, 0, LT_IT_U32, at), at);
+}
+
+static lt_res_t xfills(lt_glow_t *g, const lt_inst_t *i, const lt_lrule_t *r,
+                       uint32_t at)
+{
+    uint32_t n = 0u;
+
+    assert(g != NULL && i != NULL);
+    assert(r != NULL);
+
+    for (uint32_t k = 0u; k < r->nstep && k < LT_MAX_LSTEP; k++) {
+        const lt_lstep_t *s  = &lt_gcn_lstep[r->step + k];
+        uint32_t          fl = lt_ir_ops[s->op].flags;
+        lt_res_t          rc = LT_OK;
+
+        if (s->na == 0u || (fl & LT_IF_SINK) != 0u) continue;
+        if (s->a[0] == LT_LA_VCC) rc = xfill(g, SG_VCCLO, at);
+        else if (isreg(s->a[0]) && sdstn(i, s->a[0], LT_IT_U32, &n))
+            rc = xfill(g, n, at);
+        if (rc != LT_OK) return rc;
+    }
+    return LT_OK;
+}
+
+/* Every lane needs the answer, and lane 0 gives it when none is on. */
+/* per cdna3-isa 12.8 */
+static lt_res_t xfrst(lt_glow_t *g, const lt_inst_t *i, uint32_t at)
+{
+    int32_t m, n, a[3];
+
+    assert(g != NULL && i != NULL);
+    assert(lt_ghas(i, LT_GF_VDST) && lt_ghas(i, LT_GF_SRC0));
+
+    if (widen(g, at) != LT_OK) return LT_EFULL;
+    m    = mword(g, at);
+    a[0] = lt_bval(g->b); a[1] = m;
+    m    = emit(g, LT_IR_BBREV, LT_IT_U64, a, 2u, 0, at);
+    a[0] = lt_bval(g->b); a[1] = m;
+    n    = emit(g, LT_IR_BCLZ, LT_IT_U64, a, 2u, 0, at);
+    n    = op3(g, LT_IR_BAND, LT_IT_U32, n, konst(g, 63, LT_IT_U32, at), at);
+    a[0] = sgpr(g, i->f[LT_GF_VDST]);
+    a[1] = source(g, i, i->f[LT_GF_SRC0], LT_IT_B32, at);
+    a[2] = n;
+    return emit(g, LT_IR_READLANE, LT_IT_B32, a, 3u, 0, at) == LT_V_NONE
+         ? LT_WA(LT_W_NOSLOT, LT_EHOLE, i->mnem, at) : LT_OK;
+}
+
+static int xsop(const lt_inst_t *i)
+{
+    assert(i != NULL);
+    assert(i->fmt != NULL);
+
+    return strncmp(i->fmt, "sop", 3u) == 0 || strcmp(i->fmt, "smem") == 0;
+}
+
+static int wexec(const lt_inst_t *i)
+{
+    const xop_t *x;
+
+    assert(i != NULL);
+    assert(i->mnem != NULL);
+
+    if (strncmp(i->mnem, "v_cmpx", 6u) == 0) return 1;
+    if (!xsop(i)) return 0;
+    x = xop(i);
+    if (x != NULL && x->kind != XK_SRC) return 1;
+    return lt_ghas(i, LT_GF_SDST) && (i->f[LT_GF_SDST] == SG_EXECLO
+                                      || i->f[LT_GF_SDST] == SG_EXECLO + 1u);
+}
+
+/* What EXEC has to be for the instruction in hand. *done says the whole of it
+   has been lowered here. */
+static lt_res_t xpre(lt_glow_t *g, const lt_inst_t *i, uint32_t at, int *done)
+{
+    const xop_t *x = xop(i);
+
+    assert(g != NULL && i != NULL);
+    assert(done != NULL);
+
+    *done = 0;
+    if (g->trk == 0u) return LT_OK;
+    if (strcmp(i->fmt, "sopp") == 0 && (i->flags & LT_F_REL) == 0u) return LT_OK;
+    if (xsop(i)) {
+        if (wexec(i)) {
+            *done = 1;
+            return x != NULL ? xwr(g, i, x, at)
+                 : LT_WA(LT_W_MASKGAP, LT_EHOLE, i->mnem, at);
+        }
+        if (strcmp(i->mnem, "s_cbranch_execz") == 0) return narrow(g, at);
+        return widen(g, at);
+    }
+    if (strncmp(i->mnem, "v_readfirstlane", 15u) == 0) {
+        *done = 1;
+        return xfrst(g, i, at);
+    }
+    /* A matrix instruction takes EXEC as all ones. */
+    /* per cdna3-isa 7.1.2 */
+    if (strncmp(i->mnem, "v_readlane", 10u) == 0
+        || strncmp(i->mnem, "v_mfma", 6u) == 0) return widen(g, at);
+    return narrow(g, at);
+}
+
 static lt_res_t step(lt_glow_t *g, const lt_inst_t *i, const lt_lstep_t *s,
                      lt_itype_t rty, const int32_t *tmp, uint32_t at,
                      sdef_t *sd)
@@ -1415,12 +1953,15 @@ static lt_res_t step(lt_glow_t *g, const lt_inst_t *i, const lt_lstep_t *s,
 
     if (s->op == (uint8_t)LT_IR_MATMUL) return mfma(g, i, s, at);
     if (s->op == (uint8_t)LT_IR_SHUFFLE) return bperm(g, i, at);
+    if (g->trk != 0u && lt_ir_ops[s->op].cls == LT_IC_EXEC)
+        return xvec(g, i, s, tmp, rty, at);
 
     for (uint32_t j = 0; j < s->na; j++) {
         if ((fl & LT_IF_LABEL) != 0u && j + 1u == s->na) a[j] = label(g, i, at);
         else if (j == 0u && via)                       a[j] = lt_bval(g->b);
         else if (j == 0u && dst)                  a[j] = direct(g, i, s->a[0], rty);
         else a[j] = resolve(g, i, s->a[j], tmp, rty, ty, at);
+        if (asks(g, i, s, j)) a[j] = ownbit(g, a[j], at);
         if (a[j] == LT_V_NONE)
             return LT_WHY(LT_W_NOSLOT, LT_EHOLE, i->mnem, at, j, s->na);
     }
@@ -1952,6 +2493,7 @@ static lt_res_t fsave(lt_glow_t *g, const lt_inst_t *i, uint32_t at)
     f->ndep  = g->ndep;
     memcpy(f->mask, g->mask, sizeof f->mask);
     memcpy(f->pdep, g->pdep, sizeof f->pdep);
+    memcpy(f->psrc, g->psrc, sizeof f->psrc);
     return LT_OK;
 }
 
@@ -1981,6 +2523,7 @@ static lt_res_t fjoin(lt_glow_t *g, uint32_t at)
     g->nmask = f.nmask;
     memcpy(g->mask, f.mask, sizeof g->mask);
     memcpy(g->pdep, f.pdep, sizeof g->pdep);
+    memcpy(g->psrc, f.psrc, sizeof g->psrc);
     return LT_OK;
 }
 
@@ -1990,11 +2533,13 @@ static lt_res_t place(lt_glow_t *g, uint32_t at)
     int  k;
 
     assert(g != NULL);
-    assert(lt_xthas(&g->tg, at));
+    assert(g->nfr != 0u || lt_xthas(&g->tg, at));
 
-    k = snprintf(nm, sizeof nm, "L%x", at);
-    if (k <= 0 || (size_t)k >= sizeof nm) return LT_EBAD;
+    k = lname(g, nm, at);
+    if (k <= 0) return LT_EBAD;
     memset(g->sm, 0, sizeof g->sm);
+    g->open = XO_NONE;
+    g->npc  = 0u;
     return lt_bmark(g->b, nm, (uint32_t)k);
 }
 
@@ -2005,60 +2550,473 @@ static lt_res_t enter(lt_glow_t *g, uint32_t at)
     assert(g != NULL);
     assert(g->nfw <= LT_MAX_GFWD);
 
-    rc = fjoin(g, at);
-    if (rc != LT_OK || !lt_xthas(&g->tg, at)) return rc;
+    rc = g->trk != 0u ? LT_OK : fjoin(g, at);
+    if (rc != LT_OK) return rc;
+    if (!lt_xthas(g->nfr != 0u ? &g->fr[g->nfr - 1u].tg : &g->tg, at))
+        return LT_OK;
     return place(g, at);
+}
+
+/* ---- Addresses made from the PC ----
+ *
+ * s_getpc_b64 and the two adds after it name something in the code object,
+ * either a function to call or data to read. The sum is followed through the
+ * adds, so a call goes to a known body, and the body is lowered in place
+ * because no host carries a call. Data is read where the launch puts it. */
+
+enum { PC_GOT = 0, PC_LO, PC_HI };
+
+static int simmk(const lt_inst_t *i, uint32_t c, uint32_t *v)
+{
+    assert(i != NULL);
+    assert(v != NULL);
+
+    if (c == OP_LIT)               { *v = i->lit; return 1; }
+    if (c >= 128u && c <= 192u)    { *v = c - 128u; return 1; }
+    if (c >= 193u && c <= 208u)    { *v = 0u - (c - 192u); return 1; }
+    return 0;
+}
+
+static uint32_t sdreg(const lt_inst_t *i, uint32_t *n)
+{
+    uint32_t f = (uint32_t)LT_GF_SDST;
+
+    assert(i != NULL && n != NULL);
+    assert(i->mnem != NULL);
+
+    *n = 2u;
+    if (lt_ghas(i, LT_GF_SDATA)) { f = (uint32_t)LT_GF_SDATA; *n = 16u; }
+    else if (!lt_ghas(i, LT_GF_SDST)) {
+        if (strncmp(i->mnem, "v_readlane", 10u) != 0
+            && strncmp(i->mnem, "v_readfirst", 11u) != 0
+            && strncmp(i->mnem, "v_cmp", 5u) != 0) return OP_LIT;
+        f = (uint32_t)LT_GF_VDST;
+    }
+    return lt_ghas(i, (lt_gfid_t)f) ? i->f[f] : OP_LIT;
+}
+
+static int wrsg(const lt_inst_t *i, uint32_t r)
+{
+    uint32_t n = 0u, d = sdreg(i, &n);
+
+    assert(i != NULL);
+    assert(n != 0u);
+
+    return d <= r + 1u && r < d + n;
+}
+
+static int pcgo(const lt_inst_t *i)
+{
+    assert(i != NULL);
+    assert(i->mnem != NULL);
+
+    return strcmp(i->mnem, "s_swappc_b64") == 0
+        || strcmp(i->mnem, "s_setpc_b64") == 0
+        || strcmp(i->mnem, "s_call_b64") == 0;
+}
+
+/* One half of the sum, or a write that ends the chain. */
+static int pcadd(lt_gpcr_t *p, const lt_inst_t *i)
+{
+    uint32_t v = 0u, d = i->f[LT_GF_SDST], r = p->reg, c;
+    int      lo = strcmp(i->mnem, "s_add_u32") == 0
+               || strcmp(i->mnem, "s_add_co_u32") == 0;
+    int      hi = strcmp(i->mnem, "s_addc_u32") == 0
+               || strcmp(i->mnem, "s_add_co_ci_u32") == 0;
+
+    assert(p != NULL && i != NULL);
+    assert(p->st <= PC_HI);
+
+    /* gfx1200 wants a sign put on the high word it gives. */
+    /* per llvm-mc s_getpc_b64 */
+    if (strcmp(i->mnem, "s_sext_i32_i16") == 0)
+        return d == r + 1u && i->f[LT_GF_SSRC0] == d;
+    if (!lo && !hi) return 0;
+    if (d != r + (hi ? 1u : 0u)) return 0;
+    c = i->f[LT_GF_SSRC0] == d ? i->f[LT_GF_SSRC1] : i->f[LT_GF_SSRC0];
+    if (i->f[LT_GF_SSRC0] != d && i->f[LT_GF_SSRC1] != d) return 0;
+    if (!simmk(i, c, &v)) return 0;
+    if (lo) {
+        if (p->st == PC_LO) return 0;
+        p->lit = v;
+        p->st  = PC_LO;
+        return 1;
+    }
+    if (p->st != PC_LO) return 0;
+    p->off += (int64_t)(((uint64_t)v << 32) | p->lit);
+    p->st   = PC_HI;
+    return 1;
+}
+
+static const lt_sect_t *secof(const lt_img_t *img, uint64_t va)
+{
+    assert(img != NULL);
+    assert(img->nsect <= LT_MAX_SECT);
+
+    for (uint32_t k = 0u; k < img->nsect; k++) {
+        const lt_sect_t *s = &img->sects[k];
+
+        if ((s->flags & ES_ALLOC) == 0u || s->size == 0u) continue;
+        if (va >= s->addr && va - s->addr < s->size) return s;
+    }
+    return NULL;
+}
+
+/* Where the kernel's first byte sits once the object is loaded. */
+static int kbase(const lt_glow_t *g, uint64_t *va)
+{
+    assert(g != NULL && va != NULL);
+    assert(g->img == NULL || g->img->nsect <= LT_MAX_SECT);
+
+    if (g->img == NULL) return 0;
+    for (uint32_t k = 0u; k < g->img->nsect; k++) {
+        const lt_sect_t *s = &g->img->sects[k];
+
+        if ((s->flags & ES_CODE) == 0u || g->vk < s->off
+            || g->vk - s->off >= s->size) continue;
+        *va = s->addr + (g->vk - s->off);
+        return 1;
+    }
+    return 0;
+}
+
+static void dgrow(lt_glow_t *g, const lt_sect_t *s)
+{
+    assert(g != NULL);
+    assert(s != NULL);
+
+    if (g->dhi == 0u || s->addr < g->dlo) g->dlo = s->addr;
+    if (s->addr + s->size > g->dhi) g->dhi = s->addr + s->size;
+}
+
+static void pcmark(lt_glow_t *g, const lt_gpcr_t *p)
+{
+    const lt_sect_t *s;
+    uint64_t         va = 0u;
+
+    assert(g != NULL);
+    assert(p != NULL);
+
+    if (!kbase(g, &va)) return;
+    s = secof(g->img, va + (uint64_t)p->off);
+    if (s != NULL && (s->flags & ES_CODE) == 0u) dgrow(g, s);
+}
+
+static void pcdrop(lt_glow_t *g, uint32_t k)
+{
+    assert(g != NULL);
+    assert(k < g->npc);
+
+    if (g->pc[k].st != PC_HI) g->praw = 1u;
+    g->pc[k] = g->pc[--g->npc];
+}
+
+static void pcstep(lt_glow_t *g, const lt_inst_t *i, uint32_t at, int note)
+{
+    assert(g != NULL && i != NULL);
+    assert(g->npc <= LT_MAX_GPCR);
+
+    for (uint32_t k = g->npc; k > 0u; k--) {
+        lt_gpcr_t *p = &g->pc[k - 1u];
+
+        if (!wrsg(i, p->reg)) continue;
+        if (!pcadd(p, i)) { pcdrop(g, k - 1u); continue; }
+        if (note != 0 && p->st == PC_HI) pcmark(g, p);
+    }
+    if (strcmp(i->mnem, "s_getpc_b64") != 0) return;
+    if (g->npc >= LT_MAX_GPCR) pcdrop(g, 0u);
+    g->pc[g->npc].reg = (uint8_t)i->f[LT_GF_SDST];
+    g->pc[g->npc].off = (int64_t)(int32_t)at + 4;
+    g->pc[g->npc].lit = 0u;
+    g->pc[g->npc].st  = PC_GOT;
+    g->npc++;
+}
+
+/* per cdna3-isa 12.3 S_GETPC_B64 */
+static lt_res_t pcval(lt_glow_t *g, const lt_inst_t *i, uint32_t at)
+{
+    int64_t  off = (int64_t)(int32_t)at + 4;
+    uint64_t va = 0u;
+    int32_t  a[3];
+
+    assert(g != NULL && i != NULL);
+    assert(lt_ghas(i, LT_GF_SDST));
+
+    if (g->live == 0u) {
+        if (!kbase(g, &va) || (g->praw != 0u && g->dhi == 0u))
+            return LT_WA(LT_W_PCDATA, LT_EHOLE, i->mnem, at);
+        off += (int64_t)(va - g->dlo);
+    }
+    a[0] = lt_bval(g->b);
+    a[1] = emit(g, LT_IR_SREG, LT_IT_U64, a, 1u, LT_SR_GMEM, at);
+    a[0] = lt_bval(g->b);
+    a[2] = konst(g, off, LT_IT_U64, at);
+    if (emit(g, LT_IR_IADD, LT_IT_U64, a, 3u, 0, at) == LT_V_NONE)
+        return LT_EFULL;
+    return split(g, a[0], sgpr(g, i->f[LT_GF_SDST]),
+                 sgpr(g, i->f[LT_GF_SDST] + 1u), at);
+}
+
+/* The sections the code points at, side by side as the loader would lay them,
+   in the block's own data. */
+static lt_res_t dload(lt_glow_t *g)
+{
+    const lt_img_t *m = g->img;
+
+    assert(g != NULL);
+    assert(g->b != NULL);
+
+    if (m == NULL || g->live != 0u) return LT_OK;
+    for (uint32_t k = 0u; g->praw != 0u && k < m->nsect; k++)
+        if ((m->sects[k].flags & (ES_ALLOC | ES_CODE)) == ES_ALLOC
+            && (m->sects[k].type == ES_BITS || m->sects[k].type == ES_BSS))
+            dgrow(g, &m->sects[k]);
+    if (g->dhi == 0u) return LT_OK;
+    g->dlo &= ~(uint64_t)63u;
+    if (g->dhi - g->dlo > LT_MAX_GDAT)
+        return LT_WHY(LT_W_PCDATA, LT_EHOLE, NULL, 0u,
+                      (uint32_t)(g->dhi - g->dlo), LT_MAX_GDAT);
+    g->b->gmem = (uint32_t)(g->dhi - g->dlo);
+    memset(g->b->gdat, 0, g->b->gmem);
+    for (uint32_t k = 0u; k < m->nsect; k++) {
+        const lt_sect_t *s = &m->sects[k];
+
+        if ((s->flags & ES_ALLOC) == 0u || s->type == ES_BSS
+            || s->addr < g->dlo || s->addr + s->size > g->dhi) continue;
+        if (s->off > m->size || s->size > m->size - s->off) return LT_ETRUNC;
+        memcpy(g->b->gdat + (s->addr - g->dlo), m->data + s->off,
+               (size_t)s->size);
+    }
+    return LT_OK;
+}
+
+/* ---- Calls ---- */
+
+static lt_res_t fetch(const lt_glow_t *g, lt_inst_t *i, uint32_t at)
+{
+    uint64_t p = (uint64_t)g->vk + (uint64_t)(int64_t)(int32_t)at;
+    uint32_t w[LT_MAX_GDW + 1u], n;
+
+    assert(g != NULL && i != NULL);
+    assert(g->vw != NULL);
+
+    if (p >= g->vn || (at & 3u) != 0u) return LT_WHY(LT_W_BADBODY, LT_EBAD, NULL,
+                                                     at, 0u, 0u);
+    n = (g->vn - (uint32_t)p) / 4u;
+    if (n > LT_MAX_GDW + 1u) n = LT_MAX_GDW + 1u;
+    memcpy(w, g->vw + p, n * 4u);
+    return lt_gdec(i, w, n, g->tgt);
+}
+
+static int32_t reltg(const lt_inst_t *i, uint32_t at)
+{
+    assert(i != NULL);
+    assert(i->len != 0u);
+
+    return (int32_t)(at + i->len * 4u + (uint32_t)i->simm * 4u);
+}
+
+/* Which register pair holds the way back, and where the body is. */
+static int callto(const lt_glow_t *g, const lt_inst_t *i, uint32_t at,
+                  uint32_t *to)
+{
+    assert(g != NULL && i != NULL);
+    assert(to != NULL);
+
+    if (strcmp(i->mnem, "s_call_b64") == 0) {
+        *to = at + i->len * 4u
+            + (uint32_t)((int32_t)(int16_t)(uint16_t)i->f[LT_GF_SIMM]) * 4u;
+        return 1;
+    }
+    if (strcmp(i->mnem, "s_swappc_b64") != 0) return 0;
+    for (uint32_t k = 0u; k < g->npc; k++)
+        if (g->pc[k].reg == i->f[LT_GF_SSRC0] && g->pc[k].st == PC_HI
+            && g->pc[k].off == (int64_t)(int32_t)g->pc[k].off) {
+            *to = (uint32_t)(int32_t)g->pc[k].off;
+            return 1;
+        }
+    return 0;
+}
+
+/* Read a body through once. It ends at the jump back that nothing later in it
+   is branched to past. */
+static lt_res_t body(const lt_glow_t *g, uint32_t lo, uint32_t sd,
+                     lt_gfrm_t *f, int *wx)
+{
+    int32_t  far = (int32_t)lo;
+    uint32_t at = lo;
+
+    assert(g != NULL && f != NULL);
+    assert(wx != NULL);
+
+    if ((uint64_t)g->vk + (uint64_t)(int64_t)(int32_t)lo >= g->vn)
+        return LT_WA(LT_W_PCDATA, LT_EHOLE, NULL, lo);
+    f->lo = lo;
+    f->sd = sd;
+    lt_xtclr(&f->tg);
+    for (uint32_t n = 0u; n < LT_MAX_BINS; n++) {
+        lt_inst_t i;
+        lt_res_t  rc = fetch(g, &i, at);
+
+        if (rc != LT_OK) return rc;
+        if (wexec(&i) || strcmp(i.mnem, "s_swappc_b64") == 0) *wx = 1;
+        if (wrsg(&i, sd)) return LT_WA(LT_W_NOCALLEE, LT_EHOLE, i.mnem, at);
+        if ((i.flags & LT_F_REL) != 0u) {
+            int32_t t = reltg(&i, at);
+
+            if (t < (int32_t)lo) return LT_WA(LT_W_BADBODY, LT_EBAD, i.mnem, at);
+            if (lt_xtadd(&f->tg, (uint32_t)t) != LT_XT_OK) return LT_EFULL;
+            if (t > far) far = t;
+        }
+        at += i.len * 4u;
+        if (strcmp(i.mnem, "s_setpc_b64") == 0 && far < (int32_t)at) {
+            f->hi = at;
+            return LT_OK;
+        }
+    }
+    return LT_W0(LT_W_BADBODY, LT_EBAD);
+}
+
+static lt_res_t fenter(lt_glow_t *g, const lt_inst_t *i, uint32_t at,
+                       uint32_t *to)
+{
+    lt_gfrm_t *f;
+    lt_res_t   rc;
+    int        wx = 0;
+
+    assert(g != NULL && i != NULL);
+    assert(to != NULL);
+
+    if (!callto(g, i, at, to))
+        return LT_WA(LT_W_NOCALLEE, LT_EHOLE, i->mnem, at);
+    for (uint32_t k = 0u; k < g->nfr; k++)
+        if (g->fr[k].lo == *to)
+            return LT_WA(LT_W_RECURSE, LT_EHOLE, i->mnem, at);
+    if (g->nfr >= LT_MAX_GFRM)
+        return LT_WHY(LT_W_TOOFUNC, LT_EFULL, i->mnem, at, g->nfr, LT_MAX_GFRM);
+    f  = &g->fr[g->nfr];
+    rc = body(g, *to, i->f[LT_GF_SDST], f, &wx);
+    if (rc != LT_OK) return rc;
+    f->ret = at + i->len * 4u;
+    f->id  = ++g->ncal;
+    g->npc = 0u;
+    g->nfr++;
+    return LT_OK;
+}
+
+/* Every jump back goes to one label after the body. */
+static lt_res_t fleave(lt_glow_t *g, uint32_t *at, uint32_t next)
+{
+    const lt_gfrm_t *f = &g->fr[g->nfr - 1u];
+    char             nm[LT_MAX_GNAME];
+    int              k = snprintf(nm, sizeof nm, "E%x", f->id);
+    int32_t          l;
+
+    assert(g != NULL && at != NULL);
+    assert(g->nfr > 0u);
+
+    if (k <= 0 || (size_t)k >= sizeof nm) return LT_EBAD;
+    if (next != f->hi) {
+        l = lt_bget(g->b, nm, (uint32_t)k);
+        if (l == LT_L_NONE || lt_bemit(g->b, LT_IR_BR, LT_IT_NONE, &l, 1u, 0,
+                                       *at) != LT_OK) return LT_EFULL;
+        *at = next;
+        return LT_OK;
+    }
+    if (lt_bmark(g->b, nm, (uint32_t)k) != LT_OK) return LT_EFULL;
+    *at     = f->ret;
+    g->open = XO_NONE;
+    g->npc  = 0u;
+    g->nfr--;
+    return LT_OK;
+}
+
+
+static lt_res_t ruled(lt_glow_t *g, const lt_inst_t *i, uint32_t at,
+                      lt_lrule_t *r)
+{
+    lt_res_t rc = LT_OK;
+
+    assert(g != NULL && i != NULL);
+    assert(r != NULL);
+
+    if (lt_glowx(g, i, r) != LT_OK)
+        return LT_WA(LT_W_NORULE, LT_EHOLE, i->mnem, at);
+    if (r->nstep == 0u)
+        return r->why != 0u ? LT_WA(r->why, LT_EHOLE, i->mnem, at) : LT_EBAD;
+    if ((fmset(i) & ~fsrcs(r)) != 0u)
+        return LT_WA(LT_W_NOMOD, LT_EHOLE, i->mnem, at);
+    if (isdpp(i)) rc = dpok(i, g->tgt, r, at);
+    if (rc == LT_OK && issdwa(i)) rc = sdok(i, at);
+    return rc;
+}
+
+static lt_res_t steps(lt_glow_t *g, const lt_inst_t *i, const lt_lrule_t *r,
+                      uint32_t at)
+{
+    int32_t  tmp[LT_MAX_LTMP] = { LT_V_NONE, LT_V_NONE };
+    sdef_t   sd;
+    uint32_t use = tmpuse(r);
+    int      vc  = r->mod != NULL && strcmp(r->mod, "xvcc") == 0;
+
+    assert(g != NULL && i != NULL);
+    assert(r->nstep != 0u);
+
+    sd.n = 0u;
+    if (vc != 0 && g->trk == 0u && g->nmask != 0u)
+        return LT_WA(LT_W_MASKGAP, LT_EHOLE, i->mnem, at);
+    if ((use & 1u) != 0u && (tmp[0] = lt_bval(g->b)) == LT_V_NONE) return LT_EFULL;
+    if ((use & 2u) != 0u && (tmp[1] = lt_bval(g->b)) == LT_V_NONE) return LT_EFULL;
+
+    for (uint32_t k = 0; k < r->nstep; k++) {
+        const lt_lstep_t *s = &lt_gcn_lstep[r->step + k];
+        lt_res_t rc = LT_OK;
+
+        /* VCC is gathered from the lanes that are off as well. */
+        if (vc != 0 && g->trk != 0u && k < 2u)
+            rc = k == 0u ? widen(g, at) : narrow(g, at);
+        if (rc == LT_OK)
+            rc = step(g, i, s, (lt_itype_t)r->ity, tmp, at, &sd);
+        if (rc != LT_OK) return rc;
+        g->dead = (uint8_t)(s->op == (uint8_t)LT_IR_BR
+                            || s->op == (uint8_t)LT_IR_EXIT);
+    }
+    return LT_OK;
 }
 
 lt_res_t
 lt_gemit(lt_glow_t *g, const lt_inst_t *i, uint32_t at)
 {
-    int32_t    tmp[LT_MAX_LTMP];
     lt_lrule_t r;
-    sdef_t     sd;
-    uint32_t   use;
+    lt_res_t   rc;
+    int        done = 0;
 
     assert(g != NULL && i != NULL);
     assert(g->b != NULL && g->vm != NULL);
 
-    sd.n = 0u;
-
-    tmp[0] = LT_V_NONE;
-    tmp[1] = LT_V_NONE;
-
-    {
-        lt_res_t rc = enter(g, at);
-        if (rc != LT_OK) return rc;
-    }
+    rc = enter(g, at);
+    if (rc != LT_OK) return rc;
     if (!plain(i)) return LT_WA(LT_W_NOMOD, LT_EHOLE, i->mnem, at);
+    rc = xpre(g, i, at, &done);
+    if (rc != LT_OK || done != 0) return rc;
+    if (strcmp(i->mnem, "s_getpc_b64") == 0) return pcval(g, i, at);
+    if (pcgo(i)) return LT_WA(LT_W_NOCALLEE, LT_EHOLE, i->mnem, at);
     if (dhis(i, "v_div_scale") || dhis(i, "v_div_fmas")
-        || dhis(i, "v_div_fixup")) return dhelp(g, i, at);
-    if (lt_glowx(g, i, &r) != LT_OK)
-        return LT_WA(LT_W_NORULE, LT_EHOLE, i->mnem, at);
-    if (r.nstep == 0u)
-        return r.why != 0u ? LT_WA(r.why, LT_EHOLE, i->mnem, at) : LT_EBAD;
-    if ((fmset(i) & ~fsrcs(&r)) != 0u)
-        return LT_WA(LT_W_NOMOD, LT_EHOLE, i->mnem, at);
-    if (isdpp(i)) {
-        lt_res_t rc = dpok(i, g->tgt, &r, at);
+        || dhis(i, "v_div_fixup")) {
+        rc = dhelp(g, i, at);
+        if (rc != LT_OK || !dhis(i, "v_div_scale")) return rc;
+        return xfill(g, i->f[LT_GF_SDST], at);
+    }
+    rc = paired(g, i, at);
+    if (rc == LT_OK) rc = ruled(g, i, at, &r);
+    if (rc == LT_OK) rc = steps(g, i, &r, at);
+    if (rc != LT_OK) return rc;
+    psave(g, i);
+    if (!xsop(i) && strncmp(i->mnem, "v_read", 6u) != 0) {
+        rc = xfills(g, i, &r, at);
         if (rc != LT_OK) return rc;
     }
-    if (issdwa(i)) {
-        lt_res_t rc = sdok(i, at);
-        if (rc != LT_OK) return rc;
-    }
-
-    use = tmpuse(&r);
-    if ((use & 1u) != 0u && (tmp[0] = lt_bval(g->b)) == LT_V_NONE) return LT_EFULL;
-    if ((use & 2u) != 0u && (tmp[1] = lt_bval(g->b)) == LT_V_NONE) return LT_EFULL;
-
-    for (uint32_t k = 0; k < r.nstep; k++) {
-        const lt_lstep_t *s = &lt_gcn_lstep[r.step + k];
-        lt_res_t rc = step(g, i, s, (lt_itype_t)r.ity, tmp, at, &sd);
-        if (rc != LT_OK) return rc;
-        g->dead = (uint8_t)(s->op == (uint8_t)LT_IR_BR
-                            || s->op == (uint8_t)LT_IR_EXIT);
-    }
+    if (g->trk != 0u) return LT_OK;
     if ((i->flags & LT_F_REL) != 0u && i->simm >= 0) return fsave(g, i, at);
     return LT_OK;
 }
@@ -2226,35 +3184,120 @@ static lt_res_t note(lt_glow_t *g, const lt_inst_t *i, uint32_t at, uint32_t siz
     return label(g, i, at) == LT_L_NONE ? LT_EFULL : LT_OK;
 }
 
-static lt_res_t walk(lt_glow_t *g, const uint8_t *code, uint32_t size, int pass)
+/* Where the wave stops being whole. A branch back over the first write to EXEC
+   takes the line back with it. */
+static lt_res_t xfirst(lt_glow_t *g, uint32_t size)
 {
-    uint32_t  at = 0u;
     lt_inst_t i;
     lt_res_t  rc;
 
-    assert(g != NULL && code != NULL);
+    assert(g != NULL);
     assert((size & 3u) == 0u);
 
-    for (uint32_t n = 0; n < size / 4u && at < size; n++) {
-        uint32_t w[LT_MAX_GDW + 1u];
-        uint32_t avail = (size - at) / 4u;
-        uint32_t take  = avail < LT_MAX_GDW + 1u ? avail : LT_MAX_GDW + 1u;
+    for (uint32_t m = 0u; m < LT_MAX_XTGT; m++) {
+        uint32_t at = 0u, was = g->xlim;
 
-        memcpy(w, code + at, take * 4u);
-        rc = lt_gdec(&i, w, take, g->tgt);
+        for (uint32_t n = 0u; n < size / 4u && at < size; n++) {
+            rc = fetch(g, &i, at);
+            if (rc != LT_OK) return rc;
+            if ((i.flags & LT_F_REL) != 0u && at >= g->xlim) {
+                int32_t t = reltg(&i, at);
+
+                if (t >= 0 && (uint32_t)t < g->xlim) g->xlim = (uint32_t)t;
+            }
+            at += i.len * 4u;
+        }
+        if (g->xlim == was) return LT_OK;
+    }
+    g->xlim = 0u;
+    return LT_OK;
+}
+
+static int turns(const lt_inst_t *i)
+{
+    const xop_t *x = xop(i);
+
+    assert(i != NULL);
+    assert(i->mnem != NULL);
+
+    return x != NULL && x->kind == XK_SRC && !xdst(i) && x->fn != XF_MOV
+        && x->fn != XF_AND && x->fn != XF_OR && x->fn != XF_SEL
+        && x->fn != XF_CMOV;
+}
+
+static lt_res_t scan(lt_glow_t *g, uint32_t size)
+{
+    uint32_t  at = 0u, to = 0u;
+    lt_inst_t i;
+    lt_res_t  rc;
+
+    assert(g != NULL);
+    assert((size & 3u) == 0u);
+
+    g->xlim = size;
+    for (uint32_t n = 0u; n < size / 4u && at < size; n++) {
+        int wx = 0;
+
+        rc = fetch(g, &i, at);
         if (rc != LT_OK) return rc;
-
-        if (pass == 0 && (i.flags & LT_F_REL) != 0u) {
+        if ((i.flags & LT_F_REL) != 0u) {
             rc = note(g, &i, at, size);
             if (rc != LT_OK) return rc;
         }
-        if (pass == 1) {
-            rc = lt_gemit(g, &i, at);
+        if (callto(g, &i, at, &to)) {
+            rc = body(g, to, i.f[LT_GF_SDST], &g->fr[0], &wx);
             if (rc != LT_OK) return rc;
+            g->turn = 1u;
+            g->pair = 1u;
         }
+        if (turns(&i)) g->turn = 1u;
+        if (xop(&i) != NULL && !wexec(&i) && wide(&i)) g->pair = 1u;
+        if ((wexec(&i) || wx != 0) && at < g->xlim) g->xlim = at;
+        pcstep(g, &i, at, 1);
         at += i.len * 4u;
     }
-    return LT_OK;
+    g->npc = 0u;
+    return g->trk != 0u ? xfirst(g, size) : LT_OK;
+}
+
+static lt_res_t walk(lt_glow_t *g, uint32_t size)
+{
+    uint32_t  at = 0u, to = 0u;
+    lt_inst_t i;
+    lt_res_t  rc;
+
+    assert(g != NULL);
+    assert((size & 3u) == 0u);
+
+    g->open = XO_OPEN;
+    for (uint32_t n = 0u; n < LT_MAX_BINS; n++) {
+        if (g->nfr == 0u) {
+            if (at >= size) return LT_OK;
+            g->all = at < g->xlim;
+        }
+        rc = fetch(g, &i, at);
+        if (rc != LT_OK) return rc;
+        if (g->nfr != 0u && strcmp(i.mnem, "s_setpc_b64") == 0
+            && i.f[LT_GF_SSRC0] == g->fr[g->nfr - 1u].sd) {
+            rc = enter(g, at);
+            if (rc == LT_OK) rc = fleave(g, &at, at + i.len * 4u);
+            if (rc != LT_OK) return rc;
+            continue;
+        }
+        if (strcmp(i.mnem, "s_swappc_b64") == 0
+            || strcmp(i.mnem, "s_call_b64") == 0) {
+            rc = enter(g, at);
+            if (rc == LT_OK) rc = fenter(g, &i, at, &to);
+            if (rc != LT_OK) return rc;
+            at = to;
+            continue;
+        }
+        rc = lt_gemit(g, &i, at);
+        if (rc != LT_OK) return rc;
+        pcstep(g, &i, at, 0);
+        at += i.len * 4u;
+    }
+    return LT_W0(LT_W_BADBODY, LT_EBAD);
 }
 
 static lt_res_t closex(lt_glow_t *g, uint32_t line)
@@ -2270,23 +3313,123 @@ static lt_res_t closex(lt_glow_t *g, uint32_t line)
     return LT_OK;
 }
 
+void
+lt_glvw(lt_glow_t *g, const lt_img_t *img, const uint8_t *vw, uint32_t n,
+        uint32_t at)
+{
+    assert(g != NULL && vw != NULL);
+    assert(at < n);
+
+    g->img  = img;
+    g->vw   = vw;
+    g->vn   = n;
+    g->vk   = at;
+    g->live = img == NULL ? 1u : 0u;
+}
+
+/* How much of what follows the kernel its calls reach, for a caller that has
+   the code in memory and no object to look in. */
+lt_res_t
+lt_gspan(const uint8_t *vw, uint32_t n, uint32_t at, uint32_t size,
+         lt_gtgt_t tgt, uint32_t *out)
+{
+    static lt_glow_t g;
+    uint32_t         lo[LT_MAX_GCAL], hi[LT_MAX_GCAL], nc = 1u;
+
+    assert(vw != NULL && out != NULL);
+    assert(at <= n && size <= n - at);
+
+    memset(&g, 0, sizeof g);
+    g.tgt = tgt;
+    lt_glvw(&g, NULL, vw, n, at);
+    *out  = size;
+    lo[0] = 0u;
+    hi[0] = size;
+    for (uint32_t c = 0u; c < nc; c++) {
+        g.npc = 0u;
+        for (uint32_t p = lo[c], k = 0u; k < LT_MAX_BINS && p < hi[c]; k++) {
+            uint32_t  to = 0u, j = 0u;
+            lt_inst_t i;
+            lt_res_t  rc = fetch(&g, &i, p);
+            int       wx = 0;
+
+            if (rc != LT_OK) return rc;
+            if (callto(&g, &i, p, &to)) {
+                while (j < nc && lo[j] != to) j++;
+                if (j == LT_MAX_GCAL)
+                    return LT_WHY(LT_W_TOOFUNC, LT_EFULL, i.mnem, p, nc,
+                                  LT_MAX_GCAL);
+                if (j == nc) {
+                    rc = body(&g, to, i.f[LT_GF_SDST], &g.fr[0], &wx);
+                    if (rc != LT_OK) return rc;
+                    lo[nc]   = to;
+                    hi[nc++] = g.fr[0].hi;
+                    if ((int32_t)g.fr[0].hi > (int32_t)*out) *out = g.fr[0].hi;
+                }
+            }
+            pcstep(&g, &i, p, 0);
+            p += i.len * 4u;
+        }
+    }
+    return LT_OK;
+}
+
+static lt_res_t once(lt_glow_t *g, uint32_t size, const lt_gkd_t *kd)
+{
+    lt_res_t rc;
+
+    assert(g != NULL);
+    assert(kd != NULL);
+
+    rc = lt_gpre(g, kd);
+    if (rc != LT_OK) return rc;
+    if (g->trk != 0u && put(g, mask(g, 0u), konst(g, 1, LT_IT_U32, 0u), 0u)
+                        != LT_OK) return LT_EFULL;
+    rc = scan(g, size);
+    if (rc != LT_OK) return rc;
+    rc = dload(g);
+    if (rc != LT_OK) return rc;
+    rc = walk(g, size);
+    if (rc != LT_OK) return rc;
+    rc = closex(g, size);
+    if (rc != LT_OK) return rc;
+    return lt_bfix(g->b);
+}
+
+/* The exec stack reads better and it goes first. Where it cannot follow the
+   masks, the kernel is lowered again with EXEC as a value, and a refusal is
+   the second lowering's. */
 lt_res_t
 lt_gkern(lt_glow_t *g, const uint8_t *code, uint32_t size, const lt_gkd_t *kd)
 {
-    lt_res_t rc;
+    const lt_img_t *img;
+    const uint8_t  *vw;
+    uint32_t        vn, vk;
+    lt_res_t        rc;
 
     assert(g != NULL && code != NULL);
     assert(kd != NULL);
 
     if (size == 0u || (size & 3u) != 0u || size > LT_MAX_IMG) return LT_EBAD;
+    if (g->vw == NULL) { g->vw = code; g->vn = size; g->vk = 0u; }
+    if (g->vw + g->vk != code || size > g->vn - g->vk)
+        return LT_WHY(LT_W_BADBODY, LT_EBAD, NULL, g->vk, size, g->vn);
 
-    rc = lt_gpre(g, kd);
-    if (rc != LT_OK) return rc;
-    rc = walk(g, code, size, 0);
-    if (rc != LT_OK) return rc;
-    rc = walk(g, code, size, 1);
-    if (rc != LT_OK) return rc;
-    rc = closex(g, size);
-    if (rc != LT_OK) return rc;
-    return lt_bfix(g->b);
+    lt_whush(1);
+    rc = once(g, size, kd);
+    lt_whush(0);
+    if (rc == LT_OK) return rc;
+
+    img = g->img; vw = g->vw; vn = g->vn; vk = g->vk;
+    {
+        uint8_t live = g->live;
+
+        lt_bini(g->b);
+        lt_vini(g->vm);
+        lt_glini(g, g->b, g->vm, g->tgt);
+        lt_glvw(g, img, vw, vn, vk);
+        g->live = live;
+    }
+    g->trk = 1u;
+    return once(g, size, kd);
 }

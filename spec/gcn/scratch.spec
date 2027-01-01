@@ -39,6 +39,7 @@ field   dlc     12              in gfx1010..gfx1030
 field   offset  12:0            in gfx900..gfx942
 field   offset  11:0            in gfx1010..gfx1030
 field   offset  12:0            in gfx1100..gfx1151
+field   sve     13              in gfx942
 
 insn scratch_load_ubyte     op=0x10  in gfx900..gfx942
 insn scratch_load_sbyte     op=0x11  in gfx900..gfx942

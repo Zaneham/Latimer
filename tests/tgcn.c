@@ -575,10 +575,11 @@ static void gcn31(void)
     CHEQI(lowa(cvt, 2u, LT_G_GFX1100), LT_EHOLE);
     CHEQI(lowa(neg, 2u, LT_G_GFX1100), LT_EHOLE);
     CHEQI(lowa(off, 2u, LT_G_GFX1100), LT_EBAD);
-    CHEQI(lowa(pop, 2u, LT_G_GFX1100), LT_EHOLE);
+    CHEQI(lowa(pop, 2u, LT_G_GFX1100), LT_OK);
+    CHEQI(count(LT_IR_POPEXEC), 0u);
     PASS();
 }
-TH_REG("gcn", 31, "uncovered, modified, out of range and unbalanced refuse", gcn31)
+TH_REG("gcn", 31, "uncovered, modified and out of range refuse, and unbalanced is no pop", gcn31)
 
 static void gcn32(void)
 {
@@ -1416,7 +1417,18 @@ static void gcn96(void)
     static const uint32_t l11[2] = { 0xDC510000u, 0x03040000u };
     static const uint32_t s12[3] = { 0xED068004u, 0x00020000u, 0x00000000u };
     static const uint32_t l12[3] = { 0xED050004u, 0x00020003u, 0x00000000u };
+    static const uint32_t n94[2] = { 0xDC704000u, 0x007F0200u };
+    static const uint32_t v94[2] = { 0xDC706000u, 0x007F0201u };
 
+    CHEQI(lower(n94, 2u, LT_G_GFX942), LT_OK);
+    CHEQI(count(LT_IR_LSTORE), 1u);
+    CHEQI(count(LT_IR_IADD), 0u);
+    CHEQI(lower(n94, 2u, LT_G_GFX1030), LT_OK);
+    CHEQI(count(LT_IR_LSTORE), 1u);
+    CHEQI(count(LT_IR_IADD), 0u);
+    CHEQI(lower(v94, 2u, LT_G_GFX942), LT_OK);
+    CHEQI(count(LT_IR_LSTORE), 1u);
+    CHEQI(count(LT_IR_IADD), 1u);
     CHEQI(lower(s9, 2u, LT_G_GFX90A), LT_OK);
     CHEQI(count(LT_IR_LSTORE), 1u);
     CHEQI(lower(l9, 2u, LT_G_GFX942), LT_OK);
@@ -1623,13 +1635,13 @@ static void gcn59(void)
 {
     static const char *const w32[4] = {
         "s_and_saveexec_b32 sdst=0x0 ssrc0=vcc_lo",
-        "s_and_not1_saveexec_b32 sdst=0x0 ssrc0=s1",
+        "s_and_not1_saveexec_b32 sdst=0x0 ssrc0=s0",
         "s_or_b32 sdst=0x7e ssrc1=s0 ssrc0=exec_lo",
         "s_endpgm simm=0x0"
     };
     static const char *const w64[4] = {
         "s_and_saveexec_b64 sdst=0x0 ssrc0=vcc_lo",
-        "s_andn2_saveexec_b64 sdst=0x0 ssrc0=s4",
+        "s_andn2_saveexec_b64 sdst=0x0 ssrc0=s0",
         "s_or_b64 sdst=0x7e ssrc1=s0 ssrc0=exec_lo",
         "s_endpgm simm=0x0"
     };
@@ -1668,11 +1680,13 @@ static void gcn60(void)
     };
 
     lt_wclr();
-    CHEQI(lowa(w, 2u, LT_G_GFX1100), LT_EHOLE);
-    CHSTR(lt_wname(lt_wat(0)->code), "badexec");
+    CHEQI(lowa(w, 2u, LT_G_GFX1100), LT_OK);
+    CHEQ(lt_wn(), 0u);
+    CHEQI(count(LT_IR_ELSEEXEC), 0u);
+    CHEQI(count(LT_IR_PUSHEXEC), 0u);
     PASS();
 }
-TH_REG("gcn", 60, "an else with nothing pushed refuses rather than guessing a mask", gcn60)
+TH_REG("gcn", 60, "an else with nothing pushed is worked out from the masks", gcn60)
 
 static int64_t konv(int32_t v)
 {
@@ -1741,7 +1755,9 @@ static void gcn62(void)
 
     CHEQI(dec2(0xD71F0000u, 0x00010001u, LT_G_GFX1100), LT_OK);
     CHSTR(I.mnem, "v_mbcnt_lo_u32_b32");
-    CHEQI(lt_glow(&I, LT_G_GFX1100, &r), LT_EHOLE);
+    CHEQI(lt_glow(&I, LT_G_GFX1100, &r), LT_OK);
+    CHEQI(r.nstep, 0u);
+    CHSTR(lt_wname((uint16_t)r.why), "maskgap");
     PASS();
 }
 TH_REG("gcn", 62, "mbcnt takes the mask off exec and refuses a scalar register", gcn62)
@@ -1854,8 +1870,8 @@ static void gcn66(void)
 {
     static const char *const w[4] = {
         "s_and_saveexec_b32 sdst=0x0 ssrc0=vcc_lo",
-        "s_xor_b32 sdst=0x7e ssrc1=s12 ssrc0=exec_lo",
-        "s_or_b32 sdst=0x7e ssrc1=s12 ssrc0=exec_lo",
+        "s_xor_b32 sdst=0x7e ssrc1=s0 ssrc0=exec_lo",
+        "s_or_b32 sdst=0x7e ssrc1=s0 ssrc0=exec_lo",
         "s_endpgm simm=0x0"
     };
     lt_lrule_t r;
@@ -2005,11 +2021,12 @@ static void gcn72(void)
     };
 
     lt_wclr();
-    CHEQI(lowa(w, 4u, LT_G_GFX1100), LT_EHOLE);
-    CHSTR(lt_wname(lt_wat(0)->code), "maskgap");
+    CHEQI(lowa(w, 4u, LT_G_GFX1100), LT_OK);
+    CHEQ(lt_wn(), 0u);
+    CHEQI(count(LT_IR_POPEXEC), 0u);
     PASS();
 }
-TH_REG("gcn", 72, "a mask saved inside a narrowed region cannot be restored from", gcn72)
+TH_REG("gcn", 72, "a mask saved inside a narrowed region restores by its value", gcn72)
 
 static void gcn73(void)
 {
@@ -2059,11 +2076,12 @@ static void gcn75(void)
     };
 
     lt_wclr();
-    CHEQI(lowa(w, 3u, LT_G_GFX1100), LT_EHOLE);
-    CHSTR(lt_wname(lt_wat(0)->code), "badexec");
+    CHEQI(lowa(w, 3u, LT_G_GFX1100), LT_OK);
+    CHEQ(lt_wn(), 0u);
+    CHEQI(count(LT_IR_POPEXEC), 0u);
     PASS();
 }
-TH_REG("gcn", 75, "a narrowing that pushed nothing leaves no pop to take", gcn75)
+TH_REG("gcn", 75, "a narrowing that pushed nothing is no pop and widens by value", gcn75)
 
 static void gcn76(void)
 {

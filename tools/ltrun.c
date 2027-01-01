@@ -34,6 +34,7 @@
 #include "hdet.h"
 #include <assert.h>
 #include <stdio.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -358,7 +359,8 @@ typedef enum { SA_VAL = 0, SA_IN, SA_IO, SA_OUT } sakind_t;
 
 typedef struct {
     sakind_t kind;
-    uint32_t val;
+    uint32_t wid;
+    uint64_t val;
     uint32_t at;
     uint32_t bytes;
     char     path[RN_SPTH];
@@ -375,25 +377,38 @@ static int isspec(const char *a)
 
     return strncmp(a, "in:", 3u) == 0 || strncmp(a, "out:", 4u) == 0
         || strncmp(a, "io:", 3u) == 0 || strncmp(a, "u32:", 4u) == 0
-        || strncmp(a, "i32:", 4u) == 0 || strncmp(a, "f32:", 4u) == 0;
+        || strncmp(a, "i32:", 4u) == 0 || strncmp(a, "f32:", 4u) == 0
+        || strncmp(a, "u64:", 4u) == 0 || strncmp(a, "i64:", 4u) == 0
+        || strncmp(a, "f64:", 4u) == 0;
 }
 
 static int snum(const char *s, const char *r, sarg_t *o)
 {
-    char *end = NULL;
-    float f;
+    char  *end = NULL;
+    float  f;
+    double d;
 
     assert(s != NULL && r != NULL);
     assert(o != NULL);
 
-    if (s[0] == 'f') {
+    o->wid = (s[1] == '6') ? 8u : 4u;
+    errno  = 0;
+    if (s[0] == 'f' && o->wid == 4u) {
+        uint32_t u;
+
         f = strtof(r, &end);
-        memcpy(&o->val, &f, 4u);
+        memcpy(&u, &f, 4u);
+        o->val = u;
+    } else if (s[0] == 'f') {
+        d = strtod(r, &end);
+        memcpy(&o->val, &d, 8u);
     } else if (s[0] == 'u') {
-        o->val = (uint32_t)strtoul(r, &end, 0);
+        o->val = strtoull(r, &end, 0);
     } else {
-        o->val = (uint32_t)strtol(r, &end, 0);
+        o->val = (uint64_t)strtoll(r, &end, 0);
     }
+    if (s[0] != 'f' && errno == ERANGE) return -1;
+    if (o->wid == 4u) o->val &= 0xFFFFFFFFu;
     return (r[0] == '\0' || end == NULL || *end != '\0') ? -1 : 0;
 }
 
@@ -411,7 +426,8 @@ static int sread(const char *s, sarg_t *o)
     memset(o, 0, sizeof *o);
     if (r == NULL) return -1;
     r++;
-    if (s[0] == 'u' || s[0] == 'f' || s[1] == '3') return snum(s, r, o);
+    if (s[0] == 'u' || s[0] == 'f' || s[1] == '3' || s[1] == '6')
+        return snum(s, r, o);
     o->kind = (s[0] == 'o') ? SA_OUT : (s[1] == 'n') ? SA_IN : SA_IO;
     n = strlen(r);
     if (o->kind == SA_OUT) {
@@ -440,6 +456,14 @@ static int swant(uint32_t i, const char *what)
     return -1;
 }
 
+static int isw64(uint32_t i)
+{
+    assert(i < RN_SARG);
+    assert(SA[i].wid <= 8u);
+
+    return SA[i].kind == SA_VAL && SA[i].wid == 8u;
+}
+
 static int scount(uint32_t takes)
 {
     assert(NSARG <= RN_SARG);
@@ -459,7 +483,7 @@ static int sbuf(uint32_t i, uint32_t j)
     assert(i < RN_SARG);
     assert(GAP != 0u && GAP < RN_SCR);
 
-    if (a->kind == SA_VAL) return swant(i, "a buffer");
+    if (a->kind == SA_VAL) return swant(i, "a buffer or a 64-bit value");
     a->at = RN_HEAD + j * GAP;
     if (a->at + GAP > RN_SCR) return swant(i, "more scratch than is left");
     if (a->kind == SA_OUT) {
@@ -485,11 +509,12 @@ static int sptx(uint32_t fn)
 
     if (f->nparam != NSARG) return scount(f->nparam);
     for (uint32_t i = 0; i < f->nparam && i < RN_SARG; i++) {
-        if (f->psz[i] == 8u) {
+        if (f->psz[i] == 8u && !isw64(i)) {
             if (sbuf(i, j++) != 0) return -1;
             continue;
         }
-        if (SA[i].kind != SA_VAL || f->psz[i] > 4u) return swant(i, "a value");
+        if (SA[i].kind != SA_VAL || f->psz[i] > 8u) return swant(i, "a value");
+        if (f->psz[i] < 8u && isw64(i)) return swant(i, "a 32-bit value");
         LN.arg[i] = SA[i].val;
     }
     return 0;
@@ -509,12 +534,14 @@ static int sprm(void)
         const lt_karg_t *a = &PR.a[k];
 
         if (a->kind == LT_KK_HID) continue;
-        if (a->kind == LT_KK_PTR || (a->kind == LT_KK_WORD && a->siz == 8u)) {
+        if (!isw64(i) && (a->kind == LT_KK_PTR
+                          || (a->kind == LT_KK_WORD && a->siz == 8u))) {
             if (sbuf(i++, j++) != 0) return -1;
             continue;
         }
-        if (SA[i].kind != SA_VAL || a->siz > 4u || a->off + a->siz > RN_PRM)
-            return swant(i, "a value");
+        if (SA[i].kind != SA_VAL || a->siz > SA[i].wid
+            || a->off + a->siz > RN_PRM) return swant(i, "a value");
+        if (a->siz < 8u && isw64(i)) return swant(i, "a 32-bit value");
         for (uint32_t b = 0; b < a->siz; b++)
             PBLK[a->off + b] = (uint8_t)(SA[i].val >> (b * 8u));
         i++;
@@ -2281,9 +2308,10 @@ static int usage(FILE *f)
 "\n"
 "A run can state its own arguments after the file, one for each parameter in\n"
 "order, spelt the way kath run spells them: in:FILE, io:FILE, out:FILE:BYTES,\n"
-"u32:N, i32:N and f32:X. A buffer still gets its slice of scratch, an out\n"
-"starts at nought, and out and io are written back to their files after the\n"
-"run. That is here and under the emulator, not on a card.\n"
+"u32:N, i32:N and f32:X. A parameter of eight bytes that is not a buffer is\n"
+"u64:N, i64:N or f64:X, and a null pointer is u64:0. A buffer still gets its\n"
+"slice of scratch, an out starts at nought, and out and io are written back to\n"
+"their files after the run. That is here and under the emulator, not on a card.\n"
 "\n"
 "Tensix comes as raw instruction words with no container, so the chip is\n"
 "named after the file. It runs here, one Dst filled to the known pattern,\n"
@@ -2347,7 +2375,7 @@ static int sstate(const char *a)
     }
     if (sread(a, &SA[NSARG]) != 0) {
         fprintf(stderr, "ltrun: %s is not in:FILE, io:FILE, out:FILE:BYTES, "
-                "u32:N, i32:N or f32:X\n", a);
+                "u32:N, i32:N, f32:X, u64:N, i64:N or f64:X\n", a);
         return -1;
     }
     SARG[NSARG++] = a;

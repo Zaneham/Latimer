@@ -335,6 +335,7 @@ const lt_wmsg_t lt_why_msg[] = {
     { 413u, "emrace",   "read memory another thread wrote, with no barrier between" },
     { 414u, "emwwr",    "two threads wrote the same memory with no barrier between" },
     { 415u, "emwild",   "the emulator stopped a lane before an operation that reaches outside every region of the launch" },
+    { 416u, "pcdata",   "the code takes the address of something in its own object, and that part of the object is not here to point at" },
 };
 
 const uint32_t lt_why_msgn =

@@ -298,6 +298,7 @@ static int lower(const char *name, lt_gtgt_t t)
     if (lt_gkd(&KD, &M, name) != LT_OK) {
         fprintf(stderr, "amdrt: no kernel descriptor\n"); return 1;
     }
+    lt_glvw(&G, &M, M.data, M.size, KD.code);
     if (lt_gkern(&G, M.data + KD.code, KD.size, &KD) != LT_OK) {
         fprintf(stderr, "amdrt: will not lower\n");
         lt_wdump(stderr);

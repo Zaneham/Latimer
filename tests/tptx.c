@@ -2596,3 +2596,73 @@ static void ptx102(void)
     PASS();
 }
 TH_REG("ptx", 102, "an alignment is not a count of elements", ptx102)
+
+static const char CVSRC[] =
+    ".version 8.0\n.target sm_89\n.address_size 64\n"
+    ".entry k (\n\t.param .u64 po\n)\n"
+    "{\n\t.reg .b32 %r<9>;\n\t.reg .u64 %rd<12>;\n"
+    "\t.shared .align 4 .b8 pad[16];\n\t.shared .align 4 .b8 sm[128];\n"
+    "\tld.param.u64 %rd1, [po];\n"
+    "\tmov.u32 %r1, %tid.x;\n"
+    "\tmul.wide.u32 %rd2, %r1, 4;\n"
+    "\tmov.u64 %rd3, sm;\n"
+    "\tadd.u64 %rd4, %rd3, %rd2;\n"
+    "\tadd.u32 %r2, %r1, 100;\n"
+    "\tst.shared.u32 [%rd4], %r2;\n"
+    "\tbar.sync 0;\n"
+    "\tcvta.shared.u64 %rd5, %rd3;\n"
+    "\txor.b32 %r3, %r1, 7;\n"
+    "\tmul.wide.u32 %rd6, %r3, 4;\n"
+    "\tadd.u64 %rd6, %rd5, %rd6;\n"
+    "\tld.u32 %r4, [%rd6];\n"
+    "\tcvta.to.shared.u64 %rd7, %rd6;\n"
+    "\tld.shared.u32 %r5, [%rd7];\n"
+    "\tcvta.shared::cta.u64 %rd8, %rd4;\n"
+    "\tbar.sync 0;\n"
+    "\tst.u32 [%rd8], %r1;\n"
+    "\tcvta.to.shared::cta.u64 %rd9, %rd8;\n"
+    "\tld.shared.u32 %r6, [%rd9];\n"
+    "\tmul.wide.u32 %rd10, %r1, 16;\n"
+    "\tadd.u64 %rd10, %rd1, %rd10;\n"
+    "\tst.global.u32 [%rd10], %r4;\n"
+    "\tst.global.u32 [%rd10+4], %r5;\n"
+    "\tst.global.u32 [%rd10+8], %r6;\n"
+    "\tst.global.u64 [%rd10+8], %rd7;\n"
+    "\tst.global.u32 [%rd10+12], %r6;\n"
+    "\texit;\n}\n";
+
+static void ptx103(void)
+{
+    TH_NEEDX86();
+
+    CHEQI(runcl(CVSRC, L(CVSRC), 32u), 1);
+    for (uint32_t l = 0; l < 32u; l++) {
+        CHEQ(CLOUT[4u * l], (l ^ 7u) + 100u);
+        CHEQ(CLOUT[4u * l + 1u], (l ^ 7u) + 100u);
+        CHEQ(CLOUT[4u * l + 2u], 16u + 4u * (l ^ 7u));
+        CHEQ(CLOUT[4u * l + 3u], l);
+    }
+    PASS();
+}
+TH_REG("ptx", 103, "a shared address goes to generic and comes back to the same word", ptx103)
+
+static void ptx104(void)
+{
+    CHEQI(ccode("", "\tcvta.shared.u64 %rd1, %rd2;\n"), 0);
+    CHEQI(ccode("", "\tcvta.to.shared.u64 %rd1, %rd2;\n"), 0);
+    CHEQI(ccode("", "\tcvta.global.u64 %rd1, %rd2;\n"), 0);
+    CHEQI(ccode("", "\tcvta.to.global.u64 %rd1, %rd2;\n"), 0);
+    CHEQI(ccode("", "\tcvta.local.u64 %rd1, %rd2;\n"), 0);
+    CHEQI(ccode("", "\tcvta.to.local.u64 %rd1, %rd2;\n"), 0);
+    CHEQI(ccode("", "\tcvta.const.u64 %rd1, %rd2;\n"), 0);
+    CHEQI(ccode("", "\tcvta.to.const.u64 %rd1, %rd2;\n"), 0);
+    CHEQI(ccode("", "\tcvta.param.u64 %rd1, %rd2;\n"), LT_W_NOADDR);
+    CHEQI(ccode("", "\tcvta.to.param::entry.u64 %rd1, %rd2;\n"), LT_W_NOADDR);
+    CHEQI(ccode("", "\tcvta.shared::cluster.u64 %rd1, %rd2;\n"), LT_W_NORULE);
+    CHEQI(ccode("", "\tcvta.to.shared::cluster.u64 %rd1, %rd2;\n"),
+          LT_W_NORULE);
+    CHEQI(ccode("", "\tcvta.shared.u32 %r1, %r2;\n"), LT_W_NORULE);
+    lt_wclr();
+    PASS();
+}
+TH_REG("ptx", 104, "every space cvta names either converts or refuses by name", ptx104)

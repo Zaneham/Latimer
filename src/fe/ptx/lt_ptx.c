@@ -101,6 +101,27 @@ static void span(lt_plex_t *lx, lt_ptk_t *t, lt_pkind_t k,
     t->n    = lx->pos - start;
 }
 
+/* A state space in an opcode can carry a sub-qualifier, as in
+   cvta.shared::cta.u64. A label has no dot, so its own colon is never taken
+   for one. */
+/* per ptx-isa-full 9.7.9.20 */
+static void quals(lt_plex_t *lx, lt_ptk_t *t)
+{
+    const char *s = t->s;
+
+    assert(lx != NULL && t != NULL);
+    assert(t->kind == LT_P_IDENT);
+
+    if (memchr(s, '.', t->n) == NULL) return;
+    for (uint32_t k = 0u; k < LT_MAX_PMOD; k++) {
+        if (lx->pos + 2u >= lx->size || lx->text[lx->pos] != ':'
+            || lx->text[lx->pos + 1u] != ':' || !is_alp(lx->text[lx->pos + 2u]))
+            return;
+        lx->pos += 2u;
+        span(lx, t, LT_P_IDENT, (uint32_t)(s - lx->text), CC_IDENT);
+    }
+}
+
 lt_res_t
 lt_ptok(lt_plex_t *lx, lt_ptk_t *t)
 {
@@ -135,6 +156,7 @@ lt_ptok(lt_plex_t *lx, lt_ptk_t *t)
     }
     if (is_alp(c)) {
         span(lx, t, LT_P_IDENT, start, CC_IDENT);
+        quals(lx, t);
         return LT_OK;
     }
     if (is_dig(c) || (c == '-' && start + 1 < lx->size && is_dig(lx->text[start + 1]))) {

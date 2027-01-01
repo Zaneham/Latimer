@@ -119,6 +119,10 @@ bind(lt_emu_t *e, const uint8_t *code, uint32_t n)
     e->seed = sd;
 }
 
+static lt_res_t gcnin(lt_emu_t *e, lt_blk_t *b, const lt_img_t *img,
+                      const uint8_t *code, uint32_t n, const lt_gkd_t *kd,
+                      lt_gtgt_t tgt);
+
 lt_res_t
 lt_emlow(lt_emu_t *e, lt_blk_t *b, const lt_img_t *img, const char *name,
          lt_gtgt_t tgt)
@@ -134,26 +138,35 @@ lt_emlow(lt_emu_t *e, lt_blk_t *b, const lt_img_t *img, const char *name,
     if (kd.size == 0u || kd.code > img->size || kd.size > img->size - kd.code)
         return LT_WHY(LT_W_BADBODY, LT_EBAD, name, kd.code, kd.size,
                       img->size);
-    return lt_emkd(e, b, img->data + kd.code, kd.size, &kd, tgt);
+    return gcnin(e, b, img, img->data + kd.code, img->size - kd.code, &kd, tgt);
 }
 
 lt_res_t
 lt_emkd(lt_emu_t *e, lt_blk_t *b, const uint8_t *code, uint32_t n,
         const lt_gkd_t *kd, lt_gtgt_t tgt)
 {
+    return gcnin(e, b, NULL, code, n, kd, tgt);
+}
+
+static lt_res_t
+gcnin(lt_emu_t *e, lt_blk_t *b, const lt_img_t *img, const uint8_t *code,
+      uint32_t n, const lt_gkd_t *kd, lt_gtgt_t tgt)
+{
     lt_res_t rc;
 
     assert(e != NULL && b != NULL);
     assert(code != NULL && kd != NULL);
 
-    if (n == 0u || n != kd->size)
+    if (n == 0u || n < kd->size)
         return LT_WHY(LT_W_BADBODY, LT_EBAD, "emulator", 0u, n, kd->size);
     GKD      = *kd;
     GKD.code = 0u;
     lt_bini(b);
     lt_vini(&VMAP);
     lt_glini(&GLW, b, &VMAP, tgt);
-    rc = lt_gkern(&GLW, code, n, &GKD);
+    if (img != NULL) lt_glvw(&GLW, img, img->data, img->size, kd->code);
+    else             lt_glvw(&GLW, NULL, code, n, 0u);
+    rc = lt_gkern(&GLW, code, kd->size, &GKD);
     if (rc != LT_OK) return rc;
     ISA = LT_ISA_GCN;
     TGT = tgt;
