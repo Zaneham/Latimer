@@ -551,7 +551,7 @@ DEP       += $(WASM_DEP)
 
 WASM_CFLAGS  := -std=c99 -O2 $(WASM_WARN) --target=$(WASM_TARGET) $(WASM_SYSFLG) -Iinclude -Itables -MMD -MP
 WASM_LDFLAGS := --no-entry --export-dynamic -z stack-size=1048576 \
-                --initial-memory=83886080 --max-memory=134217728 \
+                --initial-memory=167772160 --max-memory=268435456 \
                 $(if $(WASM_DBG),,--strip-debug)
 
 obj/wasm/%.o: %.c

@@ -111,11 +111,15 @@ test('tri_vadd.{ptx,cubin,hsaco}, all 8 hosts, lt_ivm FNV-1a vs native ltrun, st
   const ver = bridge.getVersionInfo();
   assert.equal(ver.ok, true);
   if (ver.ok) {
-    assert.equal(ver.value.whyCount, 318);
     assert.equal(ver.value.hosts.length, 8);
   }
   assert.equal(bridge.getOptCatalogue().ok, true);
-  assert.equal(bridge.getWhyCatalogue().ok, true);
+  const why = bridge.getWhyCatalogue();
+  assert.equal(why.ok, true);
+  if (ver.ok && why.ok) {
+    assert.ok(ver.value.whyCount > 0);
+    assert.equal(ver.value.whyCount, why.value.codes.length);
+  }
 
   // Arena capacity overflow check
   const huge = new Uint8Array(9 * 1024 * 1024);

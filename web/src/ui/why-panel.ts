@@ -1,6 +1,6 @@
 /**
  * @file Refusal (`lt_why`), Provenance (`lt_prov`), Booth Abend Dump (`lt_abd`),
- * and Searchable 318-Code Catalogue Panel (`web/src/ui/why-panel.ts`).
+ * and Searchable Catalogue Panel (`web/src/ui/why-panel.ts`).
  * @module ui/why-panel
  */
 
@@ -31,7 +31,7 @@ export interface WhyPanelRenderParams {
   readonly records: readonly WhyRecord[];
   /** Formatted Booth-compatible abend dump string. */
   readonly abendDump: string;
-  /** Loaded 318-code refusal and provenance catalogue. */
+  /** Loaded refusal and provenance catalogue. */
   readonly whyCatalogue: WhyCatalogue | null;
 }
 
@@ -151,7 +151,7 @@ export function renderWhyPanel(params: WhyPanelRenderParams): void {
  *
  * @param doc Owning `Document`.
  * @param containerEl `#catalogue-table-wrap` container.
- * @param whyCatalogue Loaded 318-code `WhyCatalogue` (or `null`).
+ * @param whyCatalogue Loaded `WhyCatalogue` (or `null`).
  * @param optCatalogue Loaded `OptCatalogue` (or `null`).
  * @param searchQuery Search string filtering code name, numeric ID, stage, or text.
  */

@@ -104,7 +104,7 @@ export interface LatimerWasmExports {
   ltw_ver(): number;
   /** Write `LT_OPT` flags and knobs JSON into `OBUF`. */
   ltw_opts(): number;
-  /** Write 318 `why` codes and provenance JSON into `OBUF`. */
+  /** Write the `why` codes and provenance JSON into `OBUF`. */
   ltw_whys(): number;
   /**
    * Inspect fatbin archive in `IBUF[0..len)`.
@@ -623,7 +623,7 @@ export class LatimerWasmBridge {
   }
 
   /**
-   * Query all 318 `spec/why/codes.spec` refusal definitions and `lt_prov` citations.
+   * Query all the `spec/why/codes.spec` refusal definitions and `lt_prov` citations.
    *
    * @returns Parsed `WhyCatalogue` or error.
    */
