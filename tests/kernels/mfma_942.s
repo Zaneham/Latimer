@@ -105,8 +105,8 @@ mfma_big:
 .size mfma_big, .Lfunc_end1-mfma_big
 
 // The same tile with half the wave switched off. cdna3-isa 7.1.2 says a
-// matrix instruction forces every lane on regardless, which the IR has
-// no way to say, so this one is here to refuse and not to run.
+// matrix instruction forces every lane on regardless, so every lane gets
+// its answer. It stores the first of its four dwords and no more.
 
 .globl mfma_half
 .p2align 8

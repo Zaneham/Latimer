@@ -27,7 +27,7 @@
 #define LT_MAX_DSVM 1024u
 #define LT_MAX_DQ    8u
 #define LT_MAX_DEVT  512u
-#define LT_MAX_DKRN  16u
+#define LT_MAX_DKRN  256u
 #define LT_MAX_DIBW  1024u
 #define LT_MAX_DPKT  4096u
 #define LT_MAX_DDIM  65535u
@@ -115,6 +115,7 @@ typedef struct {
     uint64_t bo;
     uint64_t entry;
     uint32_t size;
+    uint32_t span;    /* size, and what its calls reach after it */
     uint32_t vmid;
     uint32_t kprop;
     uint32_t rsrc1;

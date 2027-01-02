@@ -28,7 +28,7 @@
 #define LT_MAX_HRING  1024u
 #define LT_MAX_HRDR   4u
 #define LT_MAX_HEXE   4u
-#define LT_MAX_HKRN   8u
+#define LT_MAX_HKRN   2048u
 #define LT_MAX_HSEG   64u
 
 /* ---- The agent this host presents when nothing else was configured ---- */

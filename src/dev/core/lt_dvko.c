@@ -94,7 +94,7 @@ static lt_res_t fetch(lt_dvst_t *d, uint32_t vmid, const lt_dbo_t *b,
     const uint8_t *p = lt_dvptr(d, vmid, kd, 64u);
     const uint8_t *e;
     uint64_t       eo, entry;
-    uint32_t       size = 0u, max;
+    uint32_t       size = 0u, span = 0u, max;
     lt_res_t       rc;
 
     assert(k != NULL);
@@ -122,6 +122,8 @@ static lt_res_t fetch(lt_dvst_t *d, uint32_t vmid, const lt_dbo_t *b,
                                  (uint32_t)(entry >> 32), (uint32_t)entry);
     rc = extent(d, e, max, &size);
     if (rc != LT_OK) return rc;
+    rc = lt_gspan(e, max, 0u, size, (lt_gtgt_t)lt_dvnod(d)->tgt, &span);
+    if (rc != LT_OK) return rc;
 
     memset(k, 0, sizeof *k);
     k->kd    = kd;
@@ -129,6 +131,7 @@ static lt_res_t fetch(lt_dvst_t *d, uint32_t vmid, const lt_dbo_t *b,
     k->vmid  = vmid;
     k->entry = entry;
     k->size  = size;
+    k->span  = span;
     k->gsz   = rd32(p + KD_GSZ);
     k->psz   = rd32(p + KD_PSZ);
     k->ksz   = rd32(p + KD_KSZ);
@@ -240,10 +243,10 @@ static lt_res_t xlate(lt_dvst_t *d, const lt_dkr_t *k, lt_xreq_t *q)
     assert(d != NULL);
     assert(k != NULL && q != NULL);
 
-    code = lt_dvptr(d, k->vmid, k->entry, k->size);
+    code = lt_dvptr(d, k->vmid, k->entry, k->span);
     if (code == NULL)
         return LT_WHY(LT_W_KNOKD, LT_EBAD, k->name, k->vmid,
-                      (uint32_t)k->entry, k->size);
+                      (uint32_t)k->entry, k->span);
 
     memset(&GKD, 0, sizeof GKD);
     GKD.size    = k->size;
@@ -259,7 +262,7 @@ static lt_res_t xlate(lt_dvst_t *d, const lt_dkr_t *k, lt_xreq_t *q)
     q->tgt  = lt_dvnod(d)->tgt;
     q->host = (uint32_t)lt_dveng(d);
     q->code = code;
-    q->n    = k->size;
+    q->n    = k->span;
     q->gkd  = &GKD;
     q->name = k->name;
 

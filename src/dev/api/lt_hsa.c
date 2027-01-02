@@ -295,8 +295,8 @@ static lt_hexe_t *exeof(hsa_executable_t x)
 
 static lt_hkrn_t *symof(hsa_executable_symbol_t s, lt_hexe_t **e)
 {
-    uint64_t   ei = s.handle >> 8;
-    uint64_t   ki = s.handle & 0xFFu;
+    uint64_t   ei = s.handle >> 16;
+    uint64_t   ki = s.handle & 0xFFFFu;
     lt_hexe_t *x;
 
     assert(e != NULL);
@@ -1453,7 +1453,8 @@ static lt_res_t kdread(lt_hexe_t *e, const lt_sym_t *y)
     ln = strlen(nm);
     for (uint32_t i = 0; i < e->nkrn; i++)
         if (strcmp(e->krn[i].name, nm) == 0) return LT_OK;
-    if (e->nkrn >= LT_MAX_HKRN) return LT_EFULL;
+    if (e->nkrn >= LT_MAX_HKRN)
+        return LT_WHY(LT_W_KKRNFULL, LT_EFULL, nm, 0u, e->nkrn, LT_MAX_HKRN);
     if (ln >= LT_MAX_NAME)
         return LT_WHY(LT_W_TOONM, LT_EFULL, NULL, 0u, (uint32_t)ln,
                       LT_MAX_NAME);
@@ -1632,7 +1633,7 @@ hsa_executable_get_symbol_by_name(hsa_executable_t exe, const char *name,
 
     for (uint32_t k = 0; k < e->nkrn; k++)
         if (strcmp(e->krn[k].name, name) == 0) {
-            out->handle = (exe.handle << 8) | (uint64_t)(k + 1u);
+            out->handle = (exe.handle << 16) | (uint64_t)(k + 1u);
             assert(symof(*out, &e) == &e->krn[k]);
             return HSA_STATUS_SUCCESS;
         }

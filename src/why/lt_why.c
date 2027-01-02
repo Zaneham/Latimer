@@ -18,12 +18,24 @@
 static lt_wrec_t REC[LT_MAX_WHY];
 static uint32_t  NREC;
 static uint32_t  LOST;
+static int       HUSH;
 
 void
 lt_wclr(void)
 {
     NREC = 0u;
     LOST = 0u;
+}
+
+/* A lowering that has a second way to go tries the first one hushed, so a
+   kernel that goes through does not also carry a refusal. */
+void
+lt_whush(int on)
+{
+    assert(on == 0 || on == 1);
+    assert(NREC <= LT_MAX_WHY);
+
+    HUSH = on;
 }
 
 void
@@ -33,6 +45,8 @@ lt_wput(uint16_t code, lt_res_t res, const char *what, uint32_t at,
     lt_wrec_t *r;
 
     assert(NREC <= LT_MAX_WHY);
+
+    if (HUSH != 0) return;
 
     lt_oput(LT_O_REFUSE, at, (uint64_t)code, (uint64_t)(uint16_t)res);
 

@@ -87,9 +87,20 @@ lower cvt       float  mod rzi -> ftrunc %0, %1
 lower cvt       any    -> cvt   %0, %1
 
 # The ignore list already says global, local, const and generic are one flat
-# space, so cvta between them is identity. shared has its own ladder, no rule
-# names it, and cvta.shared refuses. A decision, not a reading.
+# space, so cvta between them is identity. A shared address is an offset into
+# the block's shared memory, and smem is where that memory begins, so going to
+# generic adds it and coming back takes it away, per ptx-isa-full 9.7.9.20. A
+# bare .shared means ::cta. ::cluster reaches another block's memory and no
+# rule names it. The base is a 64-bit address, so there is no rule at u32.
+# A kernel parameter is not in memory here at all, so .param has no address
+# to convert and refuses with noaddr.
 
+refuse cvta            mod param          noaddr
+refuse cvta            mod param::entry   noaddr
+lower cvta      u64    mod to.shared      -> sreg %t @smem ; isub %0, %1, %t
+lower cvta      u64    mod to.shared::cta -> sreg %t @smem ; isub %0, %1, %t
+lower cvta      u64    mod shared         -> sreg %t @smem ; iadd %0, %1, %t
+lower cvta      u64    mod shared::cta    -> sreg %t @smem ; iadd %0, %1, %t
 lower cvta      any    mod to -> mov   %0, %1
 lower cvta      any    -> mov   %0, %1
 

@@ -265,14 +265,12 @@
 # because %m and %scc are this lane's own bit here, which is the reading
 # those four already take.
 #
-# v_mbcnt counts bits in a mask, and a mask register here is one bit per
-# lane rather than a word of them, so the only source it can be given is
-# EXEC itself, which readexec hands back whole. mod xsrc asks that
-# question of src0 the way exec asks it of the destination, and mbcnt
-# against a scalar register keeps refusing with norule because the bits it
-# wants are not in one place. Every one of the 22 uses in the corpus is
-# exec_lo or exec_hi, the two halves of the wave64 idiom LLVM's atomic
-# optimiser emits, so nothing measurable is left behind.
+# v_mbcnt counts the bits of src0 below this lane, per cdna3-isa 12.11. mod
+# xsrc is EXEC, which readexec hands back whole. mod xvcc is VCC, which is
+# one bit per lane here and ballot gathers it. mod xbit is a constant or a
+# vector register, whose bits are bits already. That leaves the scalar
+# registers, where nothing says whether one holds a mask or a word, so those
+# refuse with maskgap.
 #
 # ThreadMask is (1 << laneId) - 1 in both documents, and the lo form ANDs
 # against its low half and the hi form against its high. Built at u64 and
@@ -721,10 +719,10 @@
 #
 # And matexec. cdna3-isa 7.1.2 says a matrix instruction ignores the exec
 # mask and forces it to one for every thread, which is the opposite of
-# every other VALU instruction in the document and the one thing the
-# execution model here cannot express. A matmul reached with a narrowing
-# live therefore refuses. The wave whole is what lowers, which is where a
-# GEMM inner loop has it anyway.
+# every other VALU instruction in the document and the one thing the exec
+# stack cannot express. A matmul reached with a narrowing live on the stack
+# therefore refuses, and the front end lowers such a kernel again with EXEC
+# as a value, which it can put aside for the one instruction.
 
 isa     gcn
 format  lower
@@ -940,6 +938,12 @@ lower v_readlane_b32        b32  -> readlane %vdst.s, %src0, %src1
 lower v_readfirstlane_b32   b32  -> readfrst %vdst.s, %src0
 lower v_mbcnt_lo_u32_b32    u32  mod xsrc -> sreg %t @lane ; bshl %t, 1, %t :u64 ; isub %t, %t, 1 :u64 ; band %t, %t, %xm :u64 ; bpopc %t, %t ; iadd %vdst, %t, %src1
 lower v_mbcnt_hi_u32_b32    u32  mod xsrc -> sreg %t @lane ; bshl %t, 1, %t :u64 ; isub %t, %t, 1 :u64 ; band %t, %t, %xm :u64 ; bshr %t, %t, 32 :u64 ; bpopc %t, %t ; iadd %vdst, %t, %src1
+lower v_mbcnt_lo_u32_b32    u32  mod xvcc -> ballot %u, %vcc :b64 ; sreg %t @lane ; bshl %t, 1, %t :u64 ; isub %t, %t, 1 :u64 ; band %t, %t, %u :u64 ; bpopc %t, %t ; iadd %vdst, %t, %src1
+lower v_mbcnt_hi_u32_b32    u32  mod xvcc -> ballot %u, %vcc :b64 ; sreg %t @lane ; bshl %t, 1, %t :u64 ; isub %t, %t, 1 :u64 ; band %t, %t, %u :u64 ; bshr %t, %t, 32 :u64 ; bpopc %t, %t ; iadd %vdst, %t, %src1
+lower v_mbcnt_lo_u32_b32    u32  mod xbit -> sreg %t @lane ; bshl %t, 1, %t :u64 ; isub %t, %t, 1 :u64 ; band %t, %t, %src0 ; bpopc %t, %t ; iadd %vdst, %t, %src1
+lower v_mbcnt_hi_u32_b32    u32  mod xbit -> sreg %t @lane ; bshl %t, 1, %t :u64 ; isub %t, %t, 1 :u64 ; bshr %t, %t, 32 :u64 ; band %t, %t, %src0 ; bpopc %t, %t ; iadd %vdst, %t, %src1
+refuse v_mbcnt_lo_u32_b32   maskgap
+refuse v_mbcnt_hi_u32_b32   maskgap
 
 lower s_and_saveexec_b32    b32  -> mov %sdst, %m ; pushexec ; andexec %ssrc0 ; cmp %scc, %m, 0 @ne
 lower s_andn2_saveexec_b32  b32  -> mov %sdst, %m ; elseexec ; cmp %scc, %m, 0 @ne
@@ -1342,6 +1346,22 @@ lower s_andn2_b32           b32  -> bnot %t, %ssrc1 ; band %sdst, %ssrc0, %t ; c
 lower s_andn2_b64           b64  -> bnot %t, %ssrc1 ; band %sdst, %ssrc0, %t ; cmp %scc, %sdst, 0 @ne
 lower s_and_not1_b32        b32  -> bnot %t, %ssrc1 ; band %sdst, %ssrc0, %t ; cmp %scc, %sdst, 0 @ne
 lower s_and_not1_b64        b64  -> bnot %t, %ssrc1 ; band %sdst, %ssrc0, %t ; cmp %scc, %sdst, 0 @ne
+
+# The scalar complements, per cdna3-isa 12.1 and 12.3. The register may be a
+# mask, whose own bit is the lowest one, so the front end takes that bit
+# where a mask is asked for.
+lower s_not_b32             b32  -> bnot %sdst, %ssrc0 ; cmp %scc, %sdst, 0 @ne
+lower s_orn2_b32            b32  -> bnot %t, %ssrc1 ; bor %sdst, %ssrc0, %t ; cmp %scc, %sdst, 0 @ne
+lower s_or_not1_b32         b32  -> bnot %t, %ssrc1 ; bor %sdst, %ssrc0, %t ; cmp %scc, %sdst, 0 @ne
+lower s_nand_b32            b32  -> band %t, %ssrc0, %ssrc1 ; bnot %sdst, %t ; cmp %scc, %sdst, 0 @ne
+lower s_nor_b32            b32  -> bor %t, %ssrc0, %ssrc1 ; bnot %sdst, %t ; cmp %scc, %sdst, 0 @ne
+lower s_xnor_b32            b32  -> bxor %t, %ssrc0, %ssrc1 ; bnot %sdst, %t ; cmp %scc, %sdst, 0 @ne
+lower s_not_b64             b64  -> bnot %sdst, %ssrc0 ; cmp %scc, %sdst, 0 @ne
+lower s_orn2_b64            b64  -> bnot %t, %ssrc1 ; bor %sdst, %ssrc0, %t ; cmp %scc, %sdst, 0 @ne
+lower s_or_not1_b64         b64  -> bnot %t, %ssrc1 ; bor %sdst, %ssrc0, %t ; cmp %scc, %sdst, 0 @ne
+lower s_nand_b64            b64  -> band %t, %ssrc0, %ssrc1 ; bnot %sdst, %t ; cmp %scc, %sdst, 0 @ne
+lower s_nor_b64            b64  -> bor %t, %ssrc0, %ssrc1 ; bnot %sdst, %t ; cmp %scc, %sdst, 0 @ne
+lower s_xnor_b64            b64  -> bxor %t, %ssrc0, %ssrc1 ; bnot %sdst, %t ; cmp %scc, %sdst, 0 @ne
 
 lower s_movk_i32            i32  -> mov  %sdst, %simm
 lower s_addk_i32            i32  -> iadd %t, %sdst, %simm ; cmp %scc, %t, %sdst @lt ; cmp %u, %simm, 0 @lt ; bxor %scc, %scc, %u ; mov %sdst, %t

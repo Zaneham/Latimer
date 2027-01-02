@@ -43,6 +43,7 @@ typedef struct {
 void             lt_wclr(void);
 void             lt_wput(uint16_t code, lt_res_t res, const char *what,
                          uint32_t at, uint32_t a, uint32_t b);
+void             lt_whush(int on);
 uint32_t         lt_wn(void);
 uint32_t         lt_wlost(void);
 const lt_wrec_t *lt_wat(uint32_t k);

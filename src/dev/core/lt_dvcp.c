@@ -217,6 +217,7 @@ static lt_res_t dispat(lt_dvst_t *d, const lt_dq_t *q, const uint8_t *p)
     LN.dsh    = (gs > k->gsz) ? gs - k->gsz : 0u;
     LN.lsz[0] = l[0]; LN.lsz[1] = l[1]; LN.lsz[2] = l[2];
     LN.gsz[0] = g[0] / l[0]; LN.gsz[1] = g[1] / l[1]; LN.gsz[2] = g[2] / l[2];
+    LN.gmem   = (uint64_t)(uintptr_t)lt_dvptr(d, q->vmid, k->entry, k->span);
     rc = seed(d, k, p, (uint64_t)(uintptr_t)p, q->vmid);
     if (rc != LT_OK) return rc;
 

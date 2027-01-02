@@ -31,7 +31,7 @@ static lt_res_t xgcn(lt_blk_t *b, const lt_xreq_t *q)
     assert(q->isa == LT_ISA_GCN);
 
     if (q->gkd != NULL) {
-        if (q->code == NULL || q->n == 0u || q->n != q->gkd->size)
+        if (q->code == NULL || q->n == 0u || q->n < q->gkd->size)
             return LT_WHY(LT_W_BADBODY, LT_EBAD, q->name, 0u, q->n,
                           q->gkd->size);
         gkd = *q->gkd;
@@ -39,7 +39,8 @@ static lt_res_t xgcn(lt_blk_t *b, const lt_xreq_t *q)
         lt_bini(b);
         lt_vini(&vmap);
         lt_glini(&glw, b, &vmap, (lt_gtgt_t)q->tgt);
-        return lt_gkern(&glw, q->code, q->n, &gkd);
+        lt_glvw(&glw, NULL, q->code, q->n, 0u);
+        return lt_gkern(&glw, q->code, gkd.size, &gkd);
     }
     if (q->img == NULL || q->name == NULL) return LT_EBAD;
     rc = lt_gkd(&gkd, q->img, q->name);
@@ -52,6 +53,7 @@ static lt_res_t xgcn(lt_blk_t *b, const lt_xreq_t *q)
     lt_bini(b);
     lt_vini(&vmap);
     lt_glini(&glw, b, &vmap, (lt_gtgt_t)q->tgt);
+    lt_glvw(&glw, q->img, q->img->data, q->img->size, gkd.code);
     return lt_gkern(&glw, q->img->data + gkd.code, gkd.size, &gkd);
 }
 
